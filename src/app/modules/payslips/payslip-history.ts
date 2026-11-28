@@ -48,6 +48,7 @@ export function batchCounts(r: PayslipBatchResult) {
     unidentified: r.unidentifiedCount,
     errors: r.errorCount,
     duplicates: r.duplicateCount,
+    toVerify: r.toVerifyCount ?? 0,
     toFix: r.totalPages - filed,
   };
 }

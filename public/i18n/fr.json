@@ -897,10 +897,11 @@
         "FILED_SUB": "{{pct}} % des pages",
         "TO_FIX": "À corriger",
         "FILE_PROBLEMS": "Problèmes dans le fichier",
-        "FILE_PROBLEMS_HELP": "Pages non distribuées à cause du fichier ou de la fiche RH : matricule introuvable sur la page, matricule inconnu dans le pays, ou même matricule présent deux fois. À corriger dans le PDF ou la fiche RH, puis distribuer à nouveau ce mois.",
+        "FILE_PROBLEMS_HELP": "Pages non distribuées à cause du fichier ou de la fiche RH : matricule introuvable sur la page, matricule inconnu dans le pays, même matricule présent deux fois, ou matricule lu par OCR sans le nom du collaborateur sur la page. À corriger dans le PDF ou la fiche RH, puis distribuer à nouveau ce mois.",
         "PART_UNIDENTIFIED": "{{count}} non identifiée(s)",
         "PART_ERROR": "{{count}} erreur(s)",
         "PART_DUPLICATE": "{{count}} doublon(s)",
+        "PART_TO_VERIFY": "{{count}} à vérifier",
         "NOT_FILED": "Non déposées dans SharePoint",
         "NOT_FILED_SUB": "collaborateur reconnu, dépôt impossible",
         "NOT_FILED_HELP": "Fiches reconnues mais non déposées dans SharePoint : chemin non configuré pour ce pays, dossier du collaborateur ambigu ou dépôt en échec. À corriger dans la configuration SharePoint, puis distribuer à nouveau ce mois.",
@@ -912,15 +913,17 @@
         "UNIDENTIFIED": "Non identifiée",
         "UNKNOWN_MATRICULE": "Matricule inconnu",
         "TECHNICAL": "Erreur technique",
-        "DUPLICATE": "Doublon"
+        "DUPLICATE": "Doublon",
+        "TO_VERIFY": "À vérifier"
       },
       "GUIDE": {
         "FILED": "Déposée dans le dossier du collaborateur.",
         "NOT_FILED": "Collaborateur reconnu : chemin SharePoint du pays non configuré, dossier du collaborateur ambigu ou dépôt en échec. Puis distribuer à nouveau ce mois.",
-        "UNIDENTIFIED": "Aucun matricule lu : page blanche, récapitulatif ou matricule illisible.",
+        "UNIDENTIFIED": "Aucun matricule lu, ni dans le texte de la page ni par OCR : page blanche, récapitulatif ou matricule illisible.",
         "UNKNOWN_MATRICULE": "Aucun collaborateur de ce pays n'a le matricule {{matricule}}. Puis distribuer à nouveau ce mois.",
         "TECHNICAL": "Erreur technique ({{message}}). Si elle persiste, contactez le support.",
-        "DUPLICATE": "Même matricule qu'en page {{page}} : seule cette page-là a été distribuée."
+        "DUPLICATE": "Même matricule qu'en page {{page}} : seule cette page-là a été distribuée.",
+        "TO_VERIFY": "Page sans texte, matricule {{matricule}} lu par OCR, mais le nom du collaborateur correspondant n'est pas sur la page : non déposée par sécurité. Vérifiez la page et le matricule dans la fiche RH."
       },
       "TABLE": {
         "TITLE": "Détail par page",
@@ -938,6 +941,7 @@
         "SEARCH": "Rechercher un collaborateur, un matricule, un fichier…",
         "FILTER_TITLE": "Filtrer les pages",
         "MATRICULE_VALUE": "matricule {{value}}",
+        "MATRICULE_VALUE_OCR": "matricule {{value}} (lu par OCR)",
         "NO_MATRICULE": "aucun matricule lu",
         "ACTION_FILED": "Aucune action",
         "ACTION_NOT_FILED": "Vérifier la configuration SharePoint",
@@ -945,6 +949,7 @@
         "ACTION_UNKNOWN_MATRICULE": "Renseigner le matricule dans la fiche RH",
         "ACTION_TECHNICAL": "Distribuer à nouveau ce mois",
         "ACTION_DUPLICATE": "Vérifier le fichier",
+        "ACTION_TO_VERIFY": "Vérifier la page et le matricule",
         "EMPTY": "Aucun résultat à afficher",
         "EMPTY_TO_FIX": "Aucune page à corriger."
       },
