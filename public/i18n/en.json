@@ -909,10 +909,11 @@
         "FILED_SUB": "{{pct}} % of pages",
         "TO_FIX": "To fix",
         "FILE_PROBLEMS": "Problems in the file",
-        "FILE_PROBLEMS_HELP": "Pages not distributed because of the file or the HR record: no matricule on the page, matricule unknown in the country, or the same matricule twice. Fix it in the PDF or the HR record, then distribute this month again.",
+        "FILE_PROBLEMS_HELP": "Pages not distributed because of the file or the HR record: no matricule on the page, matricule unknown in the country, the same matricule twice, or a matricule read by OCR without the employee's name on the page. Fix it in the PDF or the HR record, then distribute this month again.",
         "PART_UNIDENTIFIED": "{{count}} unidentified",
         "PART_ERROR": "{{count}} error(s)",
         "PART_DUPLICATE": "{{count}} duplicate(s)",
+        "PART_TO_VERIFY": "{{count}} to check",
         "NOT_FILED": "Not filed to SharePoint",
         "NOT_FILED_SUB": "employee matched, filing impossible",
         "NOT_FILED_HELP": "Payslips matched but not filed to SharePoint: path not configured for this country, ambiguous employee folder or filing failed. Fix the SharePoint configuration, then distribute this month again.",
@@ -924,15 +925,17 @@
         "UNIDENTIFIED": "Unidentified",
         "UNKNOWN_MATRICULE": "Unknown matricule",
         "TECHNICAL": "Technical error",
-        "DUPLICATE": "Duplicate"
+        "DUPLICATE": "Duplicate",
+        "TO_VERIFY": "To check"
       },
       "GUIDE": {
         "FILED": "Filed to the employee's folder.",
         "NOT_FILED": "Employee matched: country SharePoint path not configured, ambiguous employee folder or filing failed. Then distribute this month again.",
-        "UNIDENTIFIED": "No matricule read: blank page, summary page or unreadable matricule.",
+        "UNIDENTIFIED": "No matricule read, neither in the page text nor by OCR: blank page, summary page or unreadable matricule.",
         "UNKNOWN_MATRICULE": "No employee of this country has matricule {{matricule}}. Then distribute this month again.",
         "TECHNICAL": "Technical error ({{message}}). If it persists, contact support.",
-        "DUPLICATE": "Same matricule as page {{page}}: only that page was distributed."
+        "DUPLICATE": "Same matricule as page {{page}}: only that page was distributed.",
+        "TO_VERIFY": "Page without text, matricule {{matricule}} read by OCR, but the matching employee's name is not on the page: not filed, for safety. Check the page and the matricule on the HR record."
       },
       "TABLE": {
         "TITLE": "Detail by page",
@@ -950,6 +953,7 @@
         "SEARCH": "Search an employee, a matricule, a file…",
         "FILTER_TITLE": "Filter pages",
         "MATRICULE_VALUE": "matricule {{value}}",
+        "MATRICULE_VALUE_OCR": "matricule {{value}} (read by OCR)",
         "NO_MATRICULE": "no matricule read",
         "ACTION_FILED": "No action",
         "ACTION_NOT_FILED": "Check the SharePoint configuration",
@@ -957,6 +961,7 @@
         "ACTION_UNKNOWN_MATRICULE": "Fill in the matricule on the HR record",
         "ACTION_TECHNICAL": "Distribute this month again",
         "ACTION_DUPLICATE": "Check the file",
+        "ACTION_TO_VERIFY": "Check the page and the matricule",
         "EMPTY": "Nothing to show",
         "EMPTY_TO_FIX": "No page to fix."
       },
