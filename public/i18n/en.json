@@ -558,7 +558,7 @@
           "POURCENTAGE_PLAFONNE": "{{rate}} of gross, capped at {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Capped percentage of gross",
           "FORMULE": "Formula",
-          "NET_GARANTI": "{{net}} guaranteed net · + income tax {{irpp}} + employer CNSS {{er}} + employee CNSS {{ee}}",
+          "NET_GARANTI": "{{net}} net (paid in vouchers, withheld from net pay) · + income tax {{irpp}} + CSS {{css}} · no CNSS",
           "NET_GARANTI_NO_DETAIL": "Guaranteed net, grossed up"
         }
       },
@@ -2090,7 +2090,7 @@
         "POURCENTAGE_CHARGES":  { "LABEL": "Percentage of charges",      "DESC": "Rate × social charges calculation base" },
         "POURCENTAGE_PLAFONNE": { "LABEL": "Capped percentage",          "DESC": "Rate × min(gross salary, monthly cap)" },
         "FORMULE":              { "LABEL": "Custom expression",          "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result" },
-        "NET_GARANTI":          { "LABEL": "Guaranteed net (grossed up)", "DESC": "E.g. meal vouchers: the net is paid as is, the income tax and CNSS it costs are added to gross" }
+        "NET_GARANTI":          { "LABEL": "Guaranteed net (grossed up)", "DESC": "E.g. meal vouchers: the net is paid in vouchers, the income tax and CSS it costs are added to gross (no CNSS)" }
       },
       "CALC_MODE_SHORT": {
         "FIXE_MENSUEL": "Fixed monthly",
@@ -2103,9 +2103,8 @@
       },
       "AMOUNT_LABEL": "Amount ({{period}})",
       "NET_GARANTI_NET_LABEL": "Guaranteed net (per month)",
-      "NET_GARANTI_EXEMPT_LABEL": "Of which exempt from employee CNSS (per month)",
-      "NET_GARANTI_HINT": "Gross added to the salary = net + income tax on the net + employer CNSS on the net + employee CNSS on the non-exempt part. Rates come from the CNSS contribution line.",
-      "NET_GARANTI_VALUE": "{{net}} net · {{exempt}} exempt from employee CNSS",
+      "NET_GARANTI_HINT": "Gross added to the salary = the amount that leaves this net after the income tax and CSS increase it causes. No CNSS on this gross. The net is paid in vouchers: it is withheld from net pay, which therefore stays unchanged.",
+      "NET_GARANTI_VALUE": "{{net}} guaranteed net",
       "PER_DAY": "per day",
       "PER_MONTH": "per month",
       "RATE_LABEL": "Rate (%)",

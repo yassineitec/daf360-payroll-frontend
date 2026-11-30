@@ -730,14 +730,13 @@ export class SimulatorComponent implements OnDestroy {
       case 'FORMULE':
         return this.t(key);
       // Ticket restaurant : le montant de la ligne est le BRUT ajouté au salaire ; on montre
-      // comment il se forme (net + IRPP + CNSS employeur + CNSS salarié), lu dans le résultat.
+      // comment il se forme (net + IRPP + CSS, sans CNSS), lu dans le résultat.
       case 'NET_GARANTI':
         return rb?.net != null
           ? this.t(key, {
               net:  this.money(rb.net, cur, 2),
               irpp: this.money(rb.irppPart ?? 0, cur, 2),
-              er:   this.money(rb.employerCnssPart ?? 0, cur, 2),
-              ee:   this.money(rb.employeeCnssPart ?? 0, cur, 2) })
+              css:  this.money(rb.cssPart ?? 0, cur, 2) })
           : this.t(`${key}_NO_DETAIL`);
       default:
         return calcMode;

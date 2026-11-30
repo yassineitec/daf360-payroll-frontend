@@ -60,8 +60,6 @@ export interface PayrollRubriqueDto {
   formulaExpression?: string | null;  // arithmetic expression for FORMULE mode, e.g. "BRUT * 0.02 + CNSS_EE * 0.5"
   displayOrder?: number;              // evaluation order; lower = computed first
   createdAt?: string;
-  /** NET_GARANTI only: part of the guaranteed net (`amount`) exempt from employee CNSS (meal voucher: 176 of 198). */
-  cnssEeExemptAmount?: number | null;
 }
 
 export interface SavePayrollRubriqueRequest {
@@ -82,7 +80,6 @@ export interface SavePayrollRubriqueRequest {
   isActive?: boolean;
   formulaExpression?: string | null;
   displayOrder?: number;
-  cnssEeExemptAmount?: number | null;
 }
 
 export interface SocialChargeRateDto {
@@ -150,12 +147,10 @@ export interface RubriqueAppliedItem {
   direction: 'CREDIT' | 'DEBIT';
   /** For NET_GARANTI (meal voucher): the gross added to the salary. */
   amount:    number;
-  /** NET_GARANTI only — gross = net + irppPart + employerCnssPart + employeeCnssPart. */
-  net?:              number;
-  cnssEeExempt?:     number;
-  irppPart?:         number;
-  employerCnssPart?: number;
-  employeeCnssPart?: number;
+  /** NET_GARANTI only — gross ≈ net + irppPart + cssPart (no CNSS); the net is withheld from the cash net. */
+  net?:      number;
+  irppPart?: number;
+  cssPart?:  number;
 }
 
 /** Une ligne de la liste `/payroll/simulator` (`SimulationListItemDto` côté backend). */

@@ -1108,13 +1108,6 @@
                             (valueChange)="editRubriqueGroup(i).get('amount')!.setValue(+($event ?? 0))">
                           </daf-form-field>
                         </div>
-                        <div class="rg-field rg-field--md">
-                          <daf-form-field
-                            [options]="{ label: 'PAYROLL.PARAMETER_SETS.NET_GARANTI_EXEMPT_LABEL' | translate, type: 'number', placeholder: '176.00', suffixText: editorDevise() }"
-                            [value]="editRubriqueGroup(i).get('cnssEeExemptAmount')!.value"
-                            (valueChange)="editRubriqueGroup(i).get('cnssEeExemptAmount')!.setValue($event === '' || $event == null ? null : +$event)">
-                          </daf-form-field>
-                        </div>
                       </div>
                       <p class="editor-hint">{{ 'PAYROLL.PARAMETER_SETS.NET_GARANTI_HINT' | translate }}</p>
                     }

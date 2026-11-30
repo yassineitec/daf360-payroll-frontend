@@ -1452,7 +1452,6 @@ export class ParameterSetsComponent implements OnInit {
       amount:                   [r.amount   ?? null],
       ratePercent:              [r.rate != null ? +(r.rate * 100).toFixed(4) : null],
       capAmount:                [r.capAmount ?? null],
-      cnssEeExemptAmount:       [r.cnssEeExemptAmount ?? null],
       formulaExpression:        [r.formulaExpression ?? ''],
       employerSharePct:         [r.employerSharePct  ?? 0],
       employeeSharePct:         [r.employeeSharePct  ?? 0],
@@ -1538,7 +1537,6 @@ export class ParameterSetsComponent implements OnInit {
       rate:                     r.ratePercent != null ? r.ratePercent / 100 : null,
       capAmount:                r.capAmount,
       formulaExpression:        r.calcMode === 'FORMULE' ? (r.formulaExpression?.trim() || null) : null,
-      cnssEeExemptAmount:       r.calcMode === 'NET_GARANTI' ? (r.cnssEeExemptAmount ?? null) : null,
       displayOrder:             idx,
       employerSharePct:         r.employerSharePct ?? 0,
       employeeSharePct:         r.employeeSharePct ?? 0,
@@ -2471,12 +2469,11 @@ export class ParameterSetsComponent implements OnInit {
     return this.translate.currentLang() === 'en' ? 'en-US' : 'fr-FR';
   }
 
-  rubriqueValue(r: { calcMode: string; amount: number | null; rate: number | null; capAmount?: number | null; formulaExpression?: string | null; cnssEeExemptAmount?: number | null }, devise: string = ''): string {
+  rubriqueValue(r: { calcMode: string; amount: number | null; rate: number | null; capAmount?: number | null; formulaExpression?: string | null }, devise: string = ''): string {
     if (r.calcMode === 'NET_GARANTI') {
       return r.amount != null
         ? this.t('PAYROLL.PARAMETER_SETS.NET_GARANTI_VALUE', {
-            net: r.amount.toLocaleString(this.numberLocale),
-            exempt: (r.cnssEeExemptAmount ?? 0).toLocaleString(this.numberLocale) })
+            net: r.amount.toLocaleString(this.numberLocale) })
         : '—';
     }
     if (r.calcMode === 'FORMULE') {
@@ -2829,7 +2826,6 @@ function rubriqueToRequest(r: PayrollRubriqueDto): SavePayrollRubriqueRequest {
     isSubjectToSocialCharges: r.isSubjectToSocialCharges, isSubjectToIrpp: r.isSubjectToIrpp,
     direction: r.direction, contractTypes: r.contractTypes, isActive: r.isActive,
     formulaExpression: r.formulaExpression ?? null, displayOrder: r.displayOrder,
-    cnssEeExemptAmount: r.cnssEeExemptAmount ?? null,
   };
 }
 
