@@ -1,5 +1,5 @@
 /* En-tête, bandeau éventuel, puis le bulletin partagé (`app-payslip-bulletin`). */
-:host { display: flex; flex-direction: column; gap: 1.5rem; scroll-margin-top: 1.5rem; }
+:host { display: flex; flex-direction: column; gap: 1.5rem; scroll-margin-top: var(--shell-sticky-top, 1.5rem); }
 
 .empty-state { text-align: center; color: var(--color-on-surface-variant, #6b7280); margin: 0; }
 .not-found   { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
