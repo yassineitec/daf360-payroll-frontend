@@ -698,7 +698,7 @@ export class SimulatorComponent implements OnDestroy {
           label: natureLabel === natureKey ? (nature ?? '—') : natureLabel,
           options: { variant: SimulatorComponent.NATURE_VARIANT[nature ?? ''] ?? 'neutral', size: 'sm' },
         } satisfies BadgeCell,
-        calc:   this.rubriqueCalcText(rb.calcMode, def, cur),
+        calc:   this.rubriqueCalcText(rb.calcMode, def, cur, rb),
         // « +60,00 TND » / « −30,00 TND » : le signe dit gain ou retenue.
         amount: `${signed > 0 ? '+' : signed < 0 ? '−' : ''}${this.money(Math.abs(signed), cur, 2)}`,
         _amount: signed,
@@ -707,7 +707,8 @@ export class SimulatorComponent implements OnDestroy {
   });
 
   /** Mode de calcul en clair, avec le taux ou le montant paramétré quand on le connaît. */
-  private rubriqueCalcText(calcMode: string, def: PayrollRubriqueDto | undefined, cur: string): string {
+  private rubriqueCalcText(calcMode: string, def: PayrollRubriqueDto | undefined, cur: string,
+                           rb?: RubriqueAppliedItem): string {
     const pct = (rate: number | null | undefined) =>
       rate == null ? null : `${this.money(rate * 100, '', 2).replace(/[,.]00$/, '')} %`;
     const key = `PAYROLL.SIMULATOR.RUBRIQUES.CALC.${calcMode}`;
@@ -728,6 +729,16 @@ export class SimulatorComponent implements OnDestroy {
           : this.t(`${key}_NO_RATE`);
       case 'FORMULE':
         return this.t(key);
+      // Ticket restaurant : le montant de la ligne est le BRUT ajouté au salaire ; on montre
+      // comment il se forme (net + IRPP + CNSS employeur + CNSS salarié), lu dans le résultat.
+      case 'NET_GARANTI':
+        return rb?.net != null
+          ? this.t(key, {
+              net:  this.money(rb.net, cur, 2),
+              irpp: this.money(rb.irppPart ?? 0, cur, 2),
+              er:   this.money(rb.employerCnssPart ?? 0, cur, 2),
+              ee:   this.money(rb.employeeCnssPart ?? 0, cur, 2) })
+          : this.t(`${key}_NO_DETAIL`);
       default:
         return calcMode;
     }

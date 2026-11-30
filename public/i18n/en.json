@@ -557,7 +557,9 @@
           "POURCENTAGE_CHARGES_NO_RATE": "Percentage of the contribution base",
           "POURCENTAGE_PLAFONNE": "{{rate}} of gross, capped at {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Capped percentage of gross",
-          "FORMULE": "Formula"
+          "FORMULE": "Formula",
+          "NET_GARANTI": "{{net}} guaranteed net · + income tax {{irpp}} + employer CNSS {{er}} + employee CNSS {{ee}}",
+          "NET_GARANTI_NO_DETAIL": "Guaranteed net, grossed up"
         }
       },
 
@@ -2087,7 +2089,8 @@
         "POURCENTAGE_BRUT":     { "LABEL": "Percentage of gross salary", "DESC": "Rate × total gross salary" },
         "POURCENTAGE_CHARGES":  { "LABEL": "Percentage of charges",      "DESC": "Rate × social charges calculation base" },
         "POURCENTAGE_PLAFONNE": { "LABEL": "Capped percentage",          "DESC": "Rate × min(gross salary, monthly cap)" },
-        "FORMULE":              { "LABEL": "Custom expression",          "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result" }
+        "FORMULE":              { "LABEL": "Custom expression",          "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result" },
+        "NET_GARANTI":          { "LABEL": "Guaranteed net (grossed up)", "DESC": "E.g. meal vouchers: the net is paid as is, the income tax and CNSS it costs are added to gross" }
       },
       "CALC_MODE_SHORT": {
         "FIXE_MENSUEL": "Fixed monthly",
@@ -2095,9 +2098,14 @@
         "POURCENTAGE_BRUT": "% Gross",
         "POURCENTAGE_CHARGES": "% Charges",
         "POURCENTAGE_PLAFONNE": "% Capped",
-        "FORMULE": "Formula"
+        "FORMULE": "Formula",
+        "NET_GARANTI": "Guaranteed net"
       },
       "AMOUNT_LABEL": "Amount ({{period}})",
+      "NET_GARANTI_NET_LABEL": "Guaranteed net (per month)",
+      "NET_GARANTI_EXEMPT_LABEL": "Of which exempt from employee CNSS (per month)",
+      "NET_GARANTI_HINT": "Gross added to the salary = net + income tax on the net + employer CNSS on the net + employee CNSS on the non-exempt part. Rates come from the CNSS contribution line.",
+      "NET_GARANTI_VALUE": "{{net}} net · {{exempt}} exempt from employee CNSS",
       "PER_DAY": "per day",
       "PER_MONTH": "per month",
       "RATE_LABEL": "Rate (%)",

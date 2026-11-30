@@ -825,6 +825,7 @@ export class ParameterSetsComponent implements OnInit {
     { value: 'POURCENTAGE_CHARGES',  label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_CHARGES.LABEL'),  description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_CHARGES.DESC') },
     { value: 'POURCENTAGE_PLAFONNE', label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_PLAFONNE.LABEL'), description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_PLAFONNE.DESC') },
     { value: 'FORMULE',              label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.FORMULE.LABEL'),              description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.FORMULE.DESC') },
+    { value: 'NET_GARANTI',          label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.NET_GARANTI.LABEL'),          description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.NET_GARANTI.DESC') },
   ]);
 
   readonly rubriquesForm = this.fb.group({ items: this.fb.array([]) });
@@ -1451,6 +1452,7 @@ export class ParameterSetsComponent implements OnInit {
       amount:                   [r.amount   ?? null],
       ratePercent:              [r.rate != null ? +(r.rate * 100).toFixed(4) : null],
       capAmount:                [r.capAmount ?? null],
+      cnssEeExemptAmount:       [r.cnssEeExemptAmount ?? null],
       formulaExpression:        [r.formulaExpression ?? ''],
       employerSharePct:         [r.employerSharePct  ?? 0],
       employeeSharePct:         [r.employeeSharePct  ?? 0],
@@ -1536,6 +1538,7 @@ export class ParameterSetsComponent implements OnInit {
       rate:                     r.ratePercent != null ? r.ratePercent / 100 : null,
       capAmount:                r.capAmount,
       formulaExpression:        r.calcMode === 'FORMULE' ? (r.formulaExpression?.trim() || null) : null,
+      cnssEeExemptAmount:       r.calcMode === 'NET_GARANTI' ? (r.cnssEeExemptAmount ?? null) : null,
       displayOrder:             idx,
       employerSharePct:         r.employerSharePct ?? 0,
       employeeSharePct:         r.employeeSharePct ?? 0,
@@ -2468,7 +2471,14 @@ export class ParameterSetsComponent implements OnInit {
     return this.translate.currentLang() === 'en' ? 'en-US' : 'fr-FR';
   }
 
-  rubriqueValue(r: { calcMode: string; amount: number | null; rate: number | null; capAmount?: number | null; formulaExpression?: string | null }, devise: string = ''): string {
+  rubriqueValue(r: { calcMode: string; amount: number | null; rate: number | null; capAmount?: number | null; formulaExpression?: string | null; cnssEeExemptAmount?: number | null }, devise: string = ''): string {
+    if (r.calcMode === 'NET_GARANTI') {
+      return r.amount != null
+        ? this.t('PAYROLL.PARAMETER_SETS.NET_GARANTI_VALUE', {
+            net: r.amount.toLocaleString(this.numberLocale),
+            exempt: (r.cnssEeExemptAmount ?? 0).toLocaleString(this.numberLocale) })
+        : '—';
+    }
     if (r.calcMode === 'FORMULE') {
       return r.formulaExpression ? `= ${r.formulaExpression}` : this.t('PAYROLL.PARAMETER_SETS.FORMULA_EMPTY');
     }
@@ -2603,6 +2613,8 @@ export class ParameterSetsComponent implements OnInit {
       case 'FIXE_MENSUEL':
       case 'FIXE_JOURNALIER':
         return g['amount'] ?? 0;
+      // NET_GARANTI: the gross added depends on the employee's IRPP bracket — only the
+      // simulation knows it, like FORMULE (falls through to null).
       case 'POURCENTAGE_BRUT':
       case 'POURCENTAGE_CHARGES':
         return gross * (g['ratePercent'] ?? 0) / 100;
@@ -2817,6 +2829,7 @@ function rubriqueToRequest(r: PayrollRubriqueDto): SavePayrollRubriqueRequest {
     isSubjectToSocialCharges: r.isSubjectToSocialCharges, isSubjectToIrpp: r.isSubjectToIrpp,
     direction: r.direction, contractTypes: r.contractTypes, isActive: r.isActive,
     formulaExpression: r.formulaExpression ?? null, displayOrder: r.displayOrder,
+    cnssEeExemptAmount: r.cnssEeExemptAmount ?? null,
   };
 }
 

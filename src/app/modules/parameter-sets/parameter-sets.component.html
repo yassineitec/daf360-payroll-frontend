@@ -463,16 +463,26 @@
                 }
                 <!-- Réglages IRPP : pas de ligne à ajouter, seulement à modifier. -->
                 @if (!(detailTab() === 'irpp' && irppSubTab() === 'settings')) {
-                  <daf-button class="admin-desktop-only"  
-                    [label]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"  
-                    variant="teal"  
-                    [options]="{ iconStart: 'add' }"  
-                    (onClick)="addDetailRow(ps)" />  
-                  <daf-button class="admin-mobile-only"  
-                    [title]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"  
-                    variant="teal"  
-                    [options]="{ iconStart: 'add', size: 'sm' }"  
-                    (onClick)="addDetailRow(ps)" />  
+                  <daf-button class="admin-desktop-only"
+  
+                    [label]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"
+  
+                    variant="teal"
+  
+                    [options]="{ iconStart: 'add' }"
+  
+                    (onClick)="addDetailRow(ps)" />
+  
+                  <daf-button class="admin-mobile-only"
+  
+                    [title]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"
+  
+                    variant="teal"
+  
+                    [options]="{ iconStart: 'add', size: 'sm' }"
+  
+                    (onClick)="addDetailRow(ps)" />
+  
                   }
               </div>
           </div>
@@ -1089,6 +1099,26 @@
                       </div>
                     }
 
+                    @if (editRubriqueGroup(i).get('calcMode')!.value === 'NET_GARANTI') {
+                      <div class="rg-row rg-row--mt">
+                        <div class="rg-field rg-field--md">
+                          <daf-form-field
+                            [options]="{ label: 'PAYROLL.PARAMETER_SETS.NET_GARANTI_NET_LABEL' | translate, type: 'number', placeholder: '198.00', suffixText: editorDevise() }"
+                            [value]="editRubriqueGroup(i).get('amount')!.value"
+                            (valueChange)="editRubriqueGroup(i).get('amount')!.setValue(+($event ?? 0))">
+                          </daf-form-field>
+                        </div>
+                        <div class="rg-field rg-field--md">
+                          <daf-form-field
+                            [options]="{ label: 'PAYROLL.PARAMETER_SETS.NET_GARANTI_EXEMPT_LABEL' | translate, type: 'number', placeholder: '176.00', suffixText: editorDevise() }"
+                            [value]="editRubriqueGroup(i).get('cnssEeExemptAmount')!.value"
+                            (valueChange)="editRubriqueGroup(i).get('cnssEeExemptAmount')!.setValue($event === '' || $event == null ? null : +$event)">
+                          </daf-form-field>
+                        </div>
+                      </div>
+                      <p class="editor-hint">{{ 'PAYROLL.PARAMETER_SETS.NET_GARANTI_HINT' | translate }}</p>
+                    }
+
                     @if (editRubriqueGroup(i).get('calcMode')!.value === 'POURCENTAGE_BRUT' ||
                          editRubriqueGroup(i).get('calcMode')!.value === 'POURCENTAGE_CHARGES' ||
                          editRubriqueGroup(i).get('calcMode')!.value === 'POURCENTAGE_PLAFONNE') {
@@ -1141,6 +1171,7 @@
                     }
                   </div>
 
+                  @if (editRubriqueGroup(i).get('calcMode')!.value !== 'NET_GARANTI') {
                   <div class="rg-section">
                     <daf-section-title [title]="'PAYROLL.PARAMETER_SETS.SECTION_TAX_CHARGES' | translate" />
                     <div class="rg-checkbox-group">
@@ -1156,6 +1187,8 @@
                       </daf-checkbox>
                     </div>
                   </div>
+
+                  }
 
                   <div class="rg-section">
                     <daf-section-title [title]="'PAYROLL.PARAMETER_SETS.SECTION_CONTRACT_TYPES' | translate" />

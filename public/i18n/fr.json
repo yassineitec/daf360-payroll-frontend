@@ -557,7 +557,9 @@
           "POURCENTAGE_CHARGES_NO_RATE": "Pourcentage de la base des charges",
           "POURCENTAGE_PLAFONNE": "{{rate}} du brut, plafonné à {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Pourcentage du brut plafonné",
-          "FORMULE": "Formule"
+          "FORMULE": "Formule",
+          "NET_GARANTI": "{{net}} net garanti · + IRPP {{irpp}} + CNSS employeur {{er}} + CNSS salarié {{ee}}",
+          "NET_GARANTI_NO_DETAIL": "Net garanti, calculé vers le brut"
         }
       },
 
@@ -2087,7 +2089,8 @@
         "POURCENTAGE_BRUT":     { "LABEL": "Pourcentage du salaire brut", "DESC": "Taux × salaire brut total" },
         "POURCENTAGE_CHARGES":  { "LABEL": "Pourcentage des charges",     "DESC": "Taux × base de calcul des charges sociales" },
         "POURCENTAGE_PLAFONNE": { "LABEL": "Pourcentage plafonné",        "DESC": "Taux × min(salaire brut, plafond mensuel)" },
-        "FORMULE":              { "LABEL": "Expression personnalisée",    "DESC": "Formule libre : BRUT, CNSS_EE, CHARGES_ER, ou résultat d'une autre rubrique" }
+        "FORMULE":              { "LABEL": "Expression personnalisée",    "DESC": "Formule libre : BRUT, CNSS_EE, CHARGES_ER, ou résultat d'une autre rubrique" },
+        "NET_GARANTI":          { "LABEL": "Net garanti (calcul vers le brut)", "DESC": "Ex. ticket restaurant : le net est versé tel quel, l'IRPP et la CNSS qu'il coûte s'ajoutent au brut" }
       },
       "CALC_MODE_SHORT": {
         "FIXE_MENSUEL": "Fixe mensuel",
@@ -2095,9 +2098,14 @@
         "POURCENTAGE_BRUT": "% Brut",
         "POURCENTAGE_CHARGES": "% Charges",
         "POURCENTAGE_PLAFONNE": "% Plafonné",
-        "FORMULE": "Formule"
+        "FORMULE": "Formule",
+        "NET_GARANTI": "Net garanti"
       },
       "AMOUNT_LABEL": "Montant ({{period}})",
+      "NET_GARANTI_NET_LABEL": "Net garanti (par mois)",
+      "NET_GARANTI_EXEMPT_LABEL": "Dont exonéré de CNSS salarié (par mois)",
+      "NET_GARANTI_HINT": "Brut ajouté au salaire = net + IRPP sur le net + CNSS employeur sur le net + CNSS salarié sur la partie non exonérée. Les taux viennent de la ligne CNSS des cotisations.",
+      "NET_GARANTI_VALUE": "{{net}} net · {{exempt}} exonéré CNSS salarié",
       "PER_DAY": "par jour",
       "PER_MONTH": "par mois",
       "RATE_LABEL": "Taux (%)",

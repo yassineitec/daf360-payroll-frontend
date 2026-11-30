@@ -46,7 +46,7 @@ export interface PayrollRubriqueDto {
   labelFr: string;
   labelEn: string | null;
   nature: string;            // AVANTAGE | INDEMNITE | PRIME | RETENUE
-  calcMode: string;          // FIXE_MENSUEL | FIXE_JOURNALIER | POURCENTAGE_BRUT | POURCENTAGE_CHARGES | POURCENTAGE_PLAFONNE | FORMULE
+  calcMode: string;          // FIXE_MENSUEL | FIXE_JOURNALIER | POURCENTAGE_BRUT | POURCENTAGE_CHARGES | POURCENTAGE_PLAFONNE | FORMULE | NET_GARANTI
   amount: number | null;
   rate: number | null;       // decimal, e.g. 0.05 = 5%
   capAmount: number | null;  // used by POURCENTAGE_PLAFONNE: min(gross, capAmount) × rate
@@ -60,6 +60,8 @@ export interface PayrollRubriqueDto {
   formulaExpression?: string | null;  // arithmetic expression for FORMULE mode, e.g. "BRUT * 0.02 + CNSS_EE * 0.5"
   displayOrder?: number;              // evaluation order; lower = computed first
   createdAt?: string;
+  /** NET_GARANTI only: part of the guaranteed net (`amount`) exempt from employee CNSS (meal voucher: 176 of 198). */
+  cnssEeExemptAmount?: number | null;
 }
 
 export interface SavePayrollRubriqueRequest {
@@ -80,6 +82,7 @@ export interface SavePayrollRubriqueRequest {
   isActive?: boolean;
   formulaExpression?: string | null;
   displayOrder?: number;
+  cnssEeExemptAmount?: number | null;
 }
 
 export interface SocialChargeRateDto {
@@ -145,7 +148,14 @@ export interface RubriqueAppliedItem {
   nature:    string | null;
   calcMode:  string;
   direction: 'CREDIT' | 'DEBIT';
+  /** For NET_GARANTI (meal voucher): the gross added to the salary. */
   amount:    number;
+  /** NET_GARANTI only — gross = net + irppPart + employerCnssPart + employeeCnssPart. */
+  net?:              number;
+  cnssEeExempt?:     number;
+  irppPart?:         number;
+  employerCnssPart?: number;
+  employeeCnssPart?: number;
 }
 
 /** Une ligne de la liste `/payroll/simulator` (`SimulationListItemDto` côté backend). */
