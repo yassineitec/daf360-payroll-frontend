@@ -129,6 +129,8 @@ export interface SimulationRequest {
   selectedBenefitCodes?: string[];    // null = apply all; empty = none
   isMarried?: boolean;                // family IRPP-base deduction; omitted = not married
   children?: number;                  // dependent children count; omitted = 0
+  /** Months of the tax year paid (1–12) for the IRPP; omitted = 12 (full year). */
+  taxMonths?: number;
   candidateLabel?: string;            // free-text for PDF
   poste?: string;
   grade?: string;

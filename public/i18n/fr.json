@@ -475,6 +475,10 @@
         "WORKING_DAYS_SUFFIX": "j",
         "IS_MARRIED": "Marié(e)",
         "CHILDREN_COUNT": "Nombre d'enfants à charge",
+        "TAX_PERIOD_LABEL": "Période d'imposition (IRPP)",
+        "TAX_PERIOD_FULL_YEAR": "Année complète (12 mois)",
+        "TAX_PERIOD_HIRED_IN": "Embauche en {{month}} ({{months}} mois)",
+        "TAX_PERIOD_HINT": "Pour une embauche en cours d'année, l'IRPP est calculé sur le salaire des seuls mois payés dans l'année, comme sur le bulletin.",
         "FAMILY_FROM_HR": "Situation familiale reprise du dossier RH de l'employé — à modifier dans son dossier.",
         "FAMILY_LOADING": "Lecture du dossier RH de l'employé…",
         "FAMILY_UNKNOWN": "Dossier RH illisible : saisissez la situation familiale (le serveur utilisera le dossier RH s'il le lit)."

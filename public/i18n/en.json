@@ -475,6 +475,10 @@
         "WORKING_DAYS_SUFFIX": "d",
         "IS_MARRIED": "Married",
         "CHILDREN_COUNT": "Number of dependent children",
+        "TAX_PERIOD_LABEL": "Tax period (IRPP)",
+        "TAX_PERIOD_FULL_YEAR": "Full year (12 months)",
+        "TAX_PERIOD_HIRED_IN": "Hired in {{month}} ({{months}} months)",
+        "TAX_PERIOD_HINT": "For a mid-year hire, the IRPP is computed on the salary of the months paid in the year only, as on the payslip.",
         "FAMILY_FROM_HR": "Family situation taken from the employee's HR file — change it in their file.",
         "FAMILY_LOADING": "Reading the employee's HR file…",
         "FAMILY_UNKNOWN": "HR file unreadable: enter the family situation (the server uses the HR file if it can read it)."

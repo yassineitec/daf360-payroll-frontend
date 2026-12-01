@@ -395,6 +395,8 @@ export class SimulatorComponent implements OnDestroy {
     joursTravailes: [22, [Validators.min(1), Validators.max(31)]],
     isMarried:      [false],
     children:       [0, [Validators.min(0)]],
+    /** Months of the tax year paid, for the IRPP: '12' = full year; a mid-year hire pays fewer. */
+    taxMonths:      ['12'],
     candidateLabel: [''],
     poste:          [''],
     grade:          [''],
@@ -1003,6 +1005,29 @@ export class SimulatorComponent implements OnDestroy {
   readonly gradeSelection      = computed(() => this.selectionOf('grade'));
   readonly disciplineSelection = computed(() => this.selectionOf('discipline'));
   readonly contractSelection   = computed(() => this.selectionOf('contractType'));
+  readonly taxMonthsSelection  = computed(() => this.selectionOf('taxMonths'));
+
+  /**
+   * Période d'imposition : année complète, ou embauche en février…décembre. Embauche en mois m
+   * → 13 − m mois payés dans l'année ; l'IRPP est calculé sur le salaire × ces mois.
+   */
+  readonly taxMonthsOptions = computed((): SelectOption[] => {
+    const locale = (this.translate.currentLang() ?? '').startsWith('en') ? 'en-US' : 'fr-FR';
+    const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
+    const options: SelectOption[] = [
+      { value: '12', label: this.t('PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_FULL_YEAR') },
+    ];
+    for (let m = 2; m <= 12; m++) {
+      options.push({
+        value: String(13 - m),
+        label: this.translate.instant('PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_HIRED_IN', {
+          month: monthName.format(new Date(2026, m - 1, 1)),
+          months: 13 - m,
+        }),
+      });
+    }
+    return options;
+  });
 
   readonly breadcrumbs = computed((): BreadcrumbItem[] => {
     const r = this.result();
@@ -2060,7 +2085,7 @@ export class SimulatorComponent implements OnDestroy {
   /** Lit `formValue()` (signal), pas `form.get(name).value` : les `computed` qui
    *  l'appellent ne se recalculeraient jamais, et un pré-remplissage (« Modifier la
    *  simulation », « Dupliquer ») laisserait les listes sur leur premier état, vide. */
-  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType'): string[] {
+  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType' | 'taxMonths'): string[] {
     const v = this.formValue()[name];
     return v === null || v === undefined || v === '' ? [] : [String(v)];
   }
@@ -2169,6 +2194,7 @@ export class SimulatorComponent implements OnDestroy {
       joursTravailes: v.joursTravailes ?? 22,
       isMarried:      v.isMarried ?? false,
       children:       v.children ?? 0,
+      taxMonths:      Number(v.taxMonths) || 12,
       // The engine treats `null` as "all benefits"; an explicit list is always sent so
       // unticking every box means none rather than all.
       selectedBenefitCodes: Array.from(this.selectedCodes()),

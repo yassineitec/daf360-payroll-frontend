@@ -461,6 +461,19 @@
                     {{ ('PAYROLL.SIMULATOR.STEP2.FAMILY_' + (fam === 'hr' ? 'FROM_HR' : fam === 'loading' ? 'LOADING' : 'UNKNOWN')) | translate }}
                   </p>
                 }
+
+                <!-- Période d'imposition : une embauche en cours d'année n'est pas imposée comme
+                     si elle était payée 12 mois (IRPP sur salaire × mois payés dans l'année). -->
+                <daf-select
+                  [options]="taxMonthsOptions()"
+                  [config]="{
+                    label: 'PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_LABEL' | translate,
+                    fullWidth: true,
+                    hint: 'PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_HINT' | translate,
+                  }"
+                  [selected]="taxMonthsSelection()"
+                  (selectedChange)="setSelection('taxMonths', $event.length ? $event : ['12'])"
+                />
               </div>
             }
 
