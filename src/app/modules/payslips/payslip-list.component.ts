@@ -27,7 +27,7 @@ import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../.
 import { searchTableRows, tableTools } from '../../shared/table-tools';
 import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, batchCounts, periodKey } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
-import type { GuideStep } from '../../shared/guide/page-guide.types';
+import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
@@ -276,7 +276,11 @@ export class PayslipListComponent {
     { key: 'fileName',    label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILE'), type: 'custom', sortable: true },
     { key: 'total',       label: this.t('PAYROLL.PAYSLIPS.SUMMARY.TOTAL'), type: 'number', align: 'right', sortable: true },
     { key: 'filed',       label: this.t('PAYROLL.PAYSLIPS.SUMMARY.FILED'), type: 'number', align: 'right', sortable: true },
-    { key: 'status',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.STATUS'), type: 'badge', sortable: true },
+    // « À corriger », troisième chiffre des cartes : une colonne à part, triable comme nombre.
+    { key: 'toFix',       label: this.t('PAYROLL.PAYSLIPS.SUMMARY.TO_FIX'), type: 'number', align: 'right', sortable: true },
+    // Trié sur le nombre à corriger (complet = 0), pas sur le texte de la pastille.
+    { key: 'status',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.STATUS'), type: 'badge', sortable: true,
+      sortAccessor: row => row['toFix'] as number },
   ]);
 
   private readonly rows = computed((): TableRow[] => this.filtered().map(h => {
@@ -290,6 +294,7 @@ export class PayslipListComponent {
       fileName:    h.fileName,
       total:       c.total,
       filed:       c.filed,
+      toFix:       c.toFix,
       status:      this.statusBadge(h),
     };
   }));

@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, inject, signal, untracked, viewChild, effect, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { catchError, forkJoin, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  DataTableComponent, ModalRef, ModalService, SearchToolbarComponent, SelectComponent,
+  DataTableComponent, ModalRef, ModalService, SearchToolbarComponent, TabsComponent,
   type BadgeCell, type FilterField, type FilterResult, type SearchToolbarFilterConfig, type SelectOption,
-  type TableColumn, type TableConfig, type TableRow,
+  type TabItem, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type AuditEntryDto, type PaysDto } from '../../../core/payroll-api.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../../shared/filter-utils';
@@ -38,7 +38,7 @@ import { flagDataUri } from '../../../shared/country-flags';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe, DatePipe, AdminSectionHeaderComponent, AdminSpinnerComponent, AdminTableFooterComponent,
-    DataTableComponent, SearchToolbarComponent, SelectComponent,
+    DataTableComponent, SearchToolbarComponent, TabsComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, pays + recherche à droite), puis
   // le tableau.
@@ -47,24 +47,33 @@ import { flagDataUri } from '../../../shared/country-flags';
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.AUDIT' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.AUDIT.HINT' | translate">
-        <div class="admin-pays">
-          <daf-select
-            [options]="paysOptions()"
-            [selected]="paysId() ? ['' + paysId()] : []"
-            [config]="{ placeholder: ('PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate), searchable: true, fullWidth: true }"
-            (selectedChange)="selectPays($event[0])" />
-        </div>
-        <div class="admin-search">
-          <daf-search-toolbar
-            [card]="false"
-            [placeholder]="'PAYROLL.ADMIN_HOME.AUDIT.SEARCH' | translate"
-            [value]="search()" [debounce]="200" (valueChange)="search.set($event ?? '')"
-            [filterFields]="filterFields()"
-            [filterConfig]="filterConfig()"
-            (filterApply)="filters.set($event)"
-            [table]="table() ?? null" />
-        </div>
+        <!-- Plus de choix du pays ici : il vient des drapeaux de la barre latérale (entrée
+             flagPaysId, passée par parameter-sets). -->
       </app-admin-section-header>
+
+      <!-- Onglets de la lib par type de modification (avec compteurs), comme les autres listes. -->
+      @if (paysId()) {
+        <daf-tabs
+          variant="underline"
+          [tabs]="sourceTabs()"
+          [active]="sourceTab()"
+          (activeChange)="setSourceTab($event)"
+          [scrollControls]="false"
+          [tabsLabel]="'PAYROLL.ADMIN_HOME.AUDIT.TABS.ARIA' | translate"
+          idPrefix="payroll-audit-tabs" />
+      }
+
+      <!-- Recherche + bouton Filtres sur toute la largeur, dans un bandeau blanc. -->
+      <div class="admin-toolbar">
+        <daf-search-toolbar
+          [card]="false"
+          [placeholder]="'PAYROLL.ADMIN_HOME.AUDIT.SEARCH' | translate"
+          [value]="search()" [debounce]="200" (valueChange)="search.set($event ?? '')"
+          [filterFields]="filterFields()"
+          [filterConfig]="filterConfig()"
+          (filterApply)="filters.set($event)"
+          [table]="table() ?? null" />
+      </div>
 
       <!-- Comme les sections RH : indicateur, message centré si vide, sinon tableau paginé. -->
       @if (loading()) {
@@ -93,16 +102,22 @@ import { flagDataUri } from '../../../shared/country-flags';
     <!-- ── Modale détail : métadonnées + champ par champ avant/après (GENERIC) ─────── -->
     <ng-template #detailTpl>
       @if (activeEntry(); as entry) {
+        @let meta = detailMeta();
         <div class="audit-detail-meta">
           <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_DATE' | translate }}</span>{{ entry.at.slice(0,19).replace('T',' ') }}</div>
-          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_DOMAIN' | translate }}</span>{{ tableDomain(entry.detail ?? '') }}</div>
-          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_DETAIL' | translate }}</span>{{ tableLabel(entry.detail ?? '') }}</div>
-          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_ACTION' | translate }}</span>{{ genericActionLabel(entry.action) }}</div>
-          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_SUBJECT' | translate }}</span>{{ recordIdentity(entry) }}</div>
+          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_TYPE' | translate }}</span>{{ meta.type }}</div>
+          @if (meta.domain) {
+            <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_DOMAIN' | translate }}</span>{{ meta.domain }}</div>
+          }
+          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_DETAIL' | translate }}</span>{{ meta.detail }}</div>
+          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_ACTION' | translate }}</span>{{ meta.action }}</div>
+          <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_SUBJECT' | translate }}</span>{{ meta.subject }}</div>
           <div><span class="audit-detail-label">{{ 'PAYROLL.ADMIN_HOME.AUDIT.COL_ACTOR' | translate }}</span>{{ entry.actorName ?? ('PAYROLL.ADMIN_HOME.AUDIT.ACTOR_SYSTEM' | translate) }}</div>
         </div>
 
-        @if (activeDiff().length === 0) {
+        @if (activeDiff().length === 0 && entry.source !== 'GENERIC') {
+          <!-- Configuration / avance : le serveur a déjà rédigé le changement (colonne Détail). -->
+        } @else if (activeDiff().length === 0) {
           <p class="text-muted">{{ 'PAYROLL.ADMIN_HOME.AUDIT.DETAIL_NO_FIELDS' | translate }}</p>
         } @else {
           <div class="audit-diff-list">
@@ -240,16 +255,38 @@ export class PayrollAuditAdminComponent implements OnInit {
   ngOnInit(): void {
     this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[]))).subscribe(list => {
       this.pays.set(list);
-      // Pays pré-sélectionné = celui du profil de l'utilisateur connecté (s'il est dans la
-      // liste), sinon le seul pays possible ; il reste modifiable dans le select.
-      // Le pays restauré par la mémoire de la section passe avant, s'il est toujours proposé.
-      const userPaysId = this.userStore.currentUser()?.paysId;
-      const restored = this.paysId();
-      const initial = list.find(p => p.id === restored)
-        ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+      const initial = this.pickPays(list);
       this.selectPays(initial ? String(initial.id) : undefined);
     });
   }
+
+  /**
+   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : il remplace
+   * l'ancien sélecteur « Pays » de la section. `null` = l'ancien choix : pays mémorisé,
+   * sinon celui de l'utilisateur, sinon le seul pays proposé.
+   */
+  readonly flagPaysId = input<number | null>(null);
+
+  private pickPays(list: PaysDto[]): PaysDto | null {
+    const wanted = this.flagPaysId();
+    // Un pays coché absent de la paie : aucun pays, plutôt qu'un autre que celui de la barre.
+    if (wanted != null) return list.find(p => p.id === wanted) ?? null;
+    const restored = this.paysId();
+    const userPaysId = this.userStore.currentUser()?.paysId;
+    return list.find(p => p.id === restored)
+      ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+  }
+
+  /** Drapeaux changés une fois la liste des pays chargée : la section passe au nouveau pays. */
+  private readonly followFlags = effect(() => {
+    const wanted = this.flagPaysId();
+    untracked(() => {
+      const list = this.pays();
+      if (!list.length || wanted === this.paysId()) return;
+      const next = this.pickPays(list);
+      this.selectPays(next ? String(next.id) : undefined);
+    });
+  });
 
   readonly paysOptions = computed<SelectOption[]>(() =>
     this.pays().map(p => ({ value: String(p.id), label: `${this.paysNames.name(p.id, p.frenchLabel)} (${p.isoCode})`, imageUrl: flagDataUri(p.isoCode) })));
@@ -297,13 +334,36 @@ export class PayrollAuditAdminComponent implements OnInit {
    *  payroll-audit-display.util. EMPLOYEE_CONFIG/SALARY_ADVANCE passent inchangés. */
   readonly displayEntries = computed<DisplayEntry[]>(() => groupGenericBursts(this.entries()));
 
+  // ── Onglets par type de modification ──────────────────────────────────────
+  /** Onglet actif : `ALL` ou une source (EMPLOYEE_CONFIG / SALARY_ADVANCE / GENERIC). */
+  readonly sourceTab = signal<string>('ALL');
+
+  /** Un onglet par source présente dans le journal (+ « Tout »), avec son nombre d'entrées. */
+  readonly sourceTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const all = this.entries();
+    const count = (s: string) => all.filter(e => e.source === s).length;
+    return [
+      { id: 'ALL', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.TABS.ALL'), icon: 'list', count: all.length },
+      { id: 'EMPLOYEE_CONFIG', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.TABS.EMPLOYEE_CONFIG'), icon: 'tune', count: count('EMPLOYEE_CONFIG') },
+      { id: 'SALARY_ADVANCE', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.TABS.SALARY_ADVANCE'), icon: 'payments', count: count('SALARY_ADVANCE') },
+      { id: 'GENERIC', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.TABS.GENERIC'), icon: 'database', count: count('GENERIC') },
+    ];
+  });
+
+  setSourceTab(id: string): void {
+    if (id === this.sourceTab()) return;
+    this.sourceTab.set(id);
+    this.pager.go(0);
+  }
+
   readonly filterFields = computed<FilterField[]>(() => {
     const all = this.t('PAYROLL.ADMIN_HOME.FILTER_ALL');
-    const sources = distinctSorted(this.entries().map(e => e.source));
+    const domains = distinctSorted(this.entries().filter(e => e.source === 'GENERIC').map(e => tableDomain(e.detail ?? '')));
     return [
       {
-        name: 'source', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_TYPE'), type: 'select', placeholder: all,
-        options: sources.map(s => ({ value: s, label: this.sourceLabel(s) })),
+        name: 'domain', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_DOMAIN'), type: 'select', searchable: true, placeholder: all,
+        options: domains.map(d => ({ value: d, label: d })),
       },
       {
         name: 'actor', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_ACTOR'), type: 'select', searchable: true, placeholder: all,
@@ -322,7 +382,7 @@ export class PayrollAuditAdminComponent implements OnInit {
     align: 'right',
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
-      source: seedSelect(this.filters(), 'source'),
+      domain: seedSelect(this.filters(), 'domain'),
       actor:  seedSelect(this.filters(), 'actor'),
       period: rangeSeed(this.filters()['period']),
     },
@@ -342,15 +402,18 @@ export class PayrollAuditAdminComponent implements OnInit {
 
   readonly rows = computed<TableRow[]>(() => {
     const q = this.search().trim().toLowerCase();
-    const source = pickValue(this.filters(), 'source');
+    const tab = this.sourceTab();
+    const source = tab === 'ALL' ? null : tab;
+    const domain = pickValue(this.filters(), 'domain');
     const actor = pickValue(this.filters(), 'actor');
     const period = dayRange(this.filters()['period']);
     return this.displayEntries()
       .map((d): TableRow | null => {
         if (d.kind === 'group') {
           // Un lot système n'a pas de source/acteur individuel à filtrer -- il reste visible
-          // tant que le filtre Type ne cible pas autre chose que "Modification technique".
+          // tant que l'onglet ne cible pas autre chose que "Modifications techniques".
           if (source && source !== 'GENERIC') return null;
+          if (domain && tableDomain(d.detail) !== domain) return null;
           if (actor) return null;
           if (!inDayRange(d.at, period)) return null;
           return {
@@ -367,6 +430,7 @@ export class PayrollAuditAdminComponent implements OnInit {
         }
         const e = d.entry;
         if (!(!source || e.source === source) || !(!actor || e.actorName === actor) || !inDayRange(e.at, period)) return null;
+        if (domain && (e.source !== 'GENERIC' || tableDomain(e.detail ?? '') !== domain)) return null;
         return {
           id: `${e.source}-${e.id}`,
           at: e.at,
@@ -390,12 +454,29 @@ export class PayrollAuditAdminComponent implements OnInit {
       .filter(r => !q || `${searchable(r['subject'])} ${searchable(r['action'])} ${searchable(r['detail'])} ${searchable(r['domain'])} ${searchable(r['actor'])}`.toLowerCase().includes(q));
   });
 
+  /** Clic sur la ligne ou sur l'icône « Voir le détail » : lot groupé → liste des entrées,
+   *  sinon la fenêtre détail (toutes sources). */
   onRowClick(row: TableRow): void {
     const group = row['_group'] as AuditEntryDto[] | undefined;
     if (group) { this.openGroupModal(group); return; }
     const entry = row['_entry'] as AuditEntryDto | undefined;
-    if (entry?.source === 'GENERIC') this.openDetailModal(entry);
+    if (entry) this.openDetailModal(entry);
   }
+
+  /** Métadonnées de la fenêtre détail, rédigées selon la source de l'entrée. */
+  readonly detailMeta = computed(() => {
+    this.translate.currentLang();
+    const e = this.activeEntry();
+    if (!e) return { type: '', domain: null as string | null, detail: '', action: '', subject: '' };
+    const generic = e.source === 'GENERIC';
+    return {
+      type: this.sourceLabel(e.source),
+      domain: generic ? tableDomain(e.detail ?? '') : null,
+      detail: generic ? tableLabel(e.detail ?? '') : (e.detail || '—'),
+      action: this.actionLabel(e),
+      subject: this.subjectLabel(e),
+    };
+  });
 
   openDetailModal(entry: AuditEntryDto): void {
     this.activeEntry.set(entry);
@@ -463,6 +544,7 @@ export class PayrollAuditAdminComponent implements OnInit {
   /** Pays, recherche, filtres, tri et page gardés tant qu'on reste dans l'administration paie (voir `rememberAdminState`). */
   private readonly memory = rememberAdminState('audit', {
     paysId: this.paysId, search: this.search, filters: this.filters, page: this.pager.page, sort: this.pager.sort,
+    sourceTab: this.sourceTab,
   });
 
   /** Message de la liste vide : pas de pays, échec, aucun historique, ou filtre sans résultat. */
@@ -480,6 +562,10 @@ export class PayrollAuditAdminComponent implements OnInit {
     // Tableau triable : identité de ligne stable (règle de `daf-data-table`), sinon un tri
     // ré-affiche chaque ligne et déplace son état sur celle qui prend sa place.
     rowId: row => row['id'],
+    actions: [{
+      id: 'view', icon: 'visibility', tooltip: this.t('PAYROLL.ADMIN_HOME.AUDIT.VIEW_DETAIL'),
+      onClick: row => this.onRowClick(row),
+    }],
     emptyMessage: this.t(
       !this.paysId() ? 'PAYROLL.ADMIN_HOME.AUDIT.NO_PAYS'
         : this.failed() ? 'PAYROLL.ADMIN_HOME.LOAD_ERROR'

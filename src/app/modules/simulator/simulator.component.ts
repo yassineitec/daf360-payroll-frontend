@@ -1,3 +1,7 @@
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -139,6 +143,7 @@ interface IrppBracketRow {
     PageComponent, PageHeaderComponent, RadioGroupComponent, SearchToolbarComponent,
     SectionCardComponent, SelectComponent, StatusBadgeComponent, StepperComponent,
     TabsComponent, PageGuideComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
   ],
   templateUrl: './simulator.component.html',
   // Squelette de la FICHE uniquement (deux colonnes, rangées de tuiles, panneau de détails),
@@ -327,6 +332,46 @@ export class SimulatorComponent implements OnDestroy {
   private prefilledFrom: number | null = null;
   /** Id de la simulation modifiée sur `/payroll/simulator/:id/edit`, sinon `null`. */
   readonly editingId = signal<number | null>(null);
+
+  /** Panneau « Activité » de la simulation : création, versions modifiées, exports. */
+  readonly activityLogOpen = signal(false);
+  readonly activityEntries = signal<HistoryEntry[]>([]);
+  readonly activityLoading = signal(false);
+  readonly activityError   = signal(false);
+  readonly activityBadges = { CREATION: 'primary', MODIFICATION: 'info', EXPORT: 'teal' } as const;
+  readonly activityOrder  = ['CREATION', 'MODIFICATION', 'EXPORT'];
+  readonly noExport = (): Observable<Blob> => EMPTY;
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.SIMULATOR.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.SIMULATOR.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  /** Valeurs codées du fil (mode, contrat) → libellés. */
+  readonly activityValueText = (field: string, value: string): string | null => {
+    const key = field === 'mode' ? 'PAYROLL.SIMULATOR.ACTIVITY_LOG.VALUES.' + value : null;
+    if (!key) return null;
+    const label = this.translate.instant(key);
+    return label === key ? null : label;
+  };
+
+  openActivity(): void {
+    const id = this.result()?.id;
+    if (id == null) return;
+    this.activityLogOpen.set(true);
+    this.activityLoading.set(true);
+    this.activityError.set(false);
+    this.api.getSimulationActivity(id).subscribe({
+      next:  list => { this.activityEntries.set(list); this.activityLoading.set(false); },
+      error: () => { this.activityLoading.set(false); this.activityError.set(true); },
+    });
+  }
   private readonly destroy$ = new Subject<void>();
 
   /**
@@ -2166,7 +2211,7 @@ export class SimulatorComponent implements OnDestroy {
       poste:          isEmployee ? undefined : (v.poste || undefined),
       grade:          isEmployee ? undefined : (v.grade || undefined),
       discipline:     isEmployee ? undefined : (v.discipline || undefined),
-    }).subscribe({
+    }, this.editingId()).subscribe({
       next: res => {
         this.result.set(res);
         this.prefilledFrom = res.id;

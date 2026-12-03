@@ -28,6 +28,7 @@ import {
   PageHeaderComponent,
   PaginationComponent,
   SearchToolbarComponent,
+  type BadgeCell,
   type EntityCardOptions,
   type FilterField,
   type FilterResult,
@@ -47,6 +48,7 @@ import { EngineResultsListStateService } from './engine-results-list-state.servi
 import { readBlobError, saveBlob } from '../../shared/blob-download';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 
@@ -94,7 +96,7 @@ const ALL_EMPLOYEES = 2000;
     CommonModule, TranslatePipe,
     ButtonComponent, CardComponent, CheckboxComponent, DataTableComponent, EntityCardComponent,
     FormFieldComponent, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
-    SearchToolbarComponent, SelectComponent, PageGuideComponent,
+    SearchToolbarComponent, SelectComponent, PageGuideComponent, ExcelExportButtonComponent,
   ],
   templateUrl: './engine-results-list.component.html',
   styleUrl: './engine-results-list.component.scss',
@@ -751,6 +753,8 @@ export class EngineResultsListComponent implements OnInit {
     { key: 'department', label: this.t('PAYROLL.ENGINE_RESULTS.COL_DEPARTMENT'), sortable: true },
     { key: 'contract',   label: this.t('PAYROLL.ENGINE_RESULTS.COL_CONTRACT'),   sortable: true },
     { key: 'pays',       label: this.t('PAYROLL.ENGINE_RESULTS.COL_PAYS'),       sortable: true },
+    // Statut du collaborateur, la pastille de la carte. Même colonne que /payroll/employee-config.
+    { key: 'status',     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_STATUS'), type: 'badge', sortable: true },
   ]);
 
   /**
@@ -764,6 +768,7 @@ export class EngineResultsListComponent implements OnInit {
     department: 'department',
     contract:   'contractType',
     pays:       'pays',
+    status:     'lifecycleStatus',
   };
 
   readonly employeeSort = signal<TableSort | null>(null);
@@ -798,8 +803,24 @@ export class EngineResultsListComponent implements OnInit {
       department: e.department ?? '—',
       contract:   this.contractLabel(e.contractType),
       pays:       e.paysLabel ?? '—',
+      status:     e.lifecycleStatus
+        ? {
+            label:   this.lifecycleLabel(e.lifecycleStatus),
+            options: { variant: this.statusVariant(e.lifecycleStatus), size: 'sm', dot: true },
+          } satisfies BadgeCell
+        : '—',
     })),
   );
+
+  /** Couleur de la pastille de statut — mêmes trois familles que la carte (`entityStatus`). */
+  private statusVariant(s: string): 'success' | 'neutral' | 'warning' {
+    switch (s) {
+      case 'ACTIVE':     return 'success';
+      case 'TERMINATED':
+      case 'ARCHIVED':   return 'neutral';
+      default:           return 'warning';
+    }
+  }
 
   /** Contrat en clair (« CDI » pour PERMANENT, « Stage » pour INTERN…), « — » sans contrat. */
   private contractLabel(code: string | null): string {

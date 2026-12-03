@@ -1,10 +1,181 @@
 {
   "PAYROLL": {
+    "HISTORY_TABLE": {
+      "SEARCH": "Search the history…",
+      "ERROR": "Unable to load the history.",
+      "EMPTY": "No change recorded.",
+      "EXPORT": "Export the history to Excel",
+      "EXPORT_ERROR": "Excel export failed.",
+      "PER_PAGE": "Per page",
+      "SUMMARY": "{{start}}–{{end}} of {{total}}",
+      "DETAIL_TITLE": "Change details",
+      "CLOSE": "Close",
+      "COL_DATE": "Date",
+      "COL_CATEGORY": "Area",
+      "COL_EVENT": "Event",
+      "COL_USER": "By",
+      "COL_DETAILS": "Details",
+      "COL_COMMENT": "Comment",
+      "CHANGES": "Changes",
+      "COL_FIELD": "Field",
+      "COL_BEFORE": "Before",
+      "COL_AFTER": "After",
+      "CREATED": "Added",
+      "NO_CHANGES": "No detailed field for this event.",
+      "MORE": "more — see “View”",
+      "VIEW": "View",
+      "ALL_CATEGORIES": "All areas",
+      "ALL_EVENTS": "All events",
+      "FILTER_PERIOD": "Period",
+      "FILTERS": "Filters",
+      "APPLY": "Apply",
+      "CANCEL": "Cancel",
+      "RESET": "Reset",
+      "SYSTEM": "System",
+      "YES": "Yes",
+      "NO": "No",
+      "ROW_ADDED": "Row added",
+      "ROW_REMOVED": "Row removed",
+      "STATUS": {
+        "DRAFT": "Draft",
+        "PENDING_FINANCE": "Awaiting validation",
+        "ACTIVE": "Active",
+        "ARCHIVED": "Archived"
+      },
+      "ALL": "All",
+      "TODAY": "Today",
+      "YESTERDAY": "Yesterday",
+      "SHOW_MORE": "Show more",
+      "MORE_CHANGES": "more change(s)",
+      "LESS": "Show less",
+      "VIEW_DETAIL": "View detail"
+    },
+    "CONFIG_HISTORY": {
+      "SEARCH": "Search the configuration history…",
+      "EMPTY": "No change recorded.",
+      "OPEN": "Activity",
+      "RULES_TITLE": "Advance rules activity",
+      "CATEGORIES": {
+        "CYCLE": "Lifecycle",
+        "PARAMETRES": "Parameters & IRPP scale",
+        "CHARGES": "Social charges",
+        "AVANTAGES": "Benefits",
+        "RUBRIQUES": "Pay items",
+        "REGLES": "Advance rules",
+        "PAYS": "Country"
+      },
+      "EVENTS": {
+        "CREATE": "Set created",
+        "UPDATE_FIELDS": "Parameters / IRPP scale changed",
+        "UPDATE_RATES": "Social charges changed",
+        "UPDATE_BENEFITS": "Benefits changed",
+        "UPDATE_RUBRIQUES": "Pay items changed",
+        "SUBMIT": "Submitted for validation",
+        "APPROVE_HR": "Validated by HR",
+        "APPROVE_FINANCE": "Validated by finance",
+        "ACTIVATE": "Put into service",
+        "ARCHIVE": "Archived (replaced)",
+        "CREATE_POLICY": "Rules created",
+        "UPDATE_POLICY": "Rules changed",
+        "CREATE_COUNTRY": "Country configured",
+        "UPDATE_COUNTRY": "Country edited",
+        "CREATE_ENGINE_PARAMS": "Parameter version created",
+        "UPDATE_ENGINE_PARAMS": "Parameters edited",
+        "SUBMIT_ENGINE_PARAMS": "Parameters submitted",
+        "APPROVE_HR_ENGINE_PARAMS": "Parameters approved (HR)",
+        "APPROVE_FINANCE_ENGINE_PARAMS": "Parameters approved (Finance)",
+        "ACTIVATE_ENGINE_PARAMS": "Parameters activated",
+        "CREATE_ENGINE_RUBRIQUE": "Rubrique created",
+        "UPDATE_ENGINE_RUBRIQUE": "Rubrique edited"
+      },
+      "FIELDS": {
+        "status": "Status",
+        "fiscalYear": "Fiscal year",
+        "version": "Version",
+        "ratesCount": "Social charges",
+        "benefitsCount": "Benefits",
+        "rubriquesCount": "Pay items",
+        "convergenceTolerance": "Convergence tolerance",
+        "maxConvergenceIterations": "Maximum iterations",
+        "calibrationThresholdPct": "Calibration threshold (%)",
+        "abattementRatePct": "Allowance rate (%)",
+        "abattementAnnualCap": "Annual allowance cap",
+        "familyDeductionMarriedAmount": "Head-of-family deduction",
+        "familyDeductionPerChildAmount": "Per-child deduction",
+        "familyDeductionMaxChildren": "Maximum children",
+        "bracketLower": "Lower bound",
+        "bracketUpper": "Upper bound",
+        "bracketRate": "Rate",
+        "chargeLabel": "Label",
+        "employeeRate": "Employee rate",
+        "employerRate": "Employer rate",
+        "baseCalculation": "Calculation base",
+        "capAmount": "Cap",
+        "formulaEe": "Employee formula",
+        "formulaEr": "Employer formula",
+        "evalOrder": "Evaluation order",
+        "benefitLabelFr": "Label (FR)",
+        "benefitLabelEn": "Label (EN)",
+        "valuationMethod": "Valuation method",
+        "monthlyValue": "Monthly value",
+        "employeeShare": "Employee share",
+        "employerShare": "Employer share",
+        "isTaxable": "Taxable",
+        "labelFr": "Label (FR)",
+        "labelEn": "Label (EN)",
+        "nature": "Nature",
+        "calcMode": "Calculation mode",
+        "amount": "Amount",
+        "rate": "Rate",
+        "employerSharePct": "Employer share (%)",
+        "employeeSharePct": "Employee share (%)",
+        "isSubjectToSocialCharges": "Subject to charges",
+        "isSubjectToIrpp": "Subject to IRPP",
+        "direction": "Direction",
+        "contractTypes": "Contract types",
+        "isActive": "Active",
+        "formulaExpression": "Formula",
+        "displayOrder": "Display order",
+        "currency": "Currency",
+        "maxInstallments": "Maximum instalments",
+        "minSeniorityMonths": "Minimum seniority (months)",
+        "directorThreshold": "Director validation threshold",
+        "requireSignedContract": "Signed contract required",
+        "currencyCode": "Currency",
+        "eurRate": "EUR rate",
+        "usdRate": "USD rate",
+        "chfRate": "CHF rate",
+        "fiscalYearStartMonth": "Fiscal year start (month)",
+        "forexApiSources": "FX sources",
+        "active": "Active",
+        "effectiveDate": "Effective date",
+        "code": "Code",
+        "strate": "Layer",
+        "modeCalcul": "Calculation mode",
+        "assietteCode": "Base",
+        "paramKeyTaux": "Rate parameter",
+        "paramKeyPlafond": "Ceiling parameter",
+        "paramKeyBareme": "Scale parameter",
+        "contractTypeFilter": "Contract types",
+        "periodicite": "Frequency",
+        "prorataApplicable": "Prorata applies",
+        "payer": "Paid by"
+      }
+    },
     "COMMON": {
+      "COUNTRIES_SELECTED": "{{n}} countries",
       "CONTRACT_TYPE_CODE": {
-        "PERMANENT": "Permanent", "FIXED_TERM": "Fixed-term", "INTERN": "Internship", "CONSULTANT": "Consultant",
-        "CDI": "CDI", "CDD": "CDD", "CIVP": "CIVP", "STAGE": "Internship",
-        "DETACHEMENT": "Secondment", "PORTAGE": "Umbrella", "FREELANCE": "Freelance"
+        "PERMANENT": "Permanent",
+        "FIXED_TERM": "Fixed-term",
+        "INTERN": "Internship",
+        "CONSULTANT": "Consultant",
+        "CDI": "CDI",
+        "CDD": "CDD",
+        "CIVP": "CIVP",
+        "STAGE": "Internship",
+        "DETACHEMENT": "Secondment",
+        "PORTAGE": "Umbrella",
+        "FREELANCE": "Freelance"
       },
       "LOADING": "Loading…",
       "CLOSE": "Close",
@@ -35,7 +206,6 @@
         "AED": "UAE dirham"
       }
     },
-
     "layout": {
       "NAV": {
         "HOME": "Home",
@@ -60,7 +230,6 @@
       },
       "SECTION": "Payroll management"
     },
-
     "HOME": {
       "TITLE": "Home",
       "GREETING": "Hello {{name}}, welcome to the Payroll module",
@@ -81,8 +250,18 @@
         "BUDGET": "Track budget lines and forecasts."
       }
     },
-
     "SALARY_ADVANCES": {
+      "HISTORY": {
+        "TITLE": "File history",
+        "TAB_DETAIL": "Details",
+        "TAB_HISTORY": "Activity",
+        "TABS_LABEL": "Advance details",
+        "EMPTY": "No step recorded for this advance.",
+        "CREATED": "Request filed — {{status}}",
+        "MOVED": "{{from}} → {{to}}",
+        "UPDATED": "File update",
+        "SYSTEM": "System"
+      },
       "TITLE": "Salary advances",
       "SUBTITLE": "Payout of the advances finance approved, monthly deductions and per-country rules",
       "SEARCH": "Search an employee…",
@@ -238,9 +417,19 @@
         "ADD": "Add a country",
         "SAVE": "Save",
         "INVALID": "Check the values (period 1 to 24 months, seniority ≥ 0)."
+      },
+      "ACTIVITY": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No step recorded for this advance.",
+        "CATEGORIES": {
+          "DEMANDE": "Request",
+          "DECISION": "Decision",
+          "REMBOURSEMENT": "Repayment",
+          "SUIVI": "Follow-up",
+          "ANNULATION": "Cancellation"
+        }
       }
     },
-
     "SIMULATOR": {
       "TITLE": "Payroll simulator",
       "BREADCRUMB": "Individual simulator",
@@ -259,7 +448,6 @@
         "BACK_TO_FORM": "Edit simulation",
         "BACK_TO_LIST": "Back to list"
       },
-
       "DETAIL": {
         "PANEL_ARIA": "Simulation details",
         "SUBJECT_LABEL": "Simulation subject",
@@ -325,7 +513,6 @@
         "EMPTY_RUBRIQUES": "No pay item applied to this simulation.",
         "FX_COST": "Loaded cost in {{currency}}"
       },
-
       "LIST": {
         "TITLE": "Individual simulation",
         "SUBTITLE": "Every individual simulation for the country — open one, duplicate it, or run a new one.",
@@ -385,7 +572,10 @@
           "NET": "Monthly net",
           "LOADED_COST": "Employer cost",
           "RATIO": "Cost coefficient",
-          "AUTHOR": "Run by"
+          "AUTHOR": "Run by",
+          "CONVERGENCE": "Reliability",
+          "CONVERGENCE_OK": "Reliable",
+          "CONVERGENCE_PARTIAL": "To check"
         },
         "ACTION": {
           "OPEN": "Open result",
@@ -393,7 +583,6 @@
           "EXPORT_XLSX": "Export Excel"
         }
       },
-
       "MODE": {
         "NET_TO_BRUT": "From net",
         "BRUT_TO_NET": "From gross",
@@ -407,7 +596,6 @@
         "MONTHLY_ADJ": "monthly",
         "YEARLY_ADJ": "yearly"
       },
-
       "STEPPER": {
         "ARIA": "Simulation steps",
         "S1_TITLE": "Who?",
@@ -425,7 +613,6 @@
         "S3_DESC": "the benefits in kind to include",
         "CALCULATING": "Calculating…"
       },
-
       "STEP1": {
         "TITLE": "1 · Who?",
         "BADGE_READY": "Payroll rules {{year}} · {{currency}}",
@@ -452,7 +639,6 @@
         "DISCIPLINE": "Discipline",
         "DISCIPLINE_PLACEHOLDER": "— None —"
       },
-
       "STEP2": {
         "TITLE": "2 · Salary",
         "BADGE": "{{mode}} · {{period}}",
@@ -479,7 +665,6 @@
         "FAMILY_LOADING": "Reading the employee's HR file…",
         "FAMILY_UNKNOWN": "HR file unreadable: enter the family situation (the server uses the HR file if it can read it)."
       },
-
       "STEP3": {
         "TITLE": "3 · Benefits",
         "CHECK_ALL": "Check all",
@@ -490,7 +675,6 @@
         "EXEMPT": "exempt",
         "EMPTY": "No benefit in kind is defined for this country. You can run the simulation directly."
       },
-
       "RESULT": {
         "TITLE": "Result",
         "PENDING": "Pending",
@@ -521,7 +705,6 @@
         "EXPORT_ERROR": "The export failed. Please try again or contact support.",
         "PRINT": "Print"
       },
-
       "BLOCKING": {
         "NO_PAYS": "Pick a country first.",
         "LOADING": "Loading the country's payroll rules…",
@@ -531,12 +714,10 @@
         "AMOUNT_REQUIRED": "Enter an amount (step 2).",
         "AMOUNT_POSITIVE": "The amount must be greater than zero (step 2)."
       },
-
       "ERROR": {
         "FORBIDDEN": "You are not allowed to run a simulation. Ask your administrator for access.",
         "GENERIC": "The simulation could not be calculated. Check the amounts entered and try again; if the problem persists, contact support."
       },
-
       "RUBRIQUES": {
         "TITLE": "Payroll items",
         "SUBTITLE": "{{count}} line(s) evaluated",
@@ -560,7 +741,6 @@
           "FORMULE": "Formula"
         }
       },
-
       "REFERENTIAL": {
         "TITLE": "Applied reference data",
         "SUBTITLE": "IRPP scale and social charges of the active set",
@@ -576,9 +756,39 @@
         "COL_EMPLOYER_AMOUNT": "Employer amount",
         "CAP": "cap {{amount}}",
         "CHARGES_EMPTY": "No charge for this contract type in the active set."
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Simulation activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No action recorded.",
+        "CATEGORIES": {
+          "CREATION": "Creation",
+          "MODIFICATION": "Edited version",
+          "EXPORT": "Export"
+        },
+        "EVENTS": {
+          "CREATED": "Simulation created",
+          "CREATED_FROM_EDIT": "Simulation created by editing another",
+          "EDITED": "New version saved",
+          "EXPORT_XLSX": "Exported to Excel",
+          "EXPORT_PDF": "Exported to PDF"
+        },
+        "FIELDS": {
+          "subject": "Candidate / label",
+          "poste": "Position",
+          "contractType": "Contract type",
+          "mode": "Mode",
+          "inputNet": "Net",
+          "gross": "Gross",
+          "loadedCost": "Employer cost"
+        },
+        "VALUES": {
+          "NET_TO_BRUT": "Net → gross",
+          "BRUT_TO_NET": "Gross → net"
+        }
       }
     },
-
     "EMPLOYEE_CONFIG": {
       "TITLE": "Employee salaries",
       "REASON_REQUIRED": "Enter the reason for the change to save.",
@@ -728,9 +938,31 @@
       "BONUS_MONTH": "Month",
       "BONUS_YEAR": "Year",
       "BONUS_LABEL": "Label",
-      "BONUS_COMMENT": "Comment (optional)"
+      "BONUS_COMMENT": "Comment (optional)",
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Configuration activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No version saved.",
+        "CATEGORIES": {
+          "CONFIGURATION": "Configuration",
+          "SALAIRE": "Salary",
+          "CONTRAT": "Contract",
+          "AVANTAGES": "Benefits"
+        },
+        "EVENTS": {
+          "CONFIG_CREATED": "Configuration created",
+          "CONFIG_UPDATED": "Configuration edited"
+        },
+        "FIELDS": {
+          "grossSalary": "Gross salary",
+          "netSalary": "Net salary",
+          "contractType": "Contract type",
+          "benefits": "Benefits",
+          "effectiveDate": "Effective date"
+        }
+      }
     },
-
     "ADMIN": {
       "TITLE": "Payroll administration",
       "BREADCRUMB": "Administration",
@@ -813,7 +1045,6 @@
       "CREATED_WITH_CHARGES": "Draft v{{version}} saved with {{count}} contribution(s). Check it, then submit it for approval.",
       "ERROR": "Saving failed. Please try again or contact support."
     },
-
     "PAYSLIPS": {
       "TITLE": "Payslips",
       "BREADCRUMB": "Payslips",
@@ -997,9 +1228,32 @@
         "FILE": "File",
         "STATUS": "Status",
         "EMPTY": "No distribution yet. Click “Distribute payslips” to import the month’s PDF."
-      }
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Batch activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No activity recorded for this batch.",
+        "CATEGORIES": {
+          "DISTRIBUE": "Fully distributed",
+          "A_CORRIGER": "To fix",
+          "EXPORT": "Export"
+        },
+        "EVENTS": {
+          "PAYSLIP_BATCH_PROCESSED": "Payslip batch processed",
+          "PAYSLIP_REPORT_EXPORTED": "Report exported (CSV)"
+        },
+        "FIELDS": {
+          "totalPages": "Pages",
+          "filed": "Filed on SharePoint",
+          "toFix": "To fix",
+          "unidentified": "Unidentified",
+          "duplicates": "Duplicates",
+          "errors": "Errors"
+        }
+      },
+      "ACTIVITY_NO_REF": "This batch was processed before the log existed: no activity is recorded for it. New batches and their exports will show here."
     },
-
     "CALIBRATION": {
       "TITLE": "Monthly calibration",
       "BREADCRUMB": "Calibration",
@@ -1031,9 +1285,172 @@
       "ERROR_OPEN": "Error opening cycle",
       "ERROR_UPLOAD": "CSV import error"
     },
-
     "COHORT": {
-      "TITLE": "Salary simulation — cohort or employee",
+      "HOME": {
+        "NEW_BTN": "New simulation",
+        "EMPTY_TITLE": "No simulation in progress",
+        "EMPTY_HINT": "Click “New simulation” to pick a group or an employee and apply a salary review."
+      },
+      "LIST": {
+        "SEARCH": "Search a group, an employee…",
+        "VERSIONS": "{{n}} versions",
+        "EMPTY": "No cohort simulation in this browser. Start one with “New simulation”.",
+        "LOCAL_NOTE": "History kept in this browser only.",
+        "NOT_FOUND": "Simulation #{{id}} not found in this browser's history.",
+        "COL": {
+          "DATE": "Date",
+          "SCOPE": "Scope",
+          "EMPLOYEE": "Employee",
+          "TYPE": "Simulated for",
+          "CHANGE": "Review",
+          "HEADCOUNT": "Headcount",
+          "CURRENT": "Current cost",
+          "PROJECTED": "Projected cost",
+          "DELTA": "Δ monthly",
+          "DELTA_PCT": "Δ %"
+        },
+        "FILTER": {
+          "SCOPE": "Simulated for",
+          "CHANGE_TYPE": "Review type",
+          "BASE": "Applied to salary",
+          "RELIABILITY": "Reliability",
+          "PARTIAL": "Partial results only"
+        },
+        "ACTION": {
+          "OPEN": "Open the result",
+          "DUPLICATE": "Duplicate",
+          "DELETE": "Remove from history"
+        },
+        "TAB": {
+          "ARIA": "Simulations by group or by employee",
+          "GROUP": "By group",
+          "EMPLOYEE": "By employee"
+        },
+        "KPI": {
+          "EMPLOYEE": "Simulated employee",
+          "EMPLOYEE_HELP": "Employee and raise of the most recent simulation in this tab.",
+          "NET_EMPLOYEE": "Net / month",
+          "EMPLOYEES": "Employees simulated",
+          "EMPLOYEES_COVERAGE": "{{pct}}% of the {{label}} cohort",
+          "EMPLOYEES_FOOT": "{{excluded}} excluded · {{failed}} calculation error",
+          "NET": "Net payroll / month",
+          "NET_FOOT": "Previous net: {{amount}}",
+          "CHARGES": "Contributions & tax",
+          "CHARGES_FOOT": "Employee + employer contributions + income tax",
+          "COST": "Total employer cost",
+          "COST_DELTA": "{{amount}} / month",
+          "COST_FOOT": "Annual impact: {{amount}}",
+          "LATEST_HELP": "Figures of the most recent simulation among those shown."
+        }
+      },
+      "NEW_TITLE": "New cohort simulation",
+      "EDIT_TITLE": "Edit simulation #{{id}}",
+      "BREADCRUMB_NEW": "New simulation",
+      "BREADCRUMB_RESULT": "Result #{{id}}",
+      "BREADCRUMB_EDIT": "Edit",
+      "STEPPER": {
+        "ARIA": "Cohort simulation steps",
+        "S1_TITLE": "Scope",
+        "S2_TITLE": "Change",
+        "S1_DESC": "who is simulated",
+        "S2_DESC": "the review applied"
+      },
+      "BLOCKING_NO_EMPLOYEE": "Pick an employee in the Scope step.",
+      "GROUP_ALL": "All employees",
+      "RESULT_GROUP_TITLE": "Group · {{label}}",
+      "DETAIL": {
+        "BLOCK_SCOPE": "Scope",
+        "BLOCK_CHANGE": "Change",
+        "BLOCK_CALC": "Calculation",
+        "BLOCK_COUNTS": "Headcount",
+        "BLOCK_NOTES": "Points of attention",
+        "COVERAGE": "Coverage",
+        "COVERAGE_VALUE": "{{pct}}% (threshold {{min}}%)",
+        "BENEFITS": "Benefits",
+        "BENEFITS_ASSUMED": "All applied · {{n}} employee(s) without payroll configuration",
+        "BENEFITS_ASSUMED_ONE": "All applied · no payroll configuration",
+        "FX_NOTE": "Conversion",
+        "SCOPE": "Simulated for",
+        "CHANGE": "Review",
+        "PARAM_SET": "Parameter set",
+        "PARAM_SET_VALUE": "#{{id}} · v{{version}} · {{year}}",
+        "WORKING_DAYS": "Working days",
+        "FX_SOURCE": "Rate source",
+        "GROSS_SOURCE": "Current gross",
+        "GROSS_SOURCE_CONFIG": "Payroll configuration",
+        "GROSS_SOURCE_COMPUTED": "Recomputed from HR net",
+        "MATCHED": "Selected",
+        "EXCLUDED": "No salary",
+        "FAILED": "Failed",
+        "NON_CONVERGED": "Not converged",
+        "INCLUDED": "In the totals",
+        "TABS_ARIA": "Result sections",
+        "TAB_OVERVIEW": "Overview",
+        "TAB_EMPLOYEES": "Employees",
+        "TAB_STRATA": "Strata",
+        "TAB_FX": "Currencies",
+        "MESSAGES_TITLE": "Warnings",
+        "AVERAGES_TITLE": "Averages per employee",
+        "AVERAGES_BASIS": "Averages over the {{included}} employees included in the totals (of {{matched}} selected).",
+        "AVG_COL_ITEM": "Average",
+        "AVG_COL_PCT": "Δ %",
+        "AVG_NET": "Average net",
+        "AVG_GROSS": "Average gross",
+        "AVG_COST": "Average employer cost",
+        "CHART_NET": "Net",
+        "CHART_GROSS": "Gross",
+        "CHART_CHARGES": "Charges & income tax",
+        "CHART_COST": "Employer cost",
+        "CHART_INCREASE": "Increase",
+        "CHART_DECREASE": "Decrease",
+        "CHART_ROOT": "Averages",
+        "CHART_BACK": "Back to averages",
+        "CHART_DRILL": "see per employee",
+        "CHART_BREADCRUMB": "Chart level",
+        "TIMELINE_TITLE": "Employer cost per simulation",
+        "STAT_SIMULATIONS": "Simulations",
+        "STAT_WITHOUT": "Employer cost without addition (latest)",
+        "STAT_WITH": "with addition",
+        "STAT_EVOLUTION": "Change since the first",
+        "CHART_WITHOUT": "Without addition",
+        "CHART_WITH": "With addition",
+        "CHART_OTHER": "Other cost items",
+        "SEG_NET": "Net salary",
+        "SIM_SHORT": "Sim.",
+        "SIM_REFERENCE": "Reference",
+        "SIM_DELTA_REF": "Change vs {{ref}}",
+        "SIM_HINT": "Click a column to see its detail",
+        "DETAIL_TAB_ALL": "All",
+        "DETAIL_TABS_ARIA": "Simulation shown in the details",
+        "OPEN_SIM": "Open this simulation",
+        "RANGE_LABEL": "Simulation period",
+        "CHIP_NET": "Net",
+        "CHIP_GROSS": "Gross",
+        "CHIP_IRPP": "Income tax",
+        "CHIP_EMP": "Contributions",
+        "CHIP_EMPLR": "Charges",
+        "CHIP_COST": "Cost",
+        "CHART_FILTERS_TITLE": "Filter the chart",
+        "CHART_HELP_ARIA": "How this chart is calculated",
+        "CHART_HELP_TITLE": "Calculation",
+        "CHART_HELP": "One column per simulation, from the oldest (Sim. A) to the latest. Height = employer cost after the change; the change against Sim. A shows on hover. For a group: per-employee averages. Hover = detail, click = its detail in the left-hand card.",
+        "CHART_CLEAR_FILTERS": "Clear all",
+        "CHART_REMOVE_FILTER": "Remove filter",
+        "CHART_ACTIVE_FILTERS": "Active chart filters",
+        "SEG_IRPP": "Income tax",
+        "SEG_EMPLOYEE": "Employee contributions",
+        "SEG_EMPLOYER": "Employer charges",
+        "KPI_NET": "Net paid",
+        "KPI_GROSS": "Gross",
+        "KPI_COST": "Loaded cost",
+        "KPI_DELTA": "Monthly cost difference",
+        "KPI_ONE_CAPTION": "Figures of {{name}} only ({{date}}) — « All » for the sum of the additions",
+        "KPI_SUM_CAPTION": "Sum of the additions of {{n}} simulation(s) ({{range}})",
+        "COL_CURRENCY": "Currency",
+        "COL_CURRENT": "Current",
+        "COL_PROJECTED": "After change"
+      },
+      "TITLE": "Cohort simulation",
       "BREADCRUMB": "Cohort simulation",
       "SUBTITLE": "Simulate the impact of a salary review on a group of active employees. You see totals only, and no amount for a group of fewer than 5 people.",
       "SCOPE_TITLE": "Scope",
@@ -1070,6 +1487,8 @@
       "BASE_LABEL": "Applied to the salary",
       "BASE_NET": "Net",
       "BASE_GROSS": "Gross",
+      "BASE_NET_HINT": "What the employee actually takes home",
+      "BASE_GROSS_HINT": "Before social charges and income tax",
       "BASE_NET_OF": "of the current net salary",
       "BASE_GROSS_OF": "of the current gross salary",
       "HINT_PERCENT": "{{amount}} {{base}} of each employee; the engine recomputes the rest.",
@@ -1082,6 +1501,27 @@
       "LOW_COVERAGE_TITLE": "Only {{included}} of {{matched}} employees are in the totals",
       "LOW_COVERAGE_HINT": "The others are excluded (no salary, failed or not converged): these figures cover only part of the group and must not be read as its cost.",
       "LOW_COVERAGE_ACK": "I understand, show anyway",
+      "LOW_COVERAGE_MODAL_BREAKDOWN": "Coverage {{pct}}% (threshold {{min}}%) — {{excluded}} without salary · {{failed}} failed · {{nonConverged}} not converged.",
+      "LOW_COVERAGE_BACK": "Back to the form",
+      "LOW_COVERAGE_SHOW": "Show anyway",
+      "LOW_COVERAGE_REVIEW": "View the warning",
+      "EXPORT": {
+        "SECTION_SUMMARY": "Summary",
+        "SECTION_DETAILS": "Details",
+        "SECTION_MESSAGES": "Messages",
+        "COL_BLOCK": "Section",
+        "COL_ITEM": "Item",
+        "COL_VALUE": "Value",
+        "COL_NOTE": "Note",
+        "COL_LEVEL": "Level",
+        "COL_MESSAGE": "Message",
+        "NET_BEFORE": "Current net",
+        "NET_AFTER": "New net",
+        "GROSS_BEFORE": "Current gross",
+        "GROSS_AFTER": "New gross",
+        "COST_BEFORE": "Current loaded cost",
+        "COST_AFTER": "New loaded cost"
+      },
       "PARAM_SET": "Parameter set #{{id}} — version {{version}}, fiscal year {{year}}",
       "WORKING_DAYS": "Base: {{days}} working days",
       "FX_SOURCE": "Exchange rates — {{source}}",
@@ -1103,6 +1543,9 @@
       "FLAG_GROSS_CONFIG": "configured gross",
       "TABLE": {
         "TITLE": "Per-employee detail",
+        "SEARCH": "Search an employee, a contract…",
+        "EXPORT_XLSX": "Export the displayed rows to Excel",
+        "EXPORT_FAILED": "The Excel export failed. Try again.",
         "EMPLOYEE": "Employee",
         "CONTRACT": "Contract",
         "NET": "Net (current → new)",
@@ -1140,9 +1583,38 @@
         "FX_MISSING_EUR": "No trustworthy rate to EUR: EUR amounts not shown.",
         "FX_MISSING_CHF": "No trustworthy rate to CHF: CHF amounts not shown.",
         "FX_NO_CURRENCY": "The country's payroll currency is not configured: no conversion."
-      }
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Simulation activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No cohort simulation recorded for this country.",
+        "CATEGORIES": {
+          "SIMULATION": "Simulation",
+          "EXPORT": "Export"
+        },
+        "EVENTS": {
+          "COHORT_SIMULATED": "Cohort simulation run",
+          "COHORT_STORED": "Cohort saved",
+          "EXPORT_EMPLOYEES_XLSX": "Per-employee detail exported (Excel)",
+          "EXPORT_REPORT_XLSX": "Report exported (Excel)",
+          "EXPORT_REPORT_PDF": "Report exported (PDF)",
+          "EMPLOYEE_WHAT_IF": "Single-employee simulation run"
+        },
+        "FIELDS": {
+          "grade": "Grade",
+          "discipline": "Discipline",
+          "contractType": "Contract type",
+          "entite": "Entity",
+          "salaryBase": "Salary base",
+          "change": "Simulated change",
+          "headcount": "Employees",
+          "detail": "Detail",
+          "employeeId": "Employee (no.)"
+        }
+      },
+      "ACTIVITY_NO_REF": "This simulation was run before the log existed: no activity is recorded for it. New runs and exports will show here."
     },
-
     "BUDGET": {
       "TITLE": "Forecast budget",
       "BREADCRUMB": "Forecast budget",
@@ -1166,7 +1638,6 @@
       "HEADCOUNT_SUFFIX": "{{count}} emp.",
       "ERROR": "Error while loading budget data"
     },
-
     "ENGINE_RUN": {
       "TITLE": "Payroll run",
       "BREADCRUMB_GROUP": "Simulator & Engine",
@@ -1230,7 +1701,6 @@
         "PRIME": "Bonus"
       },
       "ERROR": "The calculation could not be done. Check the employee, the contract and the period, then try again.",
-
       "SIDEBAR_TITLE": "Calculation parameters",
       "SIDEBAR_SUBTITLE": "Adjust a parameter and re-run without losing sight of the results.",
       "STATUS_READY": "Ready",
@@ -1241,7 +1711,6 @@
       "SECTION_EMPLOYEE": "Employee",
       "SECTION_PERIOD": "Period",
       "SECTION_CONTRACT": "Contract",
-
       "COMPARE_BUTTON": "Compare with the same month last year",
       "COMPARE_TAG": "vs {{year}}",
       "COMPARE_NONE": "No calculation found for the same month last year.",
@@ -1252,12 +1721,10 @@
       "EXPORT_ERROR": "The export failed. Please try again or contact support.",
       "PRINT": "Print",
       "OPEN_IN_RESULTS": "View in « Salary cost »",
-
       "EMPTY_TITLE": "Calculate a payslip in three steps",
       "EMPTY_STEP_1": "Choose the country and the employee",
       "EMPTY_STEP_2": "Choose the month and the year",
       "EMPTY_STEP_3": "Click \"Run the calculation\"",
-
       "RESULT_HEADING": "Payslip of {{name}} · {{period}} · {{contract}} · {{days}} d",
       "PARAMS_CHANGED": "The parameters have changed since this calculation: run it again to update the result.",
       "PRORATA": "prorated {{days}}/{{full}} d",
@@ -1270,7 +1737,6 @@
       "SPLIT_NET": "Net paid to the employee",
       "KPI_CNSS_HELP": "Employee share of CNSS, withheld from the gross.",
       "KPI_IRPP_HELP": "Income tax, withheld at source from the salary.",
-
       "KPI_NET_PAY": "Net pay",
       "KPI_EMPLOYER_COST": "Employer cost",
       "SECTION_EMPLOYER": "Cost to the company",
@@ -1283,12 +1749,10 @@
       "KPI_DEDUCTIONS_EMPLOYEE": "Employee contributions (CNSS)",
       "KPI_DEDUCTIONS_IRPP": "Income tax (IRPP)",
       "KPI_NET_HELP": "What the employee receives: gross − employee contributions − income tax. The “Where does the gross go?” bar shows the share of gross kept.",
-
       "COST_BREAKDOWN_TITLE": "Loaded cost breakdown",
       "COST_BREAKDOWN_ARIA": "Loaded cost distribution",
       "SEG_NET": "Net pay",
       "SEG_EMPLOYEE_CHARGES": "Employee contributions",
-
       "TAB_ALL": "All items",
       "TAB_CREDIT": "Earnings & Benefits",
       "TAB_DEBIT": "Deductions",
@@ -1302,7 +1766,6 @@
       "FILTER_RESET": "Reset",
       "EMPTY_RUBRIQUES": "No item matches the search.",
       "BREADCRUMB_ARIA": "Breadcrumb — Payroll run",
-
       "LIFECYCLE": {
         "PRE_ONBOARDING": "Pre-onboarding",
         "ACTIVE": "Active",
@@ -1313,7 +1776,6 @@
         "ARCHIVED": "Archived"
       }
     },
-
     "ENGINE_RESULTS": {
       "TITLE": "Salary cost",
       "BREADCRUMB": "Salary cost",
@@ -1496,9 +1958,30 @@
           "DIVORCED": "Divorced",
           "WIDOWED": "Widowed"
         }
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Payroll calculations activity",
+      "ACTIVITY_PERIOD": "Payroll for {{period}}",
+      "ACTIVITY_NO_CONVERGENCE": "Calculation did not fully converge.",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No calculation recorded.",
+        "CATEGORIES": {
+          "CALCUL": "Calculation",
+          "RECALCUL": "Recalculation"
+        },
+        "EVENTS": {
+          "PAYROLL_CALCULATED": "Payroll calculated",
+          "PAYROLL_RECALCULATED": "Payroll recalculated"
+        },
+        "FIELDS": {
+          "netPay": "Net pay",
+          "gross": "Gross",
+          "irpp": "Income tax",
+          "loadedCost": "Employer cost"
+        }
       }
     },
-
     "CANDIDATE_SIMULATION": {
       "EMPTY_HISTORY_TITLE": "No proposal",
       "CAND_KPI_TOTAL_HELP": "Candidates of the country with at least one salary proposal submitted to the CFO. The line below gives the total number of proposals (pre-approvals and offers).",
@@ -1638,9 +2121,29 @@
         "PENDING": "Pending",
         "APPROVED": "Approved",
         "REJECTED": "Rejected"
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Proposals activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "EMPTY": "No proposal recorded.",
+        "CATEGORIES": {
+          "SOUMISSION": "HR submission",
+          "DECISION": "Finance decision"
+        },
+        "EVENTS": {
+          "SUBMITTED": "Proposal sent to finance",
+          "APPROVED": "Proposal approved",
+          "REJECTED": "Proposal rejected"
+        },
+        "FIELDS": {
+          "proposedSalary": "Proposed net salary",
+          "candidateSalary": "Candidate's asked salary",
+          "contractType": "Contract type",
+          "counterSalary": "Finance counter-offer"
+        }
       }
     },
-
     "PARAMETER_SETS_OVERVIEW": {
       "TITLE": "Payroll parameters — finance view",
       "SUBTITLE": "Rates in force, pending approvals and cost differences between versions",
@@ -1692,8 +2195,8 @@
       "NO_CHANGE": "=",
       "POINTS": "pt"
     },
-
     "PARAMETER_SETS": {
+      "TAB_HISTORY": "History",
       "DAF": {
         "HEADCOUNT": "{{n}} FTE",
         "SURCOST_VS_PREV": "Extra cost {{amount}} ({{pct}}) vs prior year",
@@ -1897,19 +2400,49 @@
       "SECTION_NATURE": "Line item nature",
       "NATURE_HINT": "Deductions are subtracted from salary (DEBIT) — benefits, allowances and bonuses are added (CREDIT). Direction is computed automatically.",
       "NATURE": {
-        "AVANTAGE":  { "LABEL": "Benefit in kind", "DESC": "Non-monetary compensation item added to gross" },
-        "INDEMNITE": { "LABEL": "Allowance",       "DESC": "Compensation for expenses or professional constraints" },
-        "PRIME":     { "LABEL": "Bonus",           "DESC": "Salary supplement tied to performance or role" },
-        "RETENUE":   { "LABEL": "Deduction",       "DESC": "Amount deducted from gross salary" }
+        "AVANTAGE": {
+          "LABEL": "Benefit in kind",
+          "DESC": "Non-monetary compensation item added to gross"
+        },
+        "INDEMNITE": {
+          "LABEL": "Allowance",
+          "DESC": "Compensation for expenses or professional constraints"
+        },
+        "PRIME": {
+          "LABEL": "Bonus",
+          "DESC": "Salary supplement tied to performance or role"
+        },
+        "RETENUE": {
+          "LABEL": "Deduction",
+          "DESC": "Amount deducted from gross salary"
+        }
       },
       "SECTION_CALC_MODE": "How is it calculated?",
       "CALC_MODE": {
-        "FIXE_MENSUEL":         { "LABEL": "Fixed monthly amount",       "DESC": "A set amount, paid every month" },
-        "FIXE_JOURNALIER":      { "LABEL": "Amount per day worked",      "DESC": "Amount × number of days actually worked" },
-        "POURCENTAGE_BRUT":     { "LABEL": "Percentage of gross salary", "DESC": "Rate × total gross salary" },
-        "POURCENTAGE_CHARGES":  { "LABEL": "Percentage of charges",      "DESC": "Rate × social charges calculation base" },
-        "POURCENTAGE_PLAFONNE": { "LABEL": "Capped percentage",          "DESC": "Rate × min(gross salary, monthly cap)" },
-        "FORMULE":              { "LABEL": "Custom expression",          "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result" }
+        "FIXE_MENSUEL": {
+          "LABEL": "Fixed monthly amount",
+          "DESC": "A set amount, paid every month"
+        },
+        "FIXE_JOURNALIER": {
+          "LABEL": "Amount per day worked",
+          "DESC": "Amount × number of days actually worked"
+        },
+        "POURCENTAGE_BRUT": {
+          "LABEL": "Percentage of gross salary",
+          "DESC": "Rate × total gross salary"
+        },
+        "POURCENTAGE_CHARGES": {
+          "LABEL": "Percentage of charges",
+          "DESC": "Rate × social charges calculation base"
+        },
+        "POURCENTAGE_PLAFONNE": {
+          "LABEL": "Capped percentage",
+          "DESC": "Rate × min(gross salary, monthly cap)"
+        },
+        "FORMULE": {
+          "LABEL": "Custom expression",
+          "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result"
+        }
       },
       "CALC_MODE_SHORT": {
         "FIXE_MENSUEL": "Fixed monthly",
@@ -1958,8 +2491,7 @@
       "FAMILY_MARRIED_AMOUNT": "Amount if married",
       "FAMILY_PER_CHILD_AMOUNT": "Amount per child",
       "FAMILY_MAX_CHILDREN": "Maximum number of children",
-      "SUBTAB_IRPP_SCALE": "IRPP scale",
-      "SUBTAB_IRPP_SETTINGS": "Settings",
+      "IRPP_SETTINGS_TITLE": "Calculation settings",
       "COL_SETTING": "Setting",
       "COL_SETTING_GROUP": "Category",
       "COL_VALUE": "Value",
@@ -1991,9 +2523,10 @@
       "VAR_CHARGES_ER_DESC": "Total employer contributions",
       "VAR_EE_DESC": "Employee share — {{label}}",
       "VAR_ER_DESC": "Employer share — {{label}}",
-      "RUBRIQUE_FALLBACK_LABEL": "Line item #{{n}}"
+      "RUBRIQUE_FALLBACK_LABEL": "Line item #{{n}}",
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Parameter set activity"
     },
-
     "ADMIN_HOME": {
       "HELP_FAQ": {
         "title": "Assistant & FAQ",
@@ -2046,6 +2579,27 @@
           "reset": "Reset",
           "trigger": "Filters"
         }
+      },
+      "SEARCH_PLACEHOLDER": "Search a setting…",
+      "CAT_TABS_LABEL": "Administration categories",
+      "NO_MATCH": "No section matches the search.",
+      "MATCHED_KEYWORD": "Contains: {{keyword}}",
+      "CATEGORIES": {
+        "all": "All",
+        "calc": "Payroll calculation",
+        "setup": "Countries & advances",
+        "follow": "Tracking & help"
+      },
+      "KEYWORDS": {
+        "RULES": "payroll rules, income tax scale, income tax, contributions, social security, brackets, approval, Country Director, CFO, simulator, net pay",
+        "COUNTRIES": "countries, currencies, money, fiscal year, activation, entity, TND, EUR",
+        "ENGINE_PARAMS": "rates, amounts, scales, ceilings, engine parameters, payroll cost, version, minimum wage",
+        "RUBRIQUES": "payslip items, pay elements, payslip, lines, formulas, bonuses, allowances, deductions",
+        "BENEFITS": "benefits in kind, meals, transport, housing, car, meal vouchers",
+        "ADVANCE_RULES": "salary advances, advance, loan, conditions, cap, seniority",
+        "EMPLOYEE_CONFIG": "salaries, employees, contract, bonuses, compensation",
+        "AUDIT": "history, control, log, audit, traceability, changes",
+        "HELP_FAQ": "FAQ, help, assistant, questions, answers, guides, chatbot"
       },
       "TITLE": "Administration",
       "SUBTITLE": "Payroll set-up: parameter sets, countries, line items, benefits, advance rules and change log.",
@@ -2130,7 +2684,19 @@
           "INSERT": "Created",
           "UPDATE": "Updated",
           "DELETE": "Deleted"
-        }
+        },
+        "FEED": {
+          "SEARCH": "Search the log…",
+          "EMPTY": "No action recorded for this country."
+        },
+        "TABS": {
+          "ARIA": "Change types",
+          "ALL": "All",
+          "EMPLOYEE_CONFIG": "Configurations",
+          "SALARY_ADVANCE": "Advances",
+          "GENERIC": "Technical changes"
+        },
+        "VIEW_DETAIL": "View details"
       },
       "PAYS": "Country",
       "YES": "Yes",
@@ -2413,6 +2979,15 @@
         "AUDIT": "change(s)",
         "VERSIONS": "version(s)",
         "PARAMS": "parameter(s)"
+      },
+      "ACTIVITY": {
+        "BUTTON": "Activity",
+        "TITLE": {
+          "countries": "Payroll countries activity",
+          "engine-params": "Engine parameters activity",
+          "rubriques": "Rubriques activity",
+          "benefits": "Benefits activity"
+        }
       }
     },
     "SELECT": {

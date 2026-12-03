@@ -30,6 +30,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type PaysDto } from '../../core/payroll-api.service';
 import { UserStore } from '../../core/user.store';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { PaysNamesService } from '../../core/pays-names.service';
@@ -74,8 +75,11 @@ export class CandidateSimulationComponent implements OnInit {
   private readonly candSvc   = inject(CandidateSimulationService);
   private readonly api       = inject(PayrollApiService);
   private readonly translate = inject(TranslateService);
+
   private readonly paysNames = inject(PaysNamesService);
   private readonly userStore = inject(UserStore);
+  /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
+  private readonly fx        = inject(PayrollFxDisplayService);
   private readonly listState = inject(CandidateSimulationListStateService);
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
@@ -312,8 +316,8 @@ export class CandidateSimulationComponent implements OnInit {
         // 1re rangée : la négociation (net RH, net demandé, écart) ; 2e : le suivi.
         metricsColumns: 3,
         metrics: [
-          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_RH'),    value: this.amount(c.salaireNetRh) },
-          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_ASKED'), value: this.amount(c.salaireNetCandidat) },
+          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_RH'),    value: this.amount(c.salaireNetRh, c.paysId) },
+          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_ASKED'), value: this.amount(c.salaireNetCandidat, c.paysId) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_GAP'),       value: this.gap(c.salaireNetRh, c.salaireNetCandidat) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_SIMULATIONS'), value: String(c.simulationCount) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.LAST_SUBMISSION'), value: this.shortDate(c.latestSubmittedAt) },
@@ -328,9 +332,15 @@ export class CandidateSimulationComponent implements OnInit {
   }
 
   /** Montant sans décimales (« 1 600 ») ; « — » si absent. La devise n'est pas dans le
-   *  résumé : c'est celle du pays filtré, la même pour toute la liste. */
-  private amount(v: number | null | undefined): string {
-    return v == null ? '—' : new Intl.NumberFormat(this.numberLocale(), { maximumFractionDigits: 0 }).format(v);
+   *  résumé : c'est celle du pays filtré, la même pour toute la liste. Avec une devise choisie
+   *  dans le shell, le montant est converti (taux finance, comme le simulateur) et la devise
+   *  affichée est alors écrite (« 480 EUR »). */
+  private amount(v: number | null | undefined, paysId: number): string {
+    if (v == null) return '—';
+    const from = this.fx.realCurrency(paysId, this.paysList().find(p => p.id === paysId)?.devise);
+    const to = this.fx.target(from);
+    const n = new Intl.NumberFormat(this.numberLocale(), { maximumFractionDigits: 0 }).format(this.fx.convert(v, from));
+    return to && to !== from ? `${n} ${to}` : n;
   }
 
   /** Écart demandé / proposé en % du net RH, en phrase : « Demande +12,5 % » (le candidat
@@ -458,9 +468,9 @@ export class CandidateSimulationComponent implements OnInit {
       name:          { name: `${c.firstName} ${c.lastName}` },
       position:      c.appliedPosition || '—',
       entity:        c.candidateLocation || '—',
-      netRh:         this.amount(c.salaireNetRh),
+      netRh:         this.amount(c.salaireNetRh, c.paysId),
       _netRh:        c.salaireNetRh ?? null,
-      asked:         this.amount(c.salaireNetCandidat),
+      asked:         this.amount(c.salaireNetCandidat, c.paysId),
       _asked:        c.salaireNetCandidat ?? null,
       gap:           this.gap(c.salaireNetRh, c.salaireNetCandidat),
       _gap:          this.gapPct(c.salaireNetRh, c.salaireNetCandidat),
@@ -472,14 +482,21 @@ export class CandidateSimulationComponent implements OnInit {
 
   /** Page courante — ce que le tableau/la grille affichent réellement. */
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.candidateRows().length / this.pageSize())));
+  /** Toutes les lignes filtrées, triées — le tableau ET les cartes suivent cet ordre. */
+  private readonly sortedCandidateRows = computed(() =>
+    sortTableRows(this.candidateRows(), this.candidateColumns(), this.candidateSort()));
+
   readonly pagedCandidateRows = computed(() => {
     const start = this.page() * this.pageSize();
-    return sortTableRows(this.candidateRows(), this.candidateColumns(), this.candidateSort())
-      .slice(start, start + this.pageSize());
+    return this.sortedCandidateRows().slice(start, start + this.pageSize());
   });
+  /** Mêmes candidats, dans le même ordre, que la page du tableau : un tri fait en vue
+   *  liste s'appliquait jusqu'ici au tableau seulement. */
   readonly pagedCandidateCards = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.candidateCards().slice(start, start + this.pageSize());
+    const byId = new Map(this.candidateCards().map(card => [card.id, card]));
+    return this.pagedCandidateRows()
+      .map(row => byId.get(row['candidateId'] as number))
+      .filter((card): card is NonNullable<typeof card> => card != null);
   });
 
   /** `id: 'view'` gets the library's `visibility` icon for free (`resolveActionIcon`,

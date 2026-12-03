@@ -1,3 +1,5 @@
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -23,6 +25,7 @@ import {
   SelectComponent,
   StatusBadgeComponent,
   TabsComponent,
+  type TabItem,
   ModalService,
   type BadgeCell,
   type BadgeVariant,
@@ -74,6 +77,7 @@ import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 
 import { flagDataUri } from '../../shared/country-flags';
+import { ConfigHistoryComponent } from '../../shared/history/config-history.component';
 /** Pastille de statut d'un jeu dans le tableau. */
 const SET_STATUS_VARIANT: Record<string, BadgeVariant> = {
   DRAFT: 'warning', PENDING_FINANCE: 'info', ACTIVE: 'success', ARCHIVED: 'neutral',
@@ -98,8 +102,13 @@ const TONE_ICON = {
   warning:   { iconColor: 'text-warning',   iconBg: 'bg-warning/10' },
 } as const;
 
+/** Catégories des cartes de l'accueil — filtre purement visuel (daf-tabs), comme /rh/admin. */
+type AdminCategory = 'calc' | 'setup' | 'follow';
+const CATEGORIES: AdminCategory[] = ['calc', 'setup', 'follow'];
+
 interface AdminCard {
   key: ParamSetsSection | 'employee-config';
+  category: AdminCategory;
   labelKey: string;
   icon: string;
   tone: keyof typeof TONE_ICON;
@@ -123,18 +132,18 @@ interface AdminCard {
  * reste la section `create`, ouverte par « + Nouvelles règles » de la liste — sans carte.
  */
 const CARDS: AdminCard[] = [
-  { key: 'list',            labelKey: 'PAYROLL.ADMIN_HOME.CARDS.RULES',            icon: 'gavel',           tone: 'secondary', permissions: [], helpKey: 'RULES' },
-  { key: 'countries',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.COUNTRIES',        icon: 'public',          tone: 'primary',   permissions: PAYROLL_COUNTRIES_PERMISSIONS, helpKey: 'COUNTRIES' },
-  { key: 'engine-params',   labelKey: 'PAYROLL.ADMIN_HOME.CARDS.ENGINE_PARAMS',    icon: 'tune',            tone: 'warning',   permissions: PAYROLL_ENGINE_PARAMS_PERMISSIONS, helpKey: 'ENGINE_PARAMS' },
-  { key: 'rubriques',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.RUBRIQUES',        icon: 'receipt_long',    tone: 'primary',   permissions: PAYROLL_ENGINE_RUBRIQUES_PERMISSIONS, helpKey: 'RUBRIQUES' },
-  // { key: 'benefits',        labelKey: 'PAYROLL.ADMIN_HOME.CARDS.BENEFITS',         icon: 'redeem',          tone: 'teal',      permissions: PAYROLL_BENEFITS_PERMISSIONS, helpKey: 'BENEFITS' },
-  { key: 'advance-rules',   labelKey: 'PAYROLL.ADMIN_HOME.CARDS.ADVANCE_RULES',    icon: 'request_quote',   tone: 'warning',   permissions: PAYROLL_SALARY_ADVANCES_PERMISSIONS, helpKey: 'ADVANCE_RULES' },
+  { key: 'list', category: 'calc',            labelKey: 'PAYROLL.ADMIN_HOME.CARDS.RULES',            icon: 'gavel',           tone: 'secondary', permissions: [], helpKey: 'RULES' },
+  { key: 'countries', category: 'setup',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.COUNTRIES',        icon: 'public',          tone: 'primary',   permissions: PAYROLL_COUNTRIES_PERMISSIONS, helpKey: 'COUNTRIES' },
+  { key: 'engine-params', category: 'calc',   labelKey: 'PAYROLL.ADMIN_HOME.CARDS.ENGINE_PARAMS',    icon: 'tune',            tone: 'warning',   permissions: PAYROLL_ENGINE_PARAMS_PERMISSIONS, helpKey: 'ENGINE_PARAMS' },
+  { key: 'rubriques', category: 'calc',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.RUBRIQUES',        icon: 'receipt_long',    tone: 'primary',   permissions: PAYROLL_ENGINE_RUBRIQUES_PERMISSIONS, helpKey: 'RUBRIQUES' },
+  // { key: 'benefits', category: 'calc',        labelKey: 'PAYROLL.ADMIN_HOME.CARDS.BENEFITS',         icon: 'redeem',          tone: 'teal',      permissions: PAYROLL_BENEFITS_PERMISSIONS, helpKey: 'BENEFITS' },
+  { key: 'advance-rules', category: 'setup',   labelKey: 'PAYROLL.ADMIN_HOME.CARDS.ADVANCE_RULES',    icon: 'request_quote',   tone: 'warning',   permissions: PAYROLL_SALARY_ADVANCES_PERMISSIONS, helpKey: 'ADVANCE_RULES' },
   // Rémunération : entrée de la barre latérale depuis le 2026-11-10.
-  // { key: 'employee-config', labelKey: 'PAYROLL.ADMIN_HOME.CARDS.EMPLOYEE_CONFIG',  icon: 'manage_accounts', tone: 'teal',      permissions: PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS, route: '/payroll/employee-config', helpKey: 'EMPLOYEE_CONFIG' },
-  { key: 'audit',           labelKey: 'PAYROLL.ADMIN_HOME.CARDS.AUDIT',            icon: 'history',         tone: 'secondary', permissions: PAYROLL_AUDIT_PERMISSIONS, helpKey: 'AUDIT' },
+  // { key: 'employee-config', category: 'setup', labelKey: 'PAYROLL.ADMIN_HOME.CARDS.EMPLOYEE_CONFIG',  icon: 'manage_accounts', tone: 'teal',      permissions: PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS, route: '/payroll/employee-config', helpKey: 'EMPLOYEE_CONFIG' },
+  { key: 'audit', category: 'follow',           labelKey: 'PAYROLL.ADMIN_HOME.CARDS.AUDIT',            icon: 'history',         tone: 'secondary', permissions: PAYROLL_AUDIT_PERMISSIONS, helpKey: 'AUDIT' },
   // Questions ajoutées à l'assistant d'aide, comme « Assistant & FAQ » de /rh/admin et
   // /finance/admin — écritures réservées au super-administrateur paie (`PayrollHelpFaqController`).
-  { key: 'help-faq',        labelKey: 'PAYROLL.ADMIN_HOME.CARDS.HELP_FAQ',         icon: 'smart_toy',       tone: 'teal',      permissions: PAYROLL_HELP_FAQ_PERMISSIONS, helpKey: 'HELP_FAQ' },
+  { key: 'help-faq', category: 'follow',        labelKey: 'PAYROLL.ADMIN_HOME.CARDS.HELP_FAQ',         icon: 'smart_toy',       tone: 'teal',      permissions: PAYROLL_HELP_FAQ_PERMISSIONS, helpKey: 'HELP_FAQ' },
 ];
 
 /**
@@ -212,14 +221,12 @@ const SECTION_GUIDES: Partial<Record<ParamSetsSection, GuideStep[]>> = {
   ],
   'engine-params': [
     g('ADMIN_ENGINE_PARAMS', 'WELCOME',  'tune',        sel(EP, 'app-admin-section-header')),
-    g('ADMIN_ENGINE_PARAMS', 'PAYS',     'public',      'adm-header-pays'),
     g('ADMIN_ENGINE_PARAMS', 'VERSIONS', 'layers',      sel(EP, '.versions')),
     g('ADMIN_ENGINE_PARAMS', 'CIRCUIT',  'verified',    sel(EP, '.circuit')),
     g('ADMIN_ENGINE_PARAMS', 'PARAMS',   'table_rows',  sel(EP, '.admin-table-scroll')),
   ],
   'rubriques': [
     g('ADMIN_RUBRIQUES', 'WELCOME', 'receipt_long', sel(RU, 'app-admin-section-header')),
-    g('ADMIN_RUBRIQUES', 'PAYS',    'public',       'adm-header-pays'),
     g('ADMIN_RUBRIQUES', 'TOOLBAR', 'filter_list',  sel(RU, 'daf-search-toolbar')),
     g('ADMIN_RUBRIQUES', 'TABLE',   'table_rows',   sel(RU, '.admin-table-scroll')),
   ],
@@ -245,13 +252,14 @@ const SECTION_GUIDES: Partial<Record<ParamSetsSection, GuideStep[]>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, ReactiveFormsModule, TranslatePipe,
+    CommonModule, ReactiveFormsModule, TranslatePipe, ConfigHistoryComponent,
     AccordionCardComponent, AmountFieldComponent, ButtonComponent, CardComponent, HelpPopoverComponent, CheckboxComponent, DataTableComponent, DafCellDirective,
     FormFieldComponent, PageComponent, PageHeaderComponent, RadioGroupComponent,
     SearchToolbarComponent, SectionTitleComponent, SelectComponent, StatusBadgeComponent, TabsComponent,
     AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent, AdminTableFooterComponent,
     AdvanceRulesAdminComponent, BenefitsCatalogueAdminComponent, EngineParamsAdminComponent, EngineRubriquesAdminComponent,
     PayrollAuditAdminComponent, PayrollCountriesAdminComponent, HelpFaqAdminComponent, PageGuideComponent,
+    DrawerComponent, BodyPortalDirective,
   ],
   templateUrl: './parameter-sets.component.html',
   styleUrl: './parameter-sets.component.scss',
@@ -260,18 +268,26 @@ export class ParameterSetsComponent implements OnInit {
   /** Liste des jeux de paramètres — passée au `[table]` de sa barre : réinitialiser + choix des
    *  colonnes à droite de Filtres. Les tableaux du détail / de l'édition n'ont pas de barre. */
   readonly setTable = viewChild<DataTableComponent>('setTable');
-  /** Sections dont le choix du pays est rendu dans l'en-tête de la page, sur la ligne du fil d'Ariane. */
-  readonly rubriquesSection    = viewChild<EngineRubriquesAdminComponent>('rubriquesSection');
-  readonly engineParamsSection = viewChild<EngineParamsAdminComponent>('engineParamsSection');
-  readonly headerPaysSection = computed<EngineRubriquesAdminComponent | EngineParamsAdminComponent | null>(() =>
-    this.activeTab() === 'rubriques' ? this.rubriquesSection() ?? null
-      : this.activeTab() === 'engine-params' ? this.engineParamsSection() ?? null
-      : null);
 
   private readonly api          = inject(PayrollApiService);
   private readonly hr           = inject(HrProfileService);
   private readonly fb           = inject(FormBuilder);
   private readonly translate    = inject(TranslateService);
+
+  /** Panneau « Activité ». */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.PARAMETER_SETS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.PARAMETER_SETS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
   private readonly paysNames = inject(PaysNamesService);
   private readonly userStore    = inject(UserStore);
   private readonly notification = inject(NotificationService);
@@ -312,6 +328,56 @@ export class ParameterSetsComponent implements OnInit {
   ]);
 
   readonly toneIcon = (tone: keyof typeof TONE_ICON) => TONE_ICON[tone];
+
+  // ── Accueil : onglets de catégorie + recherche par mots-clés, comme /rh/admin et
+  //    /finance/admin. Filtre purement côté client, sur les cartes autorisées.
+  readonly homeCategory = signal<string>('all');
+  readonly homeSearch   = signal('');
+
+  /** « Tous » + les catégories qui ont au moins une carte visible pour cet utilisateur. */
+  readonly homeCategoryTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const used = new Set(this.cards().map(c => c.category));
+    const t = (key: string) => this.translate.instant('PAYROLL.ADMIN_HOME.CATEGORIES.' + key);
+    return [
+      { id: 'all', label: t('all') },
+      ...CATEGORIES.filter(c => used.has(c)).map(c => ({ id: c, label: t(c) })),
+    ];
+  });
+
+  /**
+   * Cartes après catégorie et recherche. Chaque carte cherche dans son titre, son aide au
+   * survol et ses mots-clés (`PAYROLL.ADMIN_HOME.KEYWORDS.<helpKey>`, séparés par des
+   * virgules). Sans accents ni casse, au pluriel près : chaque mot de 3 lettres et plus doit
+   * figurer quelque part. `match` = le mot-clé trouvé, affiché sous le titre.
+   */
+  readonly filteredCards = computed(() => {
+    this.translate.currentLang();
+    const cat = this.homeCategory();
+    const byCat = this.cards().filter(c => cat === 'all' || c.category === cat);
+    const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const stem = (w: string) => w.length > 3 ? w.replace(/(s|x)$/, '') : w;
+    const words = norm(this.homeSearch().trim()).split(/[^a-z0-9؀-ۿ]+/)
+      .filter(w => w.length >= 3).map(stem);
+    if (!words.length) return byCat.map(card => ({ card, match: '' }));
+
+    const hits = (text: string) => { const n = norm(text); return words.every(w => n.includes(w)); };
+    const out: { card: AdminCard; match: string }[] = [];
+    for (const card of byCat) {
+      const title = this.translate.instant(card.labelKey) as string;
+      if (hits(title)) { out.push({ card, match: '' }); continue; }
+      const kwKey = 'PAYROLL.ADMIN_HOME.KEYWORDS.' + card.helpKey;
+      const raw = this.translate.instant(kwKey) as string;
+      const keywords = raw === kwKey ? [] : raw.split(',').map(k => k.trim()).filter(Boolean);
+      const kw = keywords.find(hits);
+      if (kw) { out.push({ card, match: kw }); continue; }
+      const help = this.translate.instant('PAYROLL.ADMIN_HOME.HELP.' + card.helpKey) as string;
+      if (hits([title, help, ...keywords].join(' '))) {
+        out.push({ card, match: keywords.find(k => words.some(w => norm(k).includes(w))) ?? '' });
+      }
+    }
+    return out;
+  });
 
   /** Carte dont l'aide est ouverte (survol ou focus), une seule à la fois. */
   readonly helpOpen = signal<string | null>(null);
@@ -414,8 +480,10 @@ export class ParameterSetsComponent implements OnInit {
       this.openSetId.set(set > 0 ? set : null);
     });
     const urlPays = Number(this.route.snapshot.queryParamMap.get('pays'));
-    // `?pays=` d'un lien partagé (jeu ouvert) d'abord ; sinon l'entité des drapeaux.
-    const initialPays = urlPays > 0 ? urlPays : this.flagPaysId();
+    // L'entité des drapeaux de la barre d'abord ; `?pays=` ne compte que pour un lien partagé
+    // qui ouvre un jeu précis (`?set=`), ou s'il n'y a pas d'entité des drapeaux.
+    const flagPays = this.flagPaysId();
+    const initialPays = urlPays > 0 && (this.openSetId() != null || !flagPays) ? urlPays : flagPays;
     this.lastFlagId = this.flagPaysId();
     this.flagsReady = true;
     if (initialPays) {
@@ -448,12 +516,6 @@ export class ParameterSetsComponent implements OnInit {
     return SECTION_GUIDES[tab] ?? [];
   });
   readonly detailTab = signal<string>('charges');
-  /** Sous-onglets de « Barème IRPP » : les tranches, puis les réglages (abattement, déductions). */
-  readonly irppSubTab = signal<string>('scale');
-  readonly irppSubTabs = computed(() => [
-    { id: 'scale',    label: this.t('PAYROLL.PARAMETER_SETS.SUBTAB_IRPP_SCALE'),    icon: 'stacked_line_chart', count: this.irppView().length },
-    { id: 'settings', label: this.t('PAYROLL.PARAMETER_SETS.SUBTAB_IRPP_SETTINGS'), icon: 'tune', count: this.settingRows().length },
-  ]);
 
   readonly detailSet = computed(() => {
     const id = this.openSetId();
@@ -477,6 +539,7 @@ export class ParameterSetsComponent implements OnInit {
       { id: 'rubriques', label: this.t('PAYROLL.PARAMETER_SETS.TAB_RUBRIQUES'), icon: 'receipt_long', count: ps.rubriques.length },
       { id: 'benefits', label: this.t('PAYROLL.PARAMETER_SETS.TAB_BENEFITS'), icon: 'redeem', count: ps.benefits.length },
       { id: 'irpp',     label: this.t('PAYROLL.PARAMETER_SETS.TAB_IRPP'),     icon: 'stacked_line_chart', count: this.irppScaleRows(ps).length },
+      // L'historique du jeu n'est plus un onglet : panneau « Activité » (bouton de l'en-tête).
     ];
   });
 
@@ -1562,7 +1625,6 @@ export class ParameterSetsComponent implements OnInit {
   /** Éditeur complet (toutes les lignes) de l'onglet actif — ordre, saisie en masse. */
   editAllDetailRows(ps: ParameterSetDto): void {
     if (this.detailTab() === 'rubriques') this.openRubriquesEditor(ps);
-    else if (this.detailTab() === 'irpp' && this.irppSubTab() === 'settings') this.openDeductionsEditor(ps);
     else if (this.detailTab() === 'irpp') this.openFieldsEditor(ps);
     else this.openChargesEditor(ps);
   }
@@ -2302,9 +2364,9 @@ export class ParameterSetsComponent implements OnInit {
       () => { this.savingDeductions.set(false); this.closeDeductionsEditor(); });
   }
 
-  // ── Barème IRPP › sous-onglet « Réglages » ──────────────────────────────────────────────
-  // Même présentation que les autres onglets (et que /rh/admin) : recherche + tableau, ✎ sur
-  // une ligne → pop-up pour CE réglage seul ; « Tout modifier » → pop-up des cinq réglages.
+  // ── Barème IRPP › bandeau « Réglages du calcul » ──────────────────────────────────────────────
+  // Bandeau au-dessus des tranches : un clic sur un réglage
+  // → pop-up pour CE réglage seul ; « Modifier » → pop-up des cinq réglages.
 
   /** Une ligne de réglage : valeur affichée, et valeur à éditer (unités du formulaire). */
   readonly settingRows = computed(() => {
@@ -2335,38 +2397,6 @@ export class ParameterSetsComponent implements OnInit {
     ];
     return rows;
   });
-
-  readonly settingsSearch = signal('');
-
-  readonly settingsColumns = computed<TableColumn[]>(() => [
-    { key: 'label', label: this.t('PAYROLL.PARAMETER_SETS.COL_SETTING'), sortable: true },
-    { key: 'group', label: this.t('PAYROLL.PARAMETER_SETS.COL_SETTING_GROUP'), sortable: true },
-    { key: 'display', label: this.t('PAYROLL.PARAMETER_SETS.COL_VALUE'), sortable: true,
-      sortAccessor: row => row['_edit'] as number },
-    { key: 'hint', label: this.t('PAYROLL.PARAMETER_SETS.COL_DESCRIPTION') },
-  ]);
-
-  readonly settingsView = computed<TableRow[]>(() => {
-    const rows: TableRow[] = this.settingRows().map((r, i) => ({
-      id: `setting-${r.key}`,
-      _index: i,
-      _edit: r.edit ?? 0,
-      label: r.label,
-      group: this.t(r.group === 'ABATTEMENT' ? 'PAYROLL.PARAMETER_SETS.SECTION_ABATTEMENT' : 'PAYROLL.PARAMETER_SETS.SECTION_FAMILY_DEDUCTION'),
-      display: r.display,
-      hint: r.warn ? `${r.hint} ⚠ ${r.warn}` : r.hint,
-    }));
-    return searchTableRows(rows, this.settingsColumns(), this.settingsSearch());
-  });
-
-  readonly settingsTableConfig = computed<TableConfig>(() => ({
-    ...this.readTableConfig('PAYROLL.ADMIN_HOME.NO_RESULT'),
-    // Pas de suppression : ces cinq réglages existent toujours, on ne fait que les modifier.
-    actions: this.detailSet()
-      ? [{ id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
-           onClick: (row: TableRow) => this.startSettingEdit(this.settingRows()[row['_index'] as number]?.key) }]
-      : [],
-  }));
 
   readonly editingSetting = signal<SettingKey | null>(null);
   readonly settingDraft   = signal<string>('');

@@ -1,3 +1,7 @@
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable, forkJoin } from 'rxjs';
 import { ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterNextRender, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { UserStore } from '../../core/user.store';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -97,6 +101,7 @@ const GUIDE_PAYSLIP = guideStep('PAYSLIP', 'receipt_long', 'res-detail-payslip')
     MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
     SearchToolbarComponent, SectionCardComponent,
     EngineResultDetailComponent, PageGuideComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
   ],
   templateUrl: './engine-results.component.html',
   styleUrl: './engine-results.component.scss',
@@ -109,6 +114,78 @@ export class EngineResultsComponent {
   private readonly engineApi  = inject(PayrollEngineService);
   private readonly payrollApi = inject(PayrollApiService);
   private readonly translate  = inject(TranslateService);
+
+  /** Panneau « Activité » : chaque calcul et recalcul de la paie du collaborateur. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.ENGINE_RESULTS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.ENGINE_RESULTS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+  readonly activityBadges = { CALCUL: 'primary', RECALCUL: 'warning' } as const;
+  readonly activityOrder  = ['CALCUL', 'RECALCUL'];
+  readonly noExport = (): Observable<Blob> => EMPTY;
+  /** Noms de ceux qui ont lancé les calculs (`triggeredBy` = id utilisateur). */
+  private readonly runnerNames = signal<Record<string, string>>({});
+
+  openActivity(): void {
+    this.activityLogOpen.set(true);
+    const ids = [...new Set(this.results()
+      .map(r => (r as RunPayrollResponse & { triggeredBy?: string | null }).triggeredBy)
+      .filter((x): x is string => !!x && /^\d+$/.test(x) && !(x in this.runnerNames())))];
+    if (!ids.length) return;
+    forkJoin(ids.map(id => this.payrollApi.getUser(Number(id)).pipe(catchError(() => of(null))))).subscribe(users => {
+      const next = { ...this.runnerNames() };
+      users.forEach((u, i) => { if (u) next[ids[i]] = u.fullName; });
+      this.runnerNames.set(next);
+    });
+  }
+
+  /**
+   * Chaque calcul enregistré, du plus récent au plus ancien : le mois calculé, qui l'a lancé,
+   * et pour un recalcul du même mois, le net, le brut, l'IRPP et le coût avant → après.
+   */
+  readonly activityFeed = computed<HistoryEntry[]>(() => {
+    this.translate.currentLang();
+    const names = this.runnerNames();
+    const asc = [...this.results()].sort((a, b) => (a.calculatedAt ?? '').localeCompare(b.calculatedAt ?? ''));
+    const lastByPeriod = new Map<string, RunPayrollResponse>();
+    const out: HistoryEntry[] = [];
+    for (const r of asc) {
+      const key = r.periodYear + '-' + r.periodMonth;
+      const prev = lastByPeriod.get(key);
+      const figures = (x: RunPayrollResponse) => ({
+        netPay: this.money(netOf(x)), gross: this.money(x.aggregateGross),
+        irpp: this.money(x.aggregateIrpp), loadedCost: this.money(x.loadedCost),
+      } as Record<string, string>);
+      const after = figures(r);
+      const before = prev ? figures(prev) : null;
+      const changes = Object.keys(after)
+        .filter(k => before ? before[k] !== after[k] : after[k] !== '—')
+        .map(k => ({ field: k, before: before ? before[k] : null, after: after[k] }));
+      const by = (r as RunPayrollResponse & { triggeredBy?: string | null }).triggeredBy ?? null;
+      out.push({
+        id: 'R-' + (r.resultId ?? out.length),
+        category: prev ? 'RECALCUL' : 'CALCUL',
+        eventType: prev ? 'PAYROLL_RECALCULATED' : 'PAYROLL_CALCULATED',
+        performedAt: r.calculatedAt,
+        userId: by && /^\d+$/.test(by) ? Number(by) : null,
+        userName: by ? (names[by] ?? (/^\d+$/.test(by) ? null : by)) : null,
+        reference: this.t('PAYROLL.ENGINE_RESULTS.ACTIVITY_PERIOD', {
+          period: String(r.periodMonth).padStart(2, '0') + '/' + r.periodYear }),
+        comment: r.convergenceOk === false ? this.t('PAYROLL.ENGINE_RESULTS.ACTIVITY_NO_CONVERGENCE') : null,
+        changes,
+      });
+      lastByPeriod.set(key, r);
+    }
+    return out.reverse();
+  });
   private readonly router     = inject(Router);
   private readonly route      = inject(ActivatedRoute);
 
@@ -403,6 +480,11 @@ export class EngineResultsComponent {
 
   applyFilters(result: FilterResult): void {
     this.showOld.set(result['showOld'] === true);
+    // Un tri sur « Calcul » ne survit pas au masquage de cette colonne : sans quoi la liste
+    // perdait l'ordre « plus récent d'abord » et aucune flèche ne restait affichée.
+    if (!this.showOld() && this.resultSort()?.key === 'calc') {
+      this.resultSort.set({ key: 'period', dir: 'desc' });
+    }
     const year = pickValue(result, 'year');
     const month = pickValue(result, 'month');
     this.yearFilter.set(year ? Number(year) : null);

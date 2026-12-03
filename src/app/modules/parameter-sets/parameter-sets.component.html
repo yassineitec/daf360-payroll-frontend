@@ -18,8 +18,26 @@
        (souris ou focus clavier, Échap pour fermer) comme `daf-metric-card` — pas de glyphe,
        la tuile est petite et entièrement cliquable. Description seule : pas de titre, il
        redirait celui de la carte juste au-dessus. -->
+  <!-- Même barre que /rh/admin et /finance/admin : daf-tabs de catégorie à gauche,
+       recherche par mots-clés à droite (flex-1), sur un fond blanc commun. -->
+  <div class="ps-home-toolbar flex flex-wrap items-center gap-3 bg-white rounded-xl p-2">
+    <daf-tabs
+      [tabs]="homeCategoryTabs()"
+      [active]="homeCategory()"
+      (activeChange)="homeCategory.set($event)"
+      variant="pill"
+      idPrefix="payroll-admin-cat"
+      [tabsLabel]="'PAYROLL.ADMIN_HOME.CAT_TABS_LABEL' | translate" />
+    <daf-search-toolbar class="flex-1" [card]="false"
+      [placeholder]="'PAYROLL.ADMIN_HOME.SEARCH_PLACEHOLDER' | translate"
+      [value]="homeSearch()"
+      [debounce]="200"
+      (valueChange)="homeSearch.set($event)" />
+  </div>
+
   <section class="ps-home-cards" data-guide="adm-home-cards">
-    @for (card of cards(); track card.key) {
+    @for (item of filteredCards(); track item.card.key) {
+      @let card = item.card;
       <div
         #cardAnchor
         class="ps-home-card"
@@ -34,7 +52,8 @@
             variant: 'glass', padding: 'lg', radius: 'xl', hoverable: true, clickable: true, fullHeight: true,
             icon: card.icon, iconFilled: true,
             iconBg: toneIcon(card.tone).iconBg, iconColor: toneIcon(card.tone).iconColor,
-            title: (card.labelKey | translate)
+            title: (card.labelKey | translate),
+            description: item.match ? ('PAYROLL.ADMIN_HOME.MATCHED_KEYWORD' | translate: { keyword: item.match }) : undefined
           }"
           (cardClick)="openCard(card)" />
         <daf-help-popover
@@ -45,6 +64,8 @@
           placement="bottom"
           align="start" />
       </div>
+    } @empty {
+      <p class="ps-home-empty">{{ 'PAYROLL.ADMIN_HOME.NO_MATCH' | translate }}</p>
     }
   </section>
 } @else {
@@ -61,35 +82,24 @@
       [breadcrumbs]="breadcrumbs()"
       (breadcrumbNavigate)="onBreadcrumb($event)" />
   } @else {
+    <!-- Taux et barèmes, Éléments du bulletin : plus de sélecteur de pays ici, la section suit
+         les drapeaux de la barre latérale (`flagPaysId`, passé en entrée à la section). -->
     <daf-page-header
       class="ps-breadcrumb-header"
-      [class.ps-breadcrumb-header--actions]="!!headerPaysSection()"
       [title]="currentSectionLabelKey() | translate"
       [breadcrumbs]="breadcrumbs()"
-      (breadcrumbNavigate)="onBreadcrumb($event)">
-      <!-- Taux et barèmes, Éléments du bulletin : le choix du pays en haut à droite de la page,
-           sur la ligne du fil d'Ariane ; il pilote la section ouverte (son pays, sa mémoire). -->
-      @if (headerPaysSection(); as sec) {
-        <div pageActions class="ps-header-pays" data-guide="adm-header-pays">
-          <daf-select
-            [options]="sec.paysOptions()"
-            [selected]="sec.paysId() ? ['' + sec.paysId()] : []"
-            [config]="{ placeholder: ('PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate), searchable: true, fullWidth: true }"
-            (selectedChange)="sec.selectPays($event[0])" />
-        </div>
-      }
-    </daf-page-header>
+      (breadcrumbNavigate)="onBreadcrumb($event)" />
   }
 
   @switch (activeTab()) {
 
     <!-- ══════════ Sections d'administration (composants autonomes, dossier admin/) ══════════ -->
     @case ('countries')     { <app-payroll-countries-admin /> }
-    @case ('engine-params') { <app-engine-params-admin #engineParamsSection /> }
-    @case ('rubriques')     { <app-engine-rubriques-admin #rubriquesSection /> }
-    @case ('benefits')      { <app-benefits-catalogue-admin /> }
-    @case ('advance-rules') { <app-advance-rules-admin /> }
-    @case ('audit')         { <app-payroll-audit-admin /> }
+    @case ('engine-params') { <app-engine-params-admin [flagPaysId]="flagPaysId()" /> }
+    @case ('rubriques')     { <app-engine-rubriques-admin [flagPaysId]="flagPaysId()" /> }
+    @case ('benefits')      { <app-benefits-catalogue-admin [flagPaysId]="flagPaysId()" /> }
+    @case ('advance-rules') { <app-advance-rules-admin [flagPaysId]="flagPaysId()" /> }
+    @case ('audit')         { <app-payroll-audit-admin [flagPaysId]="flagPaysId()" /> }
     @case ('help-faq')      { <app-help-faq-admin /> }
 
     <!-- ══════════════════════════ Onglet "Nouveau jeu" ══════════════════════════ -->
@@ -109,7 +119,7 @@
             <daf-select
               [options]="payrollPaysOptions()"
               [selected]="newSetForm.get('paysId')!.value ? ['' + newSetForm.get('paysId')!.value] : []"
-              [config]="{ label: 'PAYROLL.ADMIN.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, searchable: true, fullWidth: true, required: true, error: newSetFieldError('paysId') }"
+              [config]="{ label: 'PAYROLL.ADMIN.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, searchable: true, fullWidth: true, required: true, disabled: !!flagPaysId(), error: newSetFieldError('paysId') }"
               (selectedChange)="setNewSetValue('paysId', $event[0] ? +$event[0] : null)">
             </daf-select>
             <daf-form-field
@@ -422,6 +432,12 @@
             <daf-badge
               [label]="statusLabel(ps)"
               [options]="{ variant: setStatusVariant(ps), size: 'sm', dot: true }" />
+            <!-- Activité du jeu : chaque modification avant → après, en panneau latéral. -->
+            <daf-button data-guide="adm-set-activity"
+              [label]="'PAYROLL.PARAMETER_SETS.ACTIVITY' | translate"
+              variant="secondary"
+              [options]="{ iconStart: 'history' }"
+              (onClick)="activityLogOpen.set(true)" />
             @if (ps.status === 'DRAFT') {
               <daf-button
                 [label]="'PAYROLL.PARAMETER_SETS.EDIT_FIELDS' | translate"
@@ -448,7 +464,7 @@
                    du tableau porte Modifier / Supprimer. « Tout modifier » garde l'éditeur
                    complet (ordre d'évaluation, saisie en masse). -->
               <div class="ps-detail-tabs__actions">
-                @if (detailTab() !== 'benefits') {
+                @if (detailTab() !== 'benefits' && detailTab() !== 'history') {
                   <daf-button class="admin-desktop-only"
                     [label]="'PAYROLL.PARAMETER_SETS.EDIT_ALL' | translate"
                     variant="secondary"
@@ -460,8 +476,7 @@
                     [options]="{ iconStart: 'edit_note', size: 'sm' }"
                     (onClick)="editAllDetailRows(ps)" />
                 }
-                <!-- Réglages IRPP : pas de ligne à ajouter, seulement à modifier. -->
-                @if (!(detailTab() === 'irpp' && irppSubTab() === 'settings')) {
+                @if (detailTab() !== 'history') {
                   <daf-button class="admin-desktop-only"  
                     [label]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"  
                     variant="teal"  
@@ -497,24 +512,38 @@
                 </div>
             }
             @case ('irpp') {
-                <!-- Deux sous-onglets : les tranches du barème, puis les réglages appliqués avant
-                     le barème (abattement, déductions familiales). -->
                 <div class="ps-field-block" data-guide="adm-set-table">
-                  <daf-tabs [tabs]="irppSubTabs()" [(active)]="irppSubTab" [tabsLabel]="'PAYROLL.PARAMETER_SETS.TAB_IRPP' | translate" [idPrefix]="'parameter-set-irpp-tabs'" />
-                  @if (irppSubTab() === 'settings') {
-                    <div class="ps-toolbar">
-                      <daf-search-toolbar
-                        [card]="false"
-                        [showFilter]="false"
-                        [placeholder]="'PAYROLL.COMMON.TABLE.SEARCH' | translate"
-                        [value]="settingsSearch()" [debounce]="200" (valueChange)="settingsSearch.set($event)"
-                        [table]="settingsTable" />
+                  <!-- Bandeau « Réglages du calcul » : les 5 paramètres appliqués avant le barème,
+                       en lecture ; un clic sur l'un ouvre sa pop-up, « Modifier » ouvre les cinq. -->
+                  <section class="irpp-settings" [attr.aria-label]="'PAYROLL.PARAMETER_SETS.IRPP_SETTINGS_TITLE' | translate">
+                    <div class="irpp-settings__head">
+                      <span class="irpp-settings__title">
+                        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                        {{ 'PAYROLL.PARAMETER_SETS.IRPP_SETTINGS_TITLE' | translate }}
+                      </span>
+                      <daf-button
+                        [label]="'PAYROLL.ADMIN_HOME.EDIT' | translate"
+                        variant="secondary"
+                        [options]="{ iconStart: 'edit', size: 'sm' }"
+                        (onClick)="openDeductionsEditor(ps)" />
                     </div>
-                    <daf-data-table #settingsTable [columns]="settingsColumns()" [rows]="settingsView()"
-                      [config]="settingsTableConfig()" />
-                  } @else {
-                    <daf-data-table [columns]="irppColumns()" [rows]="irppView()" [config]="irppTableConfig()" />
-                  }
+                    <ul class="irpp-settings__list">
+                      @for (s of settingRows(); track s.key) {
+                        <li>
+                          <button type="button" class="irpp-settings__item" [class.irpp-settings__item--warn]="!!s.warn"
+                            [title]="s.warn ? s.hint + ' ⚠ ' + s.warn : s.hint"
+                            (click)="startSettingEdit(s.key)">
+                            <span class="irpp-settings__label">{{ s.label }}</span>
+                            <span class="irpp-settings__value">
+                              @if (s.warn) { <span class="material-symbols-outlined" aria-hidden="true">warning</span> }
+                              {{ s.display }}
+                            </span>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                  <daf-data-table [columns]="irppColumns()" [rows]="irppView()" [config]="irppTableConfig()" />
                 </div>
             }
             @case ('benefits') {
@@ -530,6 +559,12 @@
                   <daf-data-table #benefitsTable [columns]="benefitsColumns()" [rows]="benefitsView()"
                     [config]="benefitsTableConfig()" />
                 </div>
+            }
+            <!-- Historique : chaque modification du jeu, avant → après (payroll_config_history). -->
+            @case ('history') {
+                <app-config-history
+                  [source]="{ kind: 'parameter-set', id: ps.id, fileStem: 'jeu_v' + ps.version + '_' + ps.fiscalYear }"
+                  [version]="ps" />
             }
             @default {
                 <div class="ps-field-block" data-guide="adm-set-table">
@@ -1223,3 +1258,12 @@
 }
 
 <app-page-guide [storageKey]="guideKey()" [steps]="guideSteps()" />
+
+<!-- ══ Panneau « Activité » du jeu ouvert ; rechargé à chaque ouverture. ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && detailSet(); as ps) {
+    <app-config-history mode="feed"
+      [source]="{ kind: 'parameter-set', id: ps.id, fileStem: 'jeu_v' + ps.version + '_' + ps.fiscalYear }"
+      [version]="ps" />
+  }
+</daf-drawer>

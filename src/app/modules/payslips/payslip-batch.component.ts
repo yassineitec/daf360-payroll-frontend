@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { UserStore as PayrollUserStore } from '../../core/user.store';
 import { CommonModule } from '@angular/common';
@@ -101,6 +105,7 @@ type PageOutcome = 'FILED' | 'NOT_FILED' | 'UNIDENTIFIED' | 'UNKNOWN_MATRICULE' 
     MetricCardComponent, PageComponent, PageHeaderComponent, SectionCardComponent, SectionTitleComponent,
     LoadingComponent, PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent,
     PageGuideComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
   ],
   templateUrl: './payslip-batch.component.html',
   styleUrl: './payslip-batch.component.scss',
@@ -153,6 +158,44 @@ export class PayslipBatchComponent implements OnInit {
   readonly isNew   = computed(() => this.routeId() === 'new');
   readonly entry   = computed(() => this.isNew() ? null : this.store.find(this.routeId()));
   readonly result  = computed(() => this.entry()?.result ?? null);
+
+  /** Panneau « Activité » du lot : son traitement et les exports de son rapport. */
+  readonly activityRef     = computed<string | null>(() => this.entry()?.activityRef ?? null);
+  readonly activityLogOpen = signal(false);
+  readonly activityEntries = signal<HistoryEntry[]>([]);
+  readonly activityLoading = signal(false);
+  readonly activityError   = signal(false);
+  readonly activityBadges = { DISTRIBUE: 'success', A_CORRIGER: 'warning', EXPORT: 'teal' } as const;
+  readonly activityOrder  = ['DISTRIBUE', 'A_CORRIGER', 'EXPORT'];
+  readonly noExport = (): Observable<Blob> => EMPTY;
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.PAYSLIPS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.PAYSLIPS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  openActivity(): void {
+    this.activityLogOpen.set(true);
+    const ref = this.activityRef();
+    if (!ref) { this.activityEntries.set([]); return; }
+    this.activityLoading.set(true);
+    this.activityError.set(false);
+    this.svc.activity(ref).subscribe({
+      next:  list => { this.activityEntries.set(list); this.activityLoading.set(false); },
+      error: () => { this.activityLoading.set(false); this.activityError.set(true); },
+    });
+  }
+
+  private newActivityRef(): string {
+    const c = globalThis.crypto as Crypto | undefined;
+    return c?.randomUUID ? c.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
 
   /** Guides (« Aide & guides ») : l'import, et le rapport — réduit à la présentation quand le lot est introuvable. */
   readonly newGuideSteps = NEW_GUIDE_STEPS;
@@ -249,24 +292,38 @@ export class PayslipBatchComponent implements OnInit {
   // ── Étape 1 : pays et période ────────────────────────────────────────────
   private readonly paysList = signal<PaysDto[]>([]);
   /**
-   * Le pays du lot — UN seul, tiré des drapeaux de la barre (même règle que /rh/admin : un
-   * drapeau → ce pays ; aucun → le pays de l'utilisateur ; plusieurs → le sien s'il est
-   * coché, sinon le premier coché). Le champ « Pays » du formulaire l'affiche, grisé : pour
-   * un autre pays, on change les drapeaux. null = pas encore connu.
+   * Le pays du lot — UN seul. Par défaut, tiré des drapeaux de la barre (même règle que
+   * /rh/admin : un drapeau → ce pays ; aucun → le pays de l'utilisateur ; plusieurs → le sien
+   * s'il est coché, sinon le premier coché). Le champ « Pays » reste choisissable (comme
+   * /payroll/simulator/new) : le choix l'emporte jusqu'au prochain changement de drapeaux.
+   * null = pas encore connu.
    */
   private readonly headerPays = injectHeaderPays();
   private readonly ownPaysUser = inject(PayrollUserStore);
-  readonly paysId = computed<number | null>(() => flagEntity(
+  private readonly chosenPays = signal<number | null>(null);
+  private lastHeaderPays: string | undefined | null = null;
+  private readonly resetChosenOnFlags = effect(() => {
+    const h = this.headerPays();
+    untracked(() => {
+      if (this.lastHeaderPays !== null && h !== this.lastHeaderPays) this.chosenPays.set(null);
+      this.lastHeaderPays = h;
+    });
+  });
+  readonly paysId = computed<number | null>(() => this.chosenPays() ?? flagEntity(
     this.headerPays(),
     this.ownPaysUser.currentUser()?.paysId ?? this.paysList()[0]?.id ?? null));
-  /** Une seule option : le pays retenu (le champ est en lecture seule). */
+  /** Tous les pays de paie (même liste que le simulateur). */
   readonly paysOptions = computed<SelectOption[]>(() =>
-    this.paysList().filter(p => p.id === this.paysId()).map(p => ({
+    this.paysList().map(p => ({
       value: String(p.id),
       label: `${this.paysNames.name(p.id, p.frenchLabel)} (${p.isoCode})`,
       imageUrl: flagDataUri(p.isoCode),
     })),
   );
+  setPays(values: string[]): void {
+    const id = values[0] ? Number(values[0]) : null;
+    if (id != null && id !== this.paysId()) this.chosenPays.set(id);
+  }
 
   readonly periodYear  = signal(new Date().getFullYear());
   readonly periodMonth = signal(new Date().getMonth() + 1);
@@ -450,7 +507,8 @@ export class PayslipBatchComponent implements OnInit {
     this.processing.set(true);
     this.openProcessingModal();
 
-    this.svc.processBatch(file, paysId, year, month).pipe(
+    const activityRef = this.newActivityRef();
+    this.svc.processBatch(file, paysId, year, month, activityRef).pipe(
       catchError(err => {
         this.notification.error(this.extractErrorMessage(err));
         return of(null);
@@ -468,6 +526,7 @@ export class PayslipBatchComponent implements OnInit {
         periodMonth: month,
         fileName:    file.name,
         result,
+        activityRef,
       });
       this.clearFile();
       const c = batchCounts(result);
@@ -793,6 +852,7 @@ export class PayslipBatchComponent implements OnInit {
       .join('\r\n');
     const name = `fiches-de-paie-${e.paysIso || e.paysId}-${e.periodYear}-${String(e.periodMonth).padStart(2, '0')}.csv`;
     saveBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), name);
+    if (e.activityRef) this.svc.logExport(e.activityRef, e.paysId, name).subscribe({ error: () => { /* journal seulement */ } });
   }
 
 

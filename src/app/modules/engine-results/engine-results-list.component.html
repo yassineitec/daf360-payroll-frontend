@@ -2,12 +2,6 @@
   <daf-page-header data-guide="res-list-header"
     [title]="'PAYROLL.ENGINE_RESULTS.TITLE' | translate"
     [subtitle]="'PAYROLL.ENGINE_RESULTS.LIST_SUBTITLE' | translate">
-    <!-- Export Excel de la liste filtrée entière (toutes les pages), voir `exportXlsx()`. -->
-    <daf-button pageActions
-      [options]="{ variant: 'secondary', iconStart: 'table_view',
-                   loading: exportingXlsx(), disabled: totalElements() === 0 || exportingXlsx(),
-                   label: ((exportingXlsx() ? 'PAYROLL.ENGINE_RUN.EXPORTING' : 'PAYROLL.ENGINE_RESULTS.EXPORT_XLSX') | translate) }"
-      (onClick)="exportXlsx()" />
     <!-- Calcul groupé de la paie d'un pays pour un mois (pop-up, voir `openBatch()`). -->
     @if (canRunEngine()) {
       <daf-button pageActions data-guide="res-list-batch"
@@ -54,6 +48,14 @@
       [views]="viewOptions()"
       [(view)]="viewMode"
       [table]="table() ?? null">
+      <!-- Projeté par la toolbar juste à gauche de « Filtres ». Export Excel de la liste
+           filtrée entière (toutes les pages), voir `exportXlsx()`. -->
+      <app-excel-export-button
+        appearance="office"
+        [title]="(exportingXlsx() ? 'PAYROLL.ENGINE_RUN.EXPORTING' : 'PAYROLL.ENGINE_RESULTS.EXPORT_XLSX') | translate"
+        [disabled]="totalElements() === 0"
+        [loading]="exportingXlsx()"
+        (pressed)="exportXlsx()" />
     </daf-search-toolbar>
 
     @if (error()) {
@@ -86,6 +88,7 @@
             [columns]="employeeColumns()"
             [rows]="employeeRows()"
             [config]="employeeTableConfig()"
+            (rowClick)="open($any($event)['id'])"
             (sortChange)="onEmployeeSort($event)"
             (resetClick)="onEmployeeSort(null)">
           </daf-data-table>

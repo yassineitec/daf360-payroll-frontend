@@ -1,3 +1,8 @@
+import { CANDIDATE_ACTIVITY_BADGES, CANDIDATE_ACTIVITY_ORDER, candidateActivityActorIds, candidateActivityEntries } from './candidate-activity';
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable, catchError, forkJoin, of } from 'rxjs';
 import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,6 +34,7 @@ import {
   SimSnapshot,
 } from '../../core/candidate-simulation.service';
 import { PayrollApiService, ParameterSetDto, parseRubriquesApplied } from '../../core/payroll-api.service';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { PAYROLL_SIMULATOR_PERMISSIONS } from '../../core/payroll-nav';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -81,6 +87,7 @@ interface Kpi { label: string; value: string; delta: MetricDelta | null; options
     TranslatePipe,
     AccordionCardComponent, ButtonComponent, CardComponent, MetricCardComponent, PageComponent, PageHeaderComponent,
     SectionCardComponent, SectionTitleComponent, StatusBadgeComponent, PageGuideComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
   ],
   templateUrl: './candidate-simulation-detail.component.html',
   styleUrl: './candidate-simulation-detail.component.scss',
@@ -88,6 +95,44 @@ interface Kpi { label: string; value: string; delta: MetricDelta | null; options
 export class CandidateSimulationDetailComponent {
   private readonly candSvc     = inject(CandidateSimulationService);
   private readonly translate   = inject(TranslateService);
+
+  /** Panneau « Activité ». */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.CANDIDATE_SIMULATION.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.CANDIDATE_SIMULATION.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  readonly candBadges = CANDIDATE_ACTIVITY_BADGES;
+  readonly candOrder  = CANDIDATE_ACTIVITY_ORDER;
+  readonly noExport = (): Observable<Blob> => EMPTY;
+  /** Noms des auteurs (soumission RH, décision DAF), lus à l'ouverture du panneau. */
+  private readonly actorNames = signal<Record<number, string>>({});
+
+  openActivity(): void {
+    this.activityLogOpen.set(true);
+    const ids = candidateActivityActorIds(this.history()).filter(x => !(x in this.actorNames()));
+    if (!ids.length) return;
+    forkJoin(ids.map(id => this.payrollApi.getUser(id).pipe(catchError(() => of(null))))).subscribe(users => {
+      const next = { ...this.actorNames() };
+      users.forEach((u, i) => { if (u) next[ids[i]] = u.fullName; });
+      this.actorNames.set(next);
+    });
+  }
+
+  /** Chaque proposition : soumise par la RH (salaire, contrat), puis la décision de la DAF. */
+  readonly candidateFeed = computed<HistoryEntry[]>(() => {
+    this.translate.currentLang();
+    return candidateActivityEntries(this.history(), this.actorNames());
+  });
+
   private readonly router      = inject(Router);
   private readonly route       = inject(ActivatedRoute);
   private readonly paysNames   = inject(PaysNamesService);
@@ -123,6 +168,8 @@ export class CandidateSimulationDetailComponent {
   // ── Règles de paie qui ont servi aux propositions — pour écrire les rubriques et les
   //    avantages en clair (le snapshot n'a que leurs codes), comme /payroll/simulator/:id. ──
   private readonly payrollApi = inject(PayrollApiService);
+  /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
+  private readonly fx = inject(PayrollFxDisplayService);
   private readonly paramSets = signal<Map<number, ParameterSetDto>>(new Map());
   private readonly paramSetsRequested = new Set<number>();
 
@@ -193,7 +240,14 @@ export class CandidateSimulationDetailComponent {
     return new Intl.NumberFormat(this.locale(), { maximumFractionDigits: digits }).format(v);
   }
 
+  /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
+   *  sa propre devise quand rien n'est choisi ou qu'un taux manque. */
   money(v: number | null | undefined, currency: string): string {
+    return v == null ? '—' : this.rawMoney(this.fx.convert(v, currency), this.fx.target(currency) ?? currency);
+  }
+
+  /** Montant tel quel — les repères « ≈ EUR / ≈ USD » calculés par le moteur. */
+  private rawMoney(v: number | null | undefined, currency: string): string {
     return v == null ? '—' : `${this.num(v)} ${currency}`.trim();
   }
 
@@ -326,7 +380,7 @@ export class CandidateSimulationDetailComponent {
     const annualEur = l.snap.loadedCostEur != null ? l.snap.loadedCostEur * 12 : null;
     const monthlyLine = [
       l.snap.loadedCost != null ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.PER_MONTH', { amount: this.money(l.snap.loadedCost, cur) }) : null,
-      annualEur != null ? `≈ ${this.money(annualEur, 'EUR')}` : null,
+      annualEur != null ? `≈ ${this.rawMoney(annualEur, 'EUR')}` : null,
     ].filter(Boolean).join(' · ');
 
     return [
@@ -453,8 +507,8 @@ export class CandidateSimulationDetailComponent {
     const m = (v: number | null | undefined) => this.money(v, c);
     const annual = snap.loadedCost != null ? snap.loadedCost * 12 : null;
     const fx = [
-      snap.loadedCostEur != null ? `≈ ${this.money(snap.loadedCostEur * 12, 'EUR')}` : null,
-      snap.loadedCostUsd != null ? `≈ ${this.money(snap.loadedCostUsd * 12, 'USD')}` : null,
+      snap.loadedCostEur != null ? `≈ ${this.rawMoney(snap.loadedCostEur * 12, 'EUR')}` : null,
+      snap.loadedCostUsd != null ? `≈ ${this.rawMoney(snap.loadedCostUsd * 12, 'USD')}` : null,
     ].filter(Boolean).join(' · ');
     // UN seul tableau, comme un bulletin, sans doublon : brut (et ses éléments « dont »),
     // − cotisations − impôt = net, + avantages exonérés (dont…) + cotisations patronales

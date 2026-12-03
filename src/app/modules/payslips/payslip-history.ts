@@ -22,6 +22,8 @@ export interface PayslipHistoryEntry {
   periodMonth: number;
   fileName: string;
   result: PayslipBatchResult;
+  /** Référence envoyée au serveur avec le traitement : clé de l'« Activité » du lot. */
+  activityRef?: string;
 }
 
 /** Clé de période triable `YYYY-MM` — valeur des filtres « Période ». */

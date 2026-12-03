@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked, input } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -18,6 +18,7 @@ import { rememberAdminState } from './admin-section-state';
 import { PaysNamesService } from '../../../core/pays-names.service';
 
 import { flagDataUri } from '../../../shared/country-flags';
+import { ConfigHistoryComponent } from '../../../shared/history/config-history.component';
 const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
 
 /**
@@ -35,7 +36,7 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
   imports: [
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FormFieldComponent, SearchToolbarComponent,
-    SelectComponent,
+    SelectComponent, ConfigHistoryComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, bouton vert « Ajouter » à
   // droite), bandeau blanc recherche + filtre pleine largeur, puis le tableau — modifier
@@ -79,8 +80,8 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
         <div class="admin-error-banner" role="alert">{{ 'PAYROLL.ADMIN_HOME.LOAD_ERROR' | translate }}</div>
       } @else if (!rows().length) {
         <div class="admin-empty">
-          <p>{{ (policies().length ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.SALARY_ADVANCES.EMPTY.RULES') | translate }}</p>
-          @if (!policies().length && freePaysOptions().length) {
+          <p>{{ (scopedPolicies().length ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.SALARY_ADVANCES.EMPTY.RULES') | translate }}</p>
+          @if (!scopedPolicies().length && freePaysOptions().length) {
             <daf-button [label]="'PAYROLL.SALARY_ADVANCES.RULES.ADD' | translate" variant="ghost" (onClick)="openPolicy(null)" />
           }
         </div>
@@ -102,7 +103,7 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
           @if (isNew()) {
             <daf-select
               [options]="freePaysOptions()"
-              [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.PAYS' | translate), required: true, searchable: true, error: fieldError('paysId') }"
+              [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.PAYS' | translate), required: true, searchable: true, disabled: flagPaysId() != null, error: fieldError('paysId') }"
               [selected]="form().paysId ? ['' + form().paysId] : []"
               (selectedChange)="selectPays($event[0])" />
           }
@@ -161,6 +162,13 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
           (cancel)="modalRef?.close()" />
       </div>
     </ng-template>
+
+    <!-- Historique des règles d'avance d'un pays (payroll_config_history), ouvert par l'action de ligne. -->
+    <ng-template #historyTpl>
+      @if (historyPays(); as h) {
+        <app-config-history mode="feed" [source]="{ kind: 'advance-policy', paysId: h.paysId, fileStem: 'regles_avance_' + h.name }" />
+      }
+    </ng-template>
   `,
   styles: [ADMIN_SECTION_STYLES, `
     .policy-form { display: flex; flex-direction: column; gap: 20px; }
@@ -179,6 +187,28 @@ export class AdvanceRulesAdminComponent implements OnInit {
   private readonly paysNames = inject(PaysNamesService);
 
   private readonly policyTpl = viewChild.required<TemplateRef<unknown>>('policyTpl');
+  private readonly historyTpl = viewChild.required<TemplateRef<unknown>>('historyTpl');
+
+  /** Le pays dont l'historique est ouvert. */
+  readonly historyPays = signal<{ paysId: number; name: string } | null>(null);
+
+  /** Historique des règles d'un pays : chaque modification, avant → après. */
+  openHistory(p: AdvancePolicy): void {
+    const name = this.paysName(p.paysId);
+    this.historyPays.set({ paysId: p.paysId, name: name.replace(/[^\p{L}\p{N}]+/gu, '_') });
+    this.modal.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      title: this.t('PAYROLL.CONFIG_HISTORY.RULES_TITLE'),
+      subtitle: name,
+      icon: 'history',
+      body: this.historyTpl(),
+      size: 'xl',
+      buttons: [{ label: this.t('PAYROLL.SALARY_ADVANCES.CLOSE'), variant: 'secondary', action: r => r.close() }],
+    });
+  }
   modalRef: ModalRef | null = null;
 
   readonly policies = signal<AdvancePolicy[]>([]);
@@ -221,10 +251,23 @@ export class AdvanceRulesAdminComponent implements OnInit {
     return this.paysNames.name(id, this.pays().find(p => p.id === id)?.frenchLabel ?? `#${id}`);
   }
 
-  /** Pays de paie actifs sans règle encore — les seuls proposés à l'ajout. */
+  /**
+   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : le tableau ne
+   * montre que la règle de ce pays, et l'ajout se fait pour lui. `null` = tous les pays.
+   */
+  readonly flagPaysId = input<number | null>(null);
+
+  /** Règles du pays de la barre (toutes si aucun). */
+  readonly scopedPolicies = computed(() => {
+    const wanted = this.flagPaysId();
+    return wanted == null ? this.policies() : this.policies().filter(p => p.paysId === wanted);
+  });
+
+  /** Pays de paie actifs sans règle encore — les seuls proposés à l'ajout (celui de la barre). */
   readonly freePaysOptions = computed<SelectOption[]>(() => {
     const taken = new Set(this.policies().map(p => p.paysId));
-    return this.payrollPays().filter(p => !taken.has(p.id)).map(p => ({ value: String(p.id), label: this.paysNames.name(p.id, p.frenchLabel), imageUrl: flagDataUri(p.isoCode) }));
+    const wanted = this.flagPaysId();
+    return this.payrollPays().filter(p => !taken.has(p.id) && (wanted == null || p.id === wanted)).map(p => ({ value: String(p.id), label: this.paysNames.name(p.id, p.frenchLabel), imageUrl: flagDataUri(p.isoCode) }));
   });
 
   readonly stateOptions = computed<SelectOption[]>(() => [
@@ -243,7 +286,7 @@ export class AdvanceRulesAdminComponent implements OnInit {
       { name: 'state', label: this.t('PAYROLL.SALARY_ADVANCES.RULES.STATE'), type: 'select', placeholder: all, options: this.stateOptions() },
       {
         name: 'currency', label: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CURRENCY'), type: 'select', placeholder: all,
-        options: [...new Set(this.policies().map(p => p.currency))].sort().map(c => ({ value: c, label: c })),
+        options: [...new Set(this.scopedPolicies().map(p => p.currency))].sort().map(c => ({ value: c, label: c })),
       },
     ];
   });
@@ -278,7 +321,7 @@ export class AdvanceRulesAdminComponent implements OnInit {
     const q = this.search().trim().toLowerCase();
     const state = pickValue(this.filters(), 'state');
     const currency = pickValue(this.filters(), 'currency');
-    return this.policies()
+    return this.scopedPolicies()
       .filter(p => (!q || this.paysName(p.paysId).toLowerCase().includes(q))
         && (!state || p.isActive === (state === 'open'))
         && (!currency || p.currency === currency))
@@ -319,6 +362,10 @@ export class AdvanceRulesAdminComponent implements OnInit {
         id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.SALARY_ADVANCES.RULES.EDIT'),
         onClick: row => this.openPolicy(row['_source'] as AdvancePolicy),
       },
+      {
+        id: 'history', icon: 'history', tooltip: this.t('PAYROLL.CONFIG_HISTORY.OPEN'),
+        onClick: row => this.openHistory(row['_source'] as AdvancePolicy),
+      },
       // Fermer / rouvrir les avances en un clic (le « Désactiver » des sections RH).
       {
         id: 'close', icon: 'block', tooltip: this.t('PAYROLL.ADMIN_HOME.ADVANCE_CLOSE'),
@@ -336,6 +383,9 @@ export class AdvanceRulesAdminComponent implements OnInit {
   openPolicy(p: AdvancePolicy | null): void {
     this.isNew.set(!p);
     this.form.set(p ? { ...p } : blankPolicy());
+    // Ajout : le pays est celui des drapeaux de la barre (champ verrouillé).
+    const wanted = this.flagPaysId();
+    if (!p && wanted != null) this.selectPays(String(wanted));
     this.error.set(null);
     this.submitted.set(false);
     this.modalRef = this.modal.open({

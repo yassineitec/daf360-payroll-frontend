@@ -9,7 +9,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { CountryPickerComponent, RadialMenuComponent, SideNavComponent } from '@khalilrebhiitec/daf360';
 import { CountryPickerService } from '../core/country-picker.service';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
-import { GuideHintComponent } from '../shared/guide/guide-hint.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
 import type { NavItem, RadialMenuConfig, RadialMenuItem, SideNavConfig } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../core/user.store';
@@ -23,7 +22,7 @@ import { CurrencySwitchComponent } from './currency-switch.component';
   selector: 'app-payroll-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, GuideHintComponent, HelpChatComponent, CurrencySwitchComponent],
+  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent],
   templateUrl: './payroll-shell.component.html',
   styleUrl: './payroll-shell.component.scss',
 })
@@ -58,6 +57,23 @@ export class PayrollShellComponent implements OnInit {
    * `core/payroll-nav.ts`.
    */
   readonly activeRoute = computed(() => activeNavRoute(this.rawUrl() ?? ''));
+
+  /**
+   * Libellés du sélecteur de pays, traduits ICI (TranslateService enfant de la paie, qui a les
+   * clés `PAYROLL.*`) et non dans CountryPickerService, racine, qui ne les voit pas.
+   * « Tous les pays » : première ligne du menu en multi-pays.
+   */
+  readonly allCountriesLabel = computed<string | undefined>(() => {
+    this.translate.currentLang();
+    if (!this.countryPicker.multiCountry()) return undefined;
+    return this.translate.instant('PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL_PAYS');
+  });
+
+  /** « 2 pays » / « 2 countries » : la lib a un défaut français (`n => `${n} pays``), sans i18n. */
+  readonly severalLabel = computed<(n: number) => string>(() => {
+    this.translate.currentLang();
+    return (n: number) => this.translate.instant('PAYROLL.COMMON.COUNTRIES_SELECTED', { n });
+  });
 
   /** Translated like `hr-shell`/`fact-shell`: `currentLang()` is read so the section
    *  label re-translates on a language switch (`instant` alone is not reactive). */

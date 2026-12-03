@@ -1,3 +1,5 @@
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable } from 'rxjs';
 import {
   ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked,
 } from '@angular/core';
@@ -15,12 +17,13 @@ import type {
 
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
 import {
-  ADVANCE_STATUSES, AdvanceStatus, DISBURSEMENT_METHODS, DeductionRow, DisbursementMethod,
+  ADVANCE_STATUSES, AdvanceHistoryEntry, AdvanceStatus, DISBURSEMENT_METHODS, DeductionRow, DisbursementMethod,
   InstallmentStatus, SalaryAdvance, SalaryAdvancesService,
 } from './salary-advances.service';
 import { tableTools } from '../../shared/table-tools';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
@@ -76,7 +79,7 @@ const MAX_MONTHS_AHEAD = 3;
   imports: [
     PageComponent, PageHeaderComponent, MetricCardComponent, TabsComponent, SearchToolbarComponent,
     SelectComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ButtonComponent, AccordionCardComponent,
-    StatusBadgeComponent, PageGuideComponent,
+    StatusBadgeComponent, PageGuideComponent, HistoryTableComponent,
     TranslatePipe,
   ],
   templateUrl: './salary-advances.component.html',
@@ -89,6 +92,8 @@ export class SalaryAdvancesComponent implements OnInit {
   private readonly paysNames = inject(PaysNamesService);
   private readonly router = inject(Router);
   private readonly userStore = inject(UserStore);
+  /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
+  private readonly fx = inject(PayrollFxDisplayService);
 
   @ViewChild('payoutTpl') private payoutTpl!: TemplateRef<unknown>;
   @ViewChild('noteTpl')   private noteTpl!:   TemplateRef<unknown>;
@@ -185,7 +190,7 @@ export class SalaryAdvancesComponent implements OnInit {
     const rows = this.deductions();
     return {
       lines: rows.length,
-      toDeduct: sumByCurrency(this.planned().map(r => ({ amount: r.amount, currency: r.currency })), this.locale()),
+      toDeduct: sumByCurrency(this.planned().map(r => this.toDisplay(r.amount, r.currency)), this.locale()),
       deducted: rows.filter(r => r.status === 'DEDUCTED').length,
     };
   });
@@ -196,7 +201,7 @@ export class SalaryAdvancesComponent implements OnInit {
       toPay: this.toPay().length,
       repaying: repaying.length,
       due: this.planned().length,
-      outstanding: sumByCurrency(repaying.map(a => ({ amount: a.outstandingAmount ?? 0, currency: a.currency })), this.locale()),
+      outstanding: sumByCurrency(repaying.map(a => this.toDisplay(a.outstandingAmount ?? 0, a.currency)), this.locale()),
     };
   });
 
@@ -557,8 +562,21 @@ export class SalaryAdvancesComponent implements OnInit {
     this.router.navigate(['/payroll/admin'], { queryParams: { tab: 'advance-rules' } });
   }
 
+  /** Onglet ouvert dans la fenêtre « Consulter » : le détail de l'avance, ou l'historique du dossier. */
+  readonly detailTab = signal<'detail' | 'history'>('detail');
+  readonly detailTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const steps = this.selected()?.history?.length ?? 0;
+    return [
+      { id: 'detail',  label: this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.TAB_DETAIL'),  icon: 'info' },
+      { id: 'history', label: this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.TAB_HISTORY'), icon: 'history',
+        ...(steps ? { count: steps } : {}) },
+    ];
+  });
+
   openDetail(a: SalaryAdvance): void {
     this.svc.get(a.id).pipe(catchError(() => of(a))).subscribe(full => {
+      this.detailTab.set('detail');
       this.selected.set(full);
       this.modal.open({
         resizable: true,
@@ -707,7 +725,22 @@ export class SalaryAdvancesComponent implements OnInit {
   }
 
   // ── Display ──────────────────────────────────────────────────────────────
+  /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
+   *  sa propre devise quand rien n'est choisi ou qu'un taux manque. */
   money(value: number | null | undefined, currency: string | null): string {
+    if (value === null || value === undefined) return '—';
+    return this.rawMoney(this.fx.convert(value, currency), this.fx.target(currency));
+  }
+
+  /** Un montant ramené dans la devise d'affichage, pour les totaux (`sumByCurrency`) : une
+   *  seule ligne quand toutes les devises se convertissent. */
+  private toDisplay(amount: number, currency: string): { amount: number; currency: string } {
+    return { amount: this.fx.convert(amount, currency), currency: this.fx.target(currency) ?? currency };
+  }
+
+  /** Montant tel quel, dans la devise réelle de l'avance — pour les fenêtres qui déclenchent
+   *  un mouvement d'argent (verser, reporter ou abandonner une retenue). */
+  rawMoney(value: number | null | undefined, currency: string | null): string {
     if (value === null || value === undefined) return '—';
     const formatted = new Intl.NumberFormat(this.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(value);
     return currency ? `${formatted} ${currency}` : formatted;
@@ -715,6 +748,63 @@ export class SalaryAdvancesComponent implements OnInit {
 
   monthName(ym: string | null): string {
     return monthLabel(ym, this.locale());
+  }
+
+  // ── Activité du dossier (détail « Consulter ») ─────────────────────────
+
+  readonly advanceBadges = { DEMANDE: 'primary', DECISION: 'info', REMBOURSEMENT: 'teal', SUIVI: 'neutral', ANNULATION: 'danger' } as const;
+  readonly advanceOrder  = ['DEMANDE', 'DECISION', 'REMBOURSEMENT', 'SUIVI', 'ANNULATION'];
+  readonly noExport = (): Observable<Blob> => EMPTY;
+
+  /** Les étapes du dossier au format du fil : qui, quand, le passage de statut, la note. */
+  readonly advanceFeed = computed<HistoryEntry[]>(() => {
+    this.translate.currentLang();
+    return (this.selected()?.history ?? []).map((h, i) => {
+      const area = !h.fromStatus ? 'DEMANDE'
+        : h.fromStatus === h.toStatus ? 'SUIVI'
+        : /CANCEL/.test(h.toStatus) ? 'ANNULATION'
+        : /REPAY|REPAID/.test(h.toStatus) ? 'REMBOURSEMENT' : 'DECISION';
+      return {
+        id: 'H-' + i,
+        category: area,
+        eventType: h.fromStatus === h.toStatus ? 'UPDATED' : h.toStatus,
+        eventLabel: this.historyTitle(h),
+        performedAt: h.createdAt,
+        userId: null,
+        userName: h.actorName || this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.SYSTEM'),
+        reference: null,
+        comment: h.notes,
+        changes: [],
+      };
+    });
+  });
+
+  /** Titre d'une étape : la demande, un changement de statut, ou une action dans un statut. */
+  historyTitle(h: AdvanceHistoryEntry): string {
+    const status = (code: string) => this.translate.instant('PAYROLL.SALARY_ADVANCES.STATUS.' + code);
+    if (!h.fromStatus) {
+      return this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.CREATED', { status: status(h.toStatus) });
+    }
+    if (h.fromStatus !== h.toStatus) {
+      return this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.MOVED',
+        { from: status(h.fromStatus), to: status(h.toStatus) });
+    }
+    return this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.UPDATED');
+  }
+
+  /** « Auteur · date heure » — sans auteur, l'étape vient d'un traitement automatique. */
+  historyMeta(h: AdvanceHistoryEntry): string {
+    const who = h.actorName || this.translate.instant('PAYROLL.SALARY_ADVANCES.HISTORY.SYSTEM');
+    const when = h.createdAt
+      ? new Date(h.createdAt).toLocaleString(this.locale(),
+          { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '—';
+    return `${who} · ${when}`;
+  }
+
+  /** Statuts qui ferment ou refusent le dossier : point rouge dans la frise. */
+  historyIsEnd(h: AdvanceHistoryEntry): boolean {
+    return h.fromStatus !== h.toStatus && /REJECT|CANCEL/.test(h.toStatus);
   }
 
   private message(err: unknown): string {

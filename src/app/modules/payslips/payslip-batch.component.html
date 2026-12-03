@@ -44,7 +44,8 @@
             <daf-select
               [options]="paysOptions()"
               [selected]="paysId() ? ['' + paysId()] : []"
-              [config]="{ label: 'PAYROLL.PAYSLIPS.FORM.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, fullWidth: true, required: true, disabled: true }">
+              [config]="{ label: 'PAYROLL.PAYSLIPS.FORM.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, fullWidth: true, required: true, searchable: true, disabled: processing() || !paysOptions().length }"
+              (selectedChange)="setPays($event)">
             </daf-select>
 
             <daf-select
@@ -237,6 +238,10 @@
                                label: ('PAYROLL.PAYSLIPS.REPORT.PRINT' | translate) }"
                   (onClick)="print()" />
               </div>
+              <daf-button
+                [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'history',
+                             label: ('PAYROLL.PAYSLIPS.ACTIVITY' | translate) }"
+                (onClick)="openActivity()" />
             </div>
           </daf-section-card>
         </div>
@@ -336,3 +341,18 @@
     <p class="processing-modal__hint">{{ 'PAYROLL.PAYSLIPS.PROCESSING_MODAL.HINT' | translate }}</p>
   </div>
 </ng-template>
+
+<!-- ══ Panneau « Activité » du lot : traitement et exports ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    @if (!activityRef()) {
+      <p class="m-0 text-sm text-on-surface-variant">{{ 'PAYROLL.PAYSLIPS.ACTIVITY_NO_REF' | translate }}</p>
+    } @else {
+      <app-history-table mode="feed" [showExport]="false"
+        [i18n]="'PAYROLL.PAYSLIPS.ACTIVITY_LOG'"
+        [entries]="activityEntries()" [loading]="activityLoading()" [error]="activityError()"
+        [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
+        [exporter]="noExport" exportFileName="" />
+    }
+  }
+</daf-drawer>

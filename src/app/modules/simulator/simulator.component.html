@@ -711,6 +711,15 @@
                   <span class="material-symbols-outlined text-base">print</span>
                   {{ 'PAYROLL.SIMULATOR.RESULT.PRINT' | translate }}
                 </button>
+                <!-- Activité : création, versions modifiées et exports, en panneau latéral. -->
+                <button type="button"
+                        class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-body-sm font-semibold
+                               text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
+                        data-guide="sim-result-activity"
+                        (click)="openActivity()">
+                  <span class="material-symbols-outlined text-base">history</span>
+                  {{ 'PAYROLL.SIMULATOR.ACTIVITY' | translate }}
+                </button>
                 <!-- Pas de « Retour à la liste » : le fil d'Ariane de l'en-tête y ramène. -->
               </div>
             </div>
@@ -915,3 +924,15 @@
   </div>
  }
 </ng-template>
+
+<!-- ══ Panneau « Activité » de la simulation ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <app-history-table mode="feed" [showExport]="false"
+      [i18n]="'PAYROLL.SIMULATOR.ACTIVITY_LOG'"
+      [entries]="activityEntries()" [loading]="activityLoading()" [error]="activityError()"
+      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
+      [valueText]="activityValueText"
+      [exporter]="noExport" exportFileName="" />
+  }
+</daf-drawer>

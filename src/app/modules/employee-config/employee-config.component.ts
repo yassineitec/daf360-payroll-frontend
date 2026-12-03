@@ -1,3 +1,7 @@
+import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BodyPortalDirective } from '../../shared/body-portal.directive';
+import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
+import { EMPTY, Observable } from 'rxjs';
 import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -35,6 +39,7 @@ import { EmployeeProfileDetail, HrProfileService, HrContractType, contractTypeLa
 import { EmployeeDetailsCardComponent, MARITAL_KEYS } from '../../shared/employee-details/employee-details-card.component';
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import {
   PAYROLL_AUDIT_PERMISSIONS,
 } from '../../core/payroll-nav';
@@ -79,7 +84,6 @@ const GUIDE_STEPS: GuideStep[] = [
   guideStep('SUMMARY',    'fact_check',      'ec-detail-summary',    'config'),
   guideStep('EDIT',       'edit',            'ec-detail-edit',       'config'),
   guideStep('BONUSES',    'card_giftcard',   'ec-detail-bonuses',    'bonuses'),
-  guideStep('HISTORY',    'history',         'ec-detail-history',    'history'),
 ];
 
 @Component({
@@ -91,7 +95,7 @@ const GUIDE_STEPS: GuideStep[] = [
     ButtonComponent, CardComponent, CheckboxComponent, DataTableComponent, FormFieldComponent,
     EmployeeDetailsCardComponent, MetricCardComponent, PageComponent, PageHeaderComponent, SearchToolbarComponent, SectionCardComponent,
     SectionTitleComponent, SelectComponent, SkeletonComponent, TabsComponent, PageGuideComponent,
-    MultiDatePickerComponent,
+    MultiDatePickerComponent, DrawerComponent, BodyPortalDirective, HistoryTableComponent,
   ],
   templateUrl: './employee-config.component.html',
   styleUrl: './employee-config.component.scss',
@@ -101,6 +105,67 @@ export class EmployeeConfigComponent implements OnInit {
   private payrollApi = inject(PayrollApiService);
   private hrService = inject(HrProfileService);
   private translate = inject(TranslateService);
+  /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
+  private fx = inject(PayrollFxDisplayService);
+
+  /** Panneau « Activité ». */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYROLL.EMPLOYEE_CONFIG.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYROLL.EMPLOYEE_CONFIG.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  readonly ecBadges = { CONFIGURATION: 'primary', SALAIRE: 'teal', CONTRAT: 'info', AVANTAGES: 'secondary' } as const;
+  readonly ecOrder  = ['CONFIGURATION', 'SALAIRE', 'CONTRAT', 'AVANTAGES'];
+  readonly noExport = (): Observable<Blob> => EMPTY;
+
+  /**
+   * Chaque version enregistrée de la configuration, comparée à la précédente : salaire brut et
+   * net, contrat, avantages, date d'effet — avant → après, avec l'auteur et le motif.
+   */
+  readonly configFeed = computed<HistoryEntry[]>(() => {
+    this.translate.currentLang();
+    const asc = [...this.history()].sort((a, b) => a.changedAt.localeCompare(b.changedAt));
+    const view = (h: EmployeePayrollConfigHistoryDto) => {
+      const cur = EmployeeConfigComponent.realCurrencyFor(
+        h.paysId, this.paysList().find(p => p.id === h.paysId)?.devise ?? '');
+      return {
+        grossSalary:   this.money(h.currentGrossSalary, cur) ?? null,
+        netSalary:     this.moneyWhole(h.currentNetSalary, cur) ?? null,
+        contractType:  h.contractType ? contractTypeLabel(h.contractType, this.translate) : null,
+        benefits:      h.selectedBenefitCodes?.length ? h.selectedBenefitCodes.join(', ') : null,
+        effectiveDate: h.effectiveDate ?? null,
+      } as Record<string, string | null>;
+    };
+    return asc.map((h, i) => {
+      const after = view(h);
+      const before = i > 0 ? view(asc[i - 1]) : null;
+      const changes = Object.keys(after)
+        .filter(k => before ? before[k] !== after[k] : after[k] !== null)
+        .map(k => ({ field: k, before: before ? before[k] : null, after: after[k] }));
+      const areas = new Set(changes.map(c => c.field === 'grossSalary' || c.field === 'netSalary' || c.field === 'effectiveDate'
+        ? 'SALAIRE' : c.field === 'contractType' ? 'CONTRAT' : 'AVANTAGES'));
+      return {
+        id: 'V-' + i,
+        category: i === 0 || areas.size !== 1 ? 'CONFIGURATION' : [...areas][0],
+        eventType: i === 0 ? 'CONFIG_CREATED' : 'CONFIG_UPDATED',
+        performedAt: h.changedAt,
+        userId: h.changedBy,
+        userName: h.changedByName ?? (h.changedBy != null ? this.actorLabel(h.changedBy) : null),
+        reference: null,
+        comment: h.reason,
+        changes,
+      };
+    }).reverse();
+  });
+
   private notify = inject(NotificationService);
   private modal = inject(ModalService);
   private route = inject(ActivatedRoute);
@@ -200,7 +265,7 @@ export class EmployeeConfigComponent implements OnInit {
         label: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_GROSS'),
         value: never ? empty : (this.money(saved!.currentGrossSalary, cur) ?? empty),
         delta: saved?.inputCurrency && saved.inputAmountOriginal != null
-          ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.ENTERED_AS', { amount: this.money(saved.inputAmountOriginal, saved.inputCurrency) }), direction: 'neutral' }
+          ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.ENTERED_AS', { amount: this.rawMoney(saved.inputAmountOriginal, saved.inputCurrency) }), direction: 'neutral' }
           : null,
         options: { icon: 'account_balance_wallet', help: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_GROSS_HELP') },
       },
@@ -269,10 +334,7 @@ export class EmployeeConfigComponent implements OnInit {
       // `null` pendant le chargement : l'espace du badge reste réservé, pas de saut.
       count: this.bonusesLoading() ? null : this.bonuses().length,
     },
-    {
-      id: 'history', label: this.t('PAYROLL.EMPLOYEE_CONFIG.HISTORY'), icon: 'history',
-      count: this.historyLoading() ? null : this.history().length,
-    },
+    // L'historique n'est plus un onglet : panneau « Activité » (carte de gauche).
   ]);
 
   // ── Référentiels ───────────────────────────────────────────────────────
@@ -673,7 +735,7 @@ export class EmployeeConfigComponent implements OnInit {
 
   /** Devise unique des primes enregistrées, ou `null` si elles en mélangent plusieurs. */
   private readonly bonusCurrency = computed(() => {
-    const set = new Set(this.bonuses().map(b => b.currency).filter(Boolean));
+    const set = new Set(this.bonuses().map(b => this.fx.target(b.currency)).filter(Boolean));
     return set.size === 1 ? [...set][0] : null;
   });
 
@@ -684,8 +746,9 @@ export class EmployeeConfigComponent implements OnInit {
       _periodKey: `${b.periodYear}-${String(b.periodMonth).padStart(2, '0')}`,
       label:   b.label,
       comment: b.comment || '—',
-      amount:  b.amount,
-      currency: b.currency || '—',
+      // Converties dans la devise du shell ; `money()` ne reconvertit pas (même devise).
+      amount:  this.fx.convert(b.amount, b.currency),
+      currency: this.fx.target(b.currency) || '—',
     })),
   );
 
@@ -719,7 +782,16 @@ export class EmployeeConfigComponent implements OnInit {
   }]);
 
   // ── Formatage ──────────────────────────────────────────────────────────
+  /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
+   *  sa propre devise quand rien n'est choisi ou qu'un taux manque. Les champs de saisie, eux,
+   *  restent dans la « Devise saisie » de la fiche. */
   money(v: number | null | undefined, currency: string): string | null {
+    if (v == null) return null;
+    return this.rawMoney(this.fx.convert(v, currency), this.fx.target(currency) ?? '');
+  }
+
+  /** Montant tel quel, sans conversion (ex. « Saisi en 1 000,00 USD »). */
+  rawMoney(v: number | null | undefined, currency: string | null): string | null {
     if (v == null) return null;
     const n = v.toLocaleString(this.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return currency ? `${n} ${currency}` : n;
@@ -729,8 +801,9 @@ export class EmployeeConfigComponent implements OnInit {
    *  display-only (the stored value keeps full precision). */
   moneyWhole(v: number | null | undefined, currency: string): string | null {
     if (v == null) return null;
-    const n = Math.round(v).toLocaleString(this.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    return currency ? `${n} ${currency}` : n;
+    const shown = this.fx.target(currency) ?? '';
+    const n = Math.round(this.fx.convert(v, currency)).toLocaleString(this.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    return shown ? `${n} ${shown}` : n;
   }
 
   monthLabel(month: number): string {

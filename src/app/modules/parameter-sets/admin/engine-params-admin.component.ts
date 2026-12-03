@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked } from '@angular/core';
+import { ConfigActivityButtonComponent } from './config-activity-button.component';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, effect, inject, input, signal, viewChild, untracked } from '@angular/core';
 import { catchError, of, type Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -61,6 +62,7 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent,
     FormFieldComponent, SearchToolbarComponent, SectionTitleComponent, SelectComponent, StepperComponent,
@@ -73,8 +75,9 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.ENGINE_PARAMS' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.ENGINE_PARAMS.HINT' | translate">
-        <!-- Le choix du pays est dans l'en-tête de la page (parameter-sets, ligne du fil
-             d'Ariane), qui appelle paysOptions() / paysId() / selectPays(). -->
+        <app-config-activity-button section="engine-params" [paysId]="paysId()" />
+        <!-- Plus de choix du pays ici ni dans l'en-tête : le pays vient des drapeaux de la
+             barre latérale (entrée flagPaysId, passée par parameter-sets). -->
         @if (canCreateDraft()) {
           <daf-button class="admin-desktop-only"
             [label]="'PAYROLL.ADMIN_HOME.ENGINE_PARAMS.NEW_VERSION' | translate"
@@ -388,14 +391,40 @@ export class EngineParamsAdminComponent implements OnInit {
   ngOnInit(): void {
     this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[]))).subscribe(list => {
       this.pays.set(list);
-      const userPaysId = this.userStore.currentUser()?.paysId;
-      // Pays restauré par la mémoire de la section d'abord, s'il est toujours proposé.
       const restored = this.paysId();
-      const initial = list.find(p => p.id === restored)
-        ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+      const initial = this.pickPays(list);
       this.selectPays(initial ? String(initial.id) : undefined, initial != null && initial.id === restored);
     });
   }
+
+  /**
+   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : il remplace
+   * l'ancien sélecteur « Pays » de l'en-tête. `null` (page hors administration paie) = l'ancien
+   * choix : pays mémorisé, sinon celui de l'utilisateur, sinon le seul pays proposé.
+   */
+  readonly flagPaysId = input<number | null>(null);
+
+  private pickPays(list: PaysDto[]): PaysDto | null {
+    const wanted = this.flagPaysId();
+    // Un pays coché absent de la paie : aucun pays (message « aucun pays »), plutôt qu'un
+    // autre pays que celui affiché dans la barre.
+    if (wanted != null) return list.find(p => p.id === wanted) ?? null;
+    const restored = this.paysId();
+    const userPaysId = this.userStore.currentUser()?.paysId;
+    return list.find(p => p.id === restored)
+      ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+  }
+
+  /** Drapeaux changés une fois la liste des pays chargée : la section passe au nouveau pays. */
+  private readonly followFlags = effect(() => {
+    const wanted = this.flagPaysId();
+    untracked(() => {
+      const list = this.pays();
+      if (!list.length || wanted === this.paysId()) return;
+      const next = this.pickPays(list);
+      this.selectPays(next ? String(next.id) : undefined);
+    });
+  });
 
   // ── Droits (mêmes codes que le serveur) ───────────────────────────────────
   private has(codes: readonly string[]): boolean {

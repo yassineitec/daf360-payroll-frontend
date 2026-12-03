@@ -43,12 +43,26 @@ export class PayslipBatchService {
     paysId: number,
     periodYear: number,
     periodMonth: number,
+    ref?: string | null,
   ): Observable<PayslipBatchResult> {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('paysId', String(paysId));
     fd.append('periodYear', String(periodYear));
     fd.append('periodMonth', String(periodMonth));
+    if (ref) fd.append('ref', ref);
     return this.http.post<PayslipBatchResult>(`${this.base}/payslips/process-batch`, fd);
+  }
+
+  /** « Activité » d'UN lot : son traitement et ses exports. */
+  activity(ref: string): Observable<import('../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/payslips/activity`, { params: { ref } });
+  }
+
+  /** Note l'export du rapport d'un lot dans son « Activité » (l'export lui-même est local). */
+  logExport(ref: string, paysId: number, fileName: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/payslips/activity/export`, null,
+      { params: { ref, paysId: String(paysId), fileName } });
   }
 }

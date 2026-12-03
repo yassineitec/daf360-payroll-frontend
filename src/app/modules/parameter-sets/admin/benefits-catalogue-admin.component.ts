@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked } from '@angular/core';
+import { ConfigActivityButtonComponent } from './config-activity-button.component';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked, effect, input } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -41,6 +42,7 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent,
     SearchToolbarComponent, SelectComponent,
@@ -52,13 +54,9 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.BENEFITS' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.BENEFITS.HINT' | translate">
-        <div class="admin-pays">
-          <daf-select
-            [options]="paysOptions()"
-            [selected]="paysId() ? ['' + paysId()] : []"
-            [config]="{ placeholder: ('PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate), searchable: true, fullWidth: true }"
-            (selectedChange)="selectPays($event[0])" />
-        </div>
+        <app-config-activity-button section="benefits" [paysId]="paysId()" />
+        <!-- Plus de choix du pays ici : il vient des drapeaux de la barre latérale (entrée
+             flagPaysId, passée par parameter-sets). -->
         <div class="admin-pays">
           <daf-select
             [options]="setOptions()"
@@ -211,18 +209,41 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
   ngOnInit(): void {
     this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[]))).subscribe(list => {
       this.pays.set(list);
-      // Pays pré-sélectionné = celui du profil de l'utilisateur connecté (s'il est dans la
-      // liste), sinon le seul pays possible ; il reste modifiable dans le select.
-      // Le pays (et son jeu) restaurés par la mémoire de la section passent avant, s'ils
-      // sont toujours proposés.
-      const userPaysId = this.userStore.currentUser()?.paysId;
+      // Le jeu restauré par la mémoire de la section est gardé si son pays est le même.
       const restored = this.paysId();
       const restoredSet = this.setId();
-      const initial = list.find(p => p.id === restored)
-        ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+      const initial = this.pickPays(list);
       this.selectPays(initial ? String(initial.id) : undefined, initial != null && initial.id === restored ? restoredSet : null);
     });
   }
+
+  /**
+   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : il remplace
+   * l'ancien sélecteur « Pays » de la section. `null` = l'ancien choix : pays mémorisé,
+   * sinon celui de l'utilisateur, sinon le seul pays proposé.
+   */
+  readonly flagPaysId = input<number | null>(null);
+
+  private pickPays(list: PaysDto[]): PaysDto | null {
+    const wanted = this.flagPaysId();
+    // Un pays coché absent de la paie : aucun pays, plutôt qu'un autre que celui de la barre.
+    if (wanted != null) return list.find(p => p.id === wanted) ?? null;
+    const restored = this.paysId();
+    const userPaysId = this.userStore.currentUser()?.paysId;
+    return list.find(p => p.id === restored)
+      ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+  }
+
+  /** Drapeaux changés une fois la liste des pays chargée : la section passe au nouveau pays. */
+  private readonly followFlags = effect(() => {
+    const wanted = this.flagPaysId();
+    untracked(() => {
+      const list = this.pays();
+      if (!list.length || wanted === this.paysId()) return;
+      const next = this.pickPays(list);
+      this.selectPays(next ? String(next.id) : undefined, null);
+    });
+  });
 
   readonly paysOptions = computed<SelectOption[]>(() =>
     this.pays().map(p => ({ value: String(p.id), label: `${this.paysNames.name(p.id, p.frenchLabel)} (${p.isoCode})`, imageUrl: flagDataUri(p.isoCode) })));

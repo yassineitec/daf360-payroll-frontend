@@ -57,13 +57,10 @@ export class CountryPickerService {
   /** Plusieurs pays cochables dès qu'il y a un choix à faire, comme dans le shell. */
   readonly multiCountry = computed(() => this.countries().length > 1);
 
-  readonly allCountriesLabel = computed<string | undefined>(() => {
-    this.translate.currentLang();
-    if (!this.multiCountry()) return undefined;
-    const key = 'PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL_PAYS';
-    const label = this.translate.instant(key);
-    return label && label !== key ? label : 'Tous les pays';
-  });
+  // Libellés « Tous les pays » / « 2 pays » : calculés dans PayrollShellComponent, pas ici.
+  // Ce service est `providedIn: 'root'` : il reçoit le TranslateService RACINE (celui du
+  // shell), qui n'a pas les clés `PAYROLL.*` — `instant()` y renvoyait la clé, et le libellé
+  // retombait sur le secours français même en anglais (2026-11-27).
 
   load(): void {
     if (this.requested) return;

@@ -34,6 +34,8 @@
 
 /* Grille flex-wrap de /rh/admin : quatre cartes par rangée sur grand écran, repli
    naturel ensuite, sans point de rupture. Accueil et grille des jeux. */
+.ps-home-toolbar { margin: 20px 24px 0; }
+.ps-home-empty { margin: 0; padding: 24px 0; color: var(--color-text-muted); font-size: var(--text-body-md); }
 .ps-home-cards { display: flex; flex-wrap: wrap; gap: 1.5rem; padding: 20px 24px; }
 .ps-home-card  { flex: 0 1 calc(25% - 18px); min-width: 220px; display: flex; }
 /* Conteneur de l'aide au survol : la carte y prend toute la hauteur (`fullHeight`). */
@@ -54,16 +56,9 @@
 .ps-breadcrumb-header { display: block; }
 .ps-breadcrumb-header ::ng-deep h1 { display: none; }
 .ps-breadcrumb-header ::ng-deep nav { font-size: 15px; line-height: 1.4; }
-/* Fil d'Ariane à gauche, actions (choix du pays) à droite sur la même ligne. */
-.ps-breadcrumb-header--actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.ps-breadcrumb-header--actions ::ng-deep nav { margin-bottom: 0; }
-.ps-header-pays { width: 260px; max-width: 100%; }
-@media (max-width: 640px) {
-  .ps-header-pays { width: 100%; }
-}
-
 @media (max-width: 640px) {
   .ps-home-header { padding: 16px 16px 0; }
+  .ps-home-toolbar { margin: 12px 16px 0; }
   .ps-home-cards  { padding: 12px 16px; gap: 12px; }
   .ps-tab-content { padding: 12px 16px 16px; }
 }
@@ -269,3 +264,31 @@
 // Pop-up d'un avantage (CRUD ligne à ligne de la page détail).
 .benefit-form { display: flex; flex-direction: column; gap: 20px; }
 .benefit-form__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+/* ── Barème IRPP › bandeau « Réglages du calcul » (au-dessus des tranches) ─────────── */
+.irpp-settings {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--color-surface-container-low, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 50%, transparent);
+}
+.irpp-settings__head  { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.irpp-settings__title { display: inline-flex; align-items: center; gap: 6px;
+                        font-size: 14px; font-weight: 700; color: var(--color-on-surface); }
+.irpp-settings__title .material-symbols-outlined { font-size: 20px; color: var(--color-teal-light, #00c1ad); }
+.irpp-settings__list  { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.irpp-settings__item {
+  display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 16px;
+  border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px;
+  background: var(--color-surface-container-lowest, #fff);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 60%, transparent);
+  color: var(--color-on-surface-variant);
+  transition: border-color .15s, background-color .15s;
+  &:hover { border-color: var(--color-teal-light, #00c1ad); background: color-mix(in srgb, var(--color-teal-light, #00c1ad) 6%, var(--color-surface-container-lowest, #fff)); }
+  &:focus { outline: none; }
+  &:focus-visible { border-color: var(--color-teal-light, #00c1ad); outline: 2px solid color-mix(in srgb, var(--color-teal-light, #00c1ad) 40%, transparent); outline-offset: 2px; }
+}
+.irpp-settings__value { display: inline-flex; align-items: center; gap: 3px;
+                        font-weight: 700; color: var(--color-on-surface); font-variant-numeric: tabular-nums; }
+.irpp-settings__item--warn { border-color: color-mix(in srgb, var(--color-warning, #b26a00) 60%, transparent); }
+.irpp-settings__item--warn .material-symbols-outlined { font-size: 16px; color: var(--color-warning, #b26a00); }

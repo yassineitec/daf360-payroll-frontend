@@ -34,6 +34,20 @@ export interface AdvanceInstallment {
   notes: string | null;
 }
 
+/**
+ * One step of an advance's file (salary_advance_history), oldest first: filed, decided by the
+ * director / finance, contract generated and signed, paid, each payroll deduction, a skipped or
+ * waived month, repaid, cancelled. `fromStatus === toStatus` = an action inside a status, told
+ * by `notes`; `fromStatus === null` = the request itself.
+ */
+export interface AdvanceHistoryEntry {
+  fromStatus: string | null;
+  toStatus: string;
+  actorName: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface SalaryAdvance {
   id: number;
   paysId: number;
@@ -76,6 +90,8 @@ export interface SalaryAdvance {
   repaidAt: string | null;
   createdAt: string;
   schedule: AdvanceInstallment[];
+  /** Filled by the detail call only (GET /{id}); empty on the lists. */
+  history?: AdvanceHistoryEntry[];
 }
 
 export interface DeductionRow {

@@ -1,0 +1,94 @@
+<!--
+  /payroll/cohort — liste des simulations cohorte. Même squelette que /payroll/simulator :
+  en-tête avec l'action « Nouvelle simulation » (teal), bandeau de 4 KPI, barre de recherche +
+  filtres + bascule cartes / tableau, résultats, pagination. Historique de ce navigateur.
+-->
+<daf-page [loading]="false" [kpis]="4">
+
+  <daf-page-header
+    [title]="'PAYROLL.COHORT.TITLE' | translate"
+    [subtitle]="(canSeeIndividuals() ? 'PAYROLL.COHORT.SUBTITLE_INDIVIDUAL' : 'PAYROLL.COHORT.SUBTITLE') | translate">
+    <daf-button pageActions
+      [options]="{ variant: 'teal', label: ('PAYROLL.COHORT.HOME.NEW_BTN' | translate), iconStart: 'add' }"
+      (onClick)="newSimulation()" />
+  </daf-page-header>
+
+  <!-- Synthèse de la simulation la plus récente : effectif, masse nette, cotisations &
+       fiscalité, coût employeur (mis en avant). -->
+  <section class="grid grid-cols-4 gap-2 sm:gap-6">
+    @for (c of summaryCards(); track c.key) {
+      <daf-metric-card [label]="c.label" [value]="c.value" [delta]="c.delta" [options]="c.options" />
+    }
+  </section>
+
+  <!-- Onglets « Par groupe » / « Par employé », sous les KPI : chaque onglet a ses tuiles, ses
+       colonnes et ses cartes. Sans PAYROLL_VIEW_INDIVIDUAL, pas d'onglet employé → pas de bandeau. -->
+  @if (canSeeIndividuals()) {
+    <daf-tabs
+      variant="underline"
+      style="--daf-tabs-fade: var(--color-background)"
+      [tabs]="tabs()"
+      [active]="scope()"
+      (activeChange)="setTab($event)"
+      [scrollControls]="false"
+      [tabsLabel]="'PAYROLL.COHORT.LIST.TAB.ARIA' | translate"
+      idPrefix="cohort-list" />
+  }
+
+  <daf-search-toolbar
+    [placeholder]="'PAYROLL.COHORT.LIST.SEARCH' | translate"
+    [value]="searchText()"
+    [debounce]="300"
+    (valueChange)="onSearchTextChange($event)"
+    [filterFields]="filterFields()"
+    [filterConfig]="filterConfig()"
+    (filterApply)="applyFilters($event)"
+    [views]="viewOptions()"
+    [view]="viewMode()"
+    (viewChange)="setViewMode($event)"
+    [table]="viewMode() === 'list' ? (table() ?? null) : null" />
+
+  <div>
+    @if (viewMode() === 'grid') {
+      <div class="grid grid-cols-3 gap-5">
+        @for (card of cards(); track card.id) {
+          <daf-entity-card
+            [options]="card.options"
+            (cardClick)="open(card.id)"
+            (viewClick)="open(card.id)" />
+        } @empty {
+          <div class="col-span-full flex flex-col items-center gap-2 rounded-xl
+                      border border-dashed border-outline-variant/50 px-6 py-14
+                      text-center text-on-surface-variant">
+            <span class="material-symbols-outlined text-[40px] text-outline-variant">search_off</span>
+            <p class="text-body-md">{{ 'PAYROLL.COHORT.LIST.EMPTY' | translate }}</p>
+          </div>
+        }
+      </div>
+    } @else {
+      <daf-data-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [config]="tableConfig()"
+        (rowClick)="open($any($event['_sim']))"
+        (sortChange)="onTableSort(toTableSort($event))"
+        (resetClick)="onTableSort(null)" />
+    }
+  </div>
+
+  <daf-pagination
+    [currentPage]="page()"
+    [totalPages]="totalPages()"
+    [totalElements]="totalElements()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 20, 50, 100]"
+    [perPageLabel]="'PAYROLL.COMMON.PAGINATION.PER_PAGE' | translate"
+    [summaryLabel]="'PAYROLL.COMMON.PAGINATION.SUMMARY' | translate"
+    [firstPageLabel]="'PAYROLL.COMMON.PAGINATION.FIRST' | translate"
+    [lastPageLabel]="'PAYROLL.COMMON.PAGINATION.LAST' | translate"
+    [config]="{ showFirstLast: true }"
+    (pageChange)="goToPage($event)"
+    (pageSizeChange)="onPageSize($event)" />
+
+</daf-page>
+

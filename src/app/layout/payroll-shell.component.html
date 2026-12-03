@@ -11,7 +11,8 @@
     <daf-country-picker
       [separator]="false"
       [countries]="countryPicker.countries()"
-      [allCountriesLabel]="countryPicker.allCountriesLabel()"
+      [allCountriesLabel]="allCountriesLabel()"
+      [severalLabel]="severalLabel()"
       [multiCountry]="countryPicker.multiCountry()"
       [activeCountry]="countryPicker.activeCountry()"
       [activeCountries]="countryPicker.activeCountries()"
@@ -39,8 +40,6 @@
     (itemClick)="onCurrencyPick($event)" />
 </div>
 
-<!-- « Première visite ? » : propose le guide d'une page la première fois qu'on l'ouvre. -->
-<app-guide-hint />
 
 <!-- Assistant d'aide, bulle façon Messenger : seule dans le coin sur ordinateur, au-dessus
      de la bulle des devises sur mobile. -->

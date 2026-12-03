@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import type { HistoryEntry, HistoryExportRow } from '../shared/history/history-table.component';
 
 export interface UsersRefDto {
   id: number;
@@ -284,6 +285,38 @@ export interface CohortSimulationRequest {
     /** BRUT_TO_NET: required. */
     inputGross?: number;
   }>;
+}
+
+/** Une ligne du tableau « Employés » d'une simulation cohorte, pour l'export Excel. */
+export interface CohortEmployeeExportRow {
+  name: string;
+  contract: string | null;
+  netBefore: number; netAfter: number;
+  grossBefore: number; grossAfter: number;
+  costBefore: number; costAfter: number;
+  delta: number;
+  deltaPct: number | null;
+  flags: string | null;
+}
+
+export interface CohortEmployeesExportRequest {
+  scope: string;
+  change: string;
+  currency: string | null;
+  rows: CohortEmployeeExportRow[];
+}
+
+/** Un tableau de la fiche cohorte exportée : cellules texte ou nombre (nombre = aligné à droite). */
+export interface CohortReportSection {
+  title: string;
+  headers: string[];
+  rows: (string | number | null)[][];
+}
+
+export interface CohortReportExportRequest {
+  title: string;
+  subtitle: string;
+  sections: CohortReportSection[];
 }
 
 export interface CohortFilterRequest {
@@ -597,6 +630,28 @@ export class PayrollApiService {
     return this.http.get<ParameterSetDto>(`${this.base}/parameter-sets/${id}`);
   }
 
+  // ── Historique de la configuration (payroll_config_history) ──────────────
+
+  /** Onglet « Historique » d'un jeu : chaque modification, avant → après, la plus récente d'abord. */
+  parameterSetHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/parameter-sets/${id}/historique`);
+  }
+
+  exportParameterSetHistory(id: number, rows: HistoryExportRow[], lang: string): Observable<Blob> {
+    return this.http.post(`${this.base}/parameter-sets/${id}/historique/export.xlsx`, { rows },
+      { params: new HttpParams().set('lang', lang), responseType: 'blob' });
+  }
+
+  /** Historique des règles d'avance d'un pays. */
+  advancePolicyHistory(paysId: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/salary-advances/policies/${paysId}/historique`);
+  }
+
+  exportAdvancePolicyHistory(paysId: number, rows: HistoryExportRow[], lang: string): Observable<Blob> {
+    return this.http.post(`${this.base}/salary-advances/policies/${paysId}/historique/export.xlsx`, { rows },
+      { params: new HttpParams().set('lang', lang), responseType: 'blob' });
+  }
+
   getActiveParameterSet(paysId: number): Observable<ParameterSetDto> {
     const params = new HttpParams().set('paysId', paysId);
     return this.http.get<ParameterSetDto>(`${this.base}/parameter-sets/active`, { params });
@@ -638,8 +693,15 @@ export class PayrollApiService {
 
   // ── Simulations ───────────────────────────────────────────────────────────
 
-  runIndividualSimulation(req: SimulationRequest): Observable<SimulationResultDto> {
-    return this.http.post<SimulationResultDto>(`${this.base}/simulations/individual`, req);
+  /** `sourceSimulationId` : simulation dont celle-ci est la version modifiée (« Modifier »). */
+  runIndividualSimulation(req: SimulationRequest, sourceSimulationId?: number | null): Observable<SimulationResultDto> {
+    const params = sourceSimulationId != null ? { sourceSimulationId: String(sourceSimulationId) } : undefined;
+    return this.http.post<SimulationResultDto>(`${this.base}/simulations/individual`, req, { params });
+  }
+
+  /** « Activité » d'une simulation : création, versions modifiées, exports. */
+  getSimulationActivity(id: number): Observable<import('../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../shared/history/history-table.component').HistoryEntry[]>(`${this.base}/simulations/${id}/activity`);
   }
 
   getSimulationHistory(paysId: number): Observable<SimulationResultDto[]> {
@@ -680,12 +742,35 @@ export class PayrollApiService {
     return this.http.post<SimulationResultDto[]>(`${this.base}/simulations/cohort`, req);
   }
 
-  runCohortAggregate(req: CohortFilterRequest): Observable<CohortAggregateResponse> {
-    return this.http.post<CohortAggregateResponse>(`${this.base}/simulations/cohort/aggregate`, req);
+  /** Tableau « Employés » d'une simulation cohorte en Excel : les simulations cohorte ne sont
+   *  pas stockées côté serveur, le front envoie les lignes affichées (recherche et tri appliqués). */
+  exportCohortEmployeesXlsx(req: CohortEmployeesExportRequest, lang: string, ref?: string | null): Observable<Blob> {
+    return this.http.post(`${this.base}/simulations/cohort/employees/export.xlsx`, req,
+      { params: ref ? { lang, ref } : { lang }, responseType: 'blob' });
   }
 
-  runEmployeeWhatIf(req: EmployeeWhatIfRequest): Observable<EmployeeWhatIfResponse> {
-    return this.http.post<EmployeeWhatIfResponse>(`${this.base}/simulations/cohort/what-if/employee`, req);
+  /** Fiche entière d'une simulation cohorte (Excel ou PDF) : le front envoie la fiche affichée,
+   *  en sections déjà traduites ; le serveur la met en forme. */
+  exportCohortReport(req: CohortReportExportRequest, format: 'xlsx' | 'pdf', lang: string, ref?: string | null): Observable<Blob> {
+    return this.http.post(`${this.base}/simulations/cohort/report/export.${format}`, req,
+      { params: ref ? { lang, ref } : { lang }, responseType: 'blob' });
+  }
+
+  /** `ref` : référence de la simulation (journal « Activité » de sa fiche). */
+  runCohortAggregate(req: CohortFilterRequest, ref?: string | null): Observable<CohortAggregateResponse> {
+    return this.http.post<CohortAggregateResponse>(`${this.base}/simulations/cohort/aggregate`, req,
+      { params: ref ? { ref } : {} });
+  }
+
+  runEmployeeWhatIf(req: EmployeeWhatIfRequest, ref?: string | null): Observable<EmployeeWhatIfResponse> {
+    return this.http.post<EmployeeWhatIfResponse>(`${this.base}/simulations/cohort/what-if/employee`, req,
+      { params: ref ? { ref } : {} });
+  }
+
+  /** « Activité » d'UNE simulation de cohorte : son calcul et ses exports. */
+  getCohortActivity(ref: string): Observable<import('../shared/history/history-table.component').HistoryEntry[]> {
+    return this.http.get<import('../shared/history/history-table.component').HistoryEntry[]>(
+      `${this.base}/simulations/cohort/activity`, { params: { ref } });
   }
 
   getCohortResults(cohortId: number): Observable<SimulationResultDto[]> {

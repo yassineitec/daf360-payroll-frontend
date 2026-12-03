@@ -200,7 +200,18 @@
 
 <ng-template #detailTpl>
   @if (selected(); as a) {
-    <div class="flex flex-col gap-4 text-sm">
+    <!-- Deux onglets, comme la fenêtre « Modifier le type de contrat » du RH : le détail de
+         l'avance, et l'historique du dossier. -->
+    <daf-tabs
+      variant="underline"
+      [tabs]="detailTabs()"
+      [active]="detailTab()"
+      (activeChange)="detailTab.set($any($event))"
+      [scrollControls]="false"
+      [tabsLabel]="'PAYROLL.SALARY_ADVANCES.HISTORY.TABS_LABEL' | translate" />
+
+    @if (detailTab() === 'detail') {
+    <div class="mt-4 flex flex-col gap-4 text-sm">
       <div class="flex flex-col gap-1.5">
         <div class="flex justify-between gap-4">
           <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.STATUS' | translate }}</span>
@@ -286,7 +297,21 @@
           }
         </ul>
       }
+
     </div>
+    }
+
+    <!-- Historique du dossier (salary_advance_history), du plus ancien au plus récent :
+         demande, décisions, contrat, versement, chaque retenue, report, solde, annulation. -->
+    @if (detailTab() === 'history') {
+      <div class="mt-4">
+        <app-history-table mode="feed" [showExport]="false"
+          [i18n]="'PAYROLL.SALARY_ADVANCES.ACTIVITY'"
+          [entries]="advanceFeed()"
+          [categoryBadges]="advanceBadges" [categoryOrder]="advanceOrder"
+          [exporter]="noExport" exportFileName="" />
+      </div>
+    }
   }
 </ng-template>
 
@@ -295,9 +320,9 @@
     @if (selected(); as a) {
       <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
         <span class="text-label-caps text-outline">{{ a.employeeName }} · AVS-{{ a.id }}</span>
-        <span class="text-[22px] font-black leading-tight text-on-surface">{{ money(a.amount, a.currency) }}</span>
+        <span class="text-[22px] font-black leading-tight text-on-surface">{{ rawMoney(a.amount, a.currency) }}</span>
         <span class="text-body-sm text-on-surface-variant">
-          {{ 'PAYROLL.SALARY_ADVANCES.TERMS' | translate:{ monthly: money(a.monthlyAmount, a.currency), count: a.installments, month: monthName(a.firstDeductionMonth) } }}
+          {{ 'PAYROLL.SALARY_ADVANCES.TERMS' | translate:{ monthly: rawMoney(a.monthlyAmount, a.currency), count: a.installments, month: monthName(a.firstDeductionMonth) } }}
         </span>
         <span class="text-body-sm text-on-surface-variant">{{ 'PAYROLL.SALARY_ADVANCES.PAYOUT.SCHEDULE_HINT' | translate }}</span>
       </div>
@@ -335,7 +360,7 @@
     @if (noteRow(); as r) {
       <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
         <span class="text-label-caps text-outline">{{ r.employeeName }} · AVS-{{ r.salaryAdvanceId }}</span>
-        <span class="text-[22px] font-black leading-tight text-on-surface">{{ money(r.amount, r.currency) }}</span>
+        <span class="text-[22px] font-black leading-tight text-on-surface">{{ rawMoney(r.amount, r.currency) }}</span>
         <span class="text-body-sm text-on-surface-variant">
           {{ (noteKind() === 'skip' ? 'PAYROLL.SALARY_ADVANCES.SKIP_HINT' : 'PAYROLL.SALARY_ADVANCES.WAIVE_HINT') | translate }}
         </span>

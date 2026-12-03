@@ -1,3 +1,4 @@
+import { ConfigActivityButtonComponent } from './config-activity-button.component';
 import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -36,6 +37,7 @@ import { flagDataUri } from '../../../shared/country-flags';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent,
     SearchToolbarComponent, SelectComponent,
@@ -47,6 +49,7 @@ import { flagDataUri } from '../../../shared/country-flags';
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.COUNTRIES' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.COUNTRIES.HINT' | translate">
+        <app-config-activity-button section="countries" [paysId]="null" />
         @if (canManage() && freePaysOptions().length) {
           <daf-button class="admin-desktop-only"
             [label]="'PAYROLL.ADMIN_HOME.COUNTRIES.ADD' | translate"

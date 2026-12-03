@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild, untracked } from '@angular/core';
+import { ConfigActivityButtonComponent } from './config-activity-button.component';
+import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, effect, inject, input, signal, viewChild, untracked } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -54,6 +55,7 @@ const NONE = '__none__';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
     FormFieldComponent, SearchToolbarComponent, SectionTitleComponent, SelectComponent,
@@ -66,6 +68,7 @@ const NONE = '__none__';
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.RUBRIQUES' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.RUBRIQUES.HINT' | translate">
+        <app-config-activity-button section="rubriques" [paysId]="paysId()" />
         @if (canManage() && paysId()) {
           <daf-button class="admin-desktop-only"
             [label]="'PAYROLL.ADMIN_HOME.RUBRIQUES.ADD' | translate"
@@ -79,8 +82,8 @@ const NONE = '__none__';
             (onClick)="openRubrique(null)" />
         }
       </app-admin-section-header>
-      <!-- Le choix du pays est dans l'en-tête de la page (parameter-sets, ligne du fil
-           d'Ariane), qui appelle paysOptions() / paysId() / selectPays(). Sous le titre : la
+      <!-- Plus de choix du pays ici ni dans l'en-tête : le pays vient des drapeaux de la
+           barre latérale (entrée flagPaysId, passée par parameter-sets). Sous le titre : la
            barre de recherche sur sa carte blanche, toute la largeur — filtre et colonnes à droite. -->
       <daf-search-toolbar
         [card]="true"
@@ -353,16 +356,38 @@ export class EngineRubriquesAdminComponent implements OnInit {
   ngOnInit(): void {
     this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[]))).subscribe(list => {
       this.pays.set(list);
-      // Pays pré-sélectionné = celui du profil de l'utilisateur connecté (s'il est dans la
-      // liste), sinon le seul pays possible ; il reste modifiable dans le select.
-      // Le pays restauré par la mémoire de la section passe avant, s'il est toujours proposé.
-      const userPaysId = this.userStore.currentUser()?.paysId;
-      const restored = this.paysId();
-      const initial = list.find(p => p.id === restored)
-        ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+      const initial = this.pickPays(list);
       this.selectPays(initial ? String(initial.id) : undefined);
     });
   }
+
+  /**
+   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : il remplace
+   * l'ancien sélecteur « Pays » de l'en-tête. `null` = l'ancien choix : pays mémorisé, sinon
+   * celui de l'utilisateur, sinon le seul pays proposé.
+   */
+  readonly flagPaysId = input<number | null>(null);
+
+  private pickPays(list: PaysDto[]): PaysDto | null {
+    const wanted = this.flagPaysId();
+    // Un pays coché absent de la paie : aucun pays, plutôt qu'un autre que celui de la barre.
+    if (wanted != null) return list.find(p => p.id === wanted) ?? null;
+    const restored = this.paysId();
+    const userPaysId = this.userStore.currentUser()?.paysId;
+    return list.find(p => p.id === restored)
+      ?? list.find(p => p.id === userPaysId) ?? (list.length === 1 ? list[0] : null);
+  }
+
+  /** Drapeaux changés une fois la liste des pays chargée : la section passe au nouveau pays. */
+  private readonly followFlags = effect(() => {
+    const wanted = this.flagPaysId();
+    untracked(() => {
+      const list = this.pays();
+      if (!list.length || wanted === this.paysId()) return;
+      const next = this.pickPays(list);
+      this.selectPays(next ? String(next.id) : undefined);
+    });
+  });
 
   /** Droit d'ajouter / modifier (mêmes codes que le serveur). */
   readonly canManage = computed(() =>

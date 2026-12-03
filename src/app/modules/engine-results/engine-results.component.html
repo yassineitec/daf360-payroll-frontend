@@ -53,6 +53,22 @@
                            label: ((exportingPdf() ? 'PAYROLL.ENGINE_RUN.EXPORTING' : 'PAYROLL.ENGINE_RESULTS.EXPORT_PDF') | translate) }"
               (onClick)="exportResultsPdf()" />
           </div>
+          <!-- Activité : chaque calcul et recalcul, qui et quand, en panneau latéral. -->
+          <div class="border-t border-outline-variant pt-2">
+            <button type="button"
+                    class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm
+                           font-semibold text-on-surface-variant transition-colors
+                           hover:bg-surface-container-high hover:text-on-surface"
+                    data-guide="res-detail-activity"
+                    (click)="openActivity()">
+              <span class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[18px]">history</span>
+                {{ 'PAYROLL.ENGINE_RESULTS.ACTIVITY' | translate }}
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200
+                           group-hover:translate-x-0.5">chevron_right</span>
+            </button>
+          </div>
         </div>
       </daf-section-card>
     </div>
@@ -274,3 +290,14 @@
     <p class="m-0 text-body-sm text-on-surface-variant">{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
   </div>
 </ng-template>
+
+<!-- ══ Panneau « Activité » : les calculs de la paie du collaborateur ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <app-history-table mode="feed" [showExport]="false"
+      [i18n]="'PAYROLL.ENGINE_RESULTS.ACTIVITY_LOG'"
+      [entries]="activityFeed()"
+      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
+      [exporter]="noExport" exportFileName="" />
+  }
+</daf-drawer>

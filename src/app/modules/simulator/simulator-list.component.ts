@@ -44,7 +44,7 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/
 import { PAYROLL_SIMULATOR_PERMISSIONS } from '../../core/payroll-nav';
 import { SimulatorListStateService } from './simulator-list-state.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
-import type { GuideStep } from '../../shared/guide/page-guide.types';
+import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
@@ -549,7 +549,6 @@ export class SimulatorListComponent implements OnInit {
   // ── Tableau ────────────────────────────────────────────────────────────────
 
   readonly columns = computed((): TableColumn[] => {
-    const money = { locale: this.numberLocale(), minimumFractionDigits: 0, maximumFractionDigits: 0 };
     return [
       { key: 'simulatedAt',  label: this.t('PAYROLL.SIMULATOR.LIST.COL.DATE'), type: 'date',
         format: { locale: this.numberLocale(), dateStyle: 'short', timeStyle: 'short' }, sortable: true },
@@ -557,17 +556,24 @@ export class SimulatorListComponent implements OnInit {
       { key: 'poste',        label: this.t('PAYROLL.SIMULATOR.LIST.COL.POSTE'), sortable: true },
       { key: 'contractType', label: this.t('PAYROLL.SIMULATOR.LIST.COL.CONTRACT'), sortable: true },
       { key: 'mode',         label: this.t('PAYROLL.SIMULATOR.LIST.COL.MODE'), type: 'badge', sortable: true },
-      { key: 'gross',        label: this.t('PAYROLL.SIMULATOR.LIST.COL.GROSS'), type: 'number', align: 'right', format: money, sortable: true },
-      { key: 'net',          label: this.t('PAYROLL.SIMULATOR.LIST.COL.NET'), type: 'number', align: 'right', format: money },
-      { key: 'loadedCost',   label: this.t('PAYROLL.SIMULATOR.LIST.COL.LOADED_COST'), type: 'number', align: 'right', format: money, sortable: true },
+      // Montants convertis dans la devise d'affichage et suivis de leur devise, comme sur les
+      // cartes (`money()`) — le tableau montrait les montants bruts, sans conversion ni unité.
+      // Le tri reste serveur, sur le montant d'origine (`?sort=gross,…`).
+      { key: 'gross',        label: this.t('PAYROLL.SIMULATOR.LIST.COL.GROSS'), align: 'right', sortable: true },
+      { key: 'net',          label: this.t('PAYROLL.SIMULATOR.LIST.COL.NET'), align: 'right' },
+      { key: 'loadedCost',   label: this.t('PAYROLL.SIMULATOR.LIST.COL.LOADED_COST'), align: 'right', sortable: true },
       { key: 'costNetRatio', label: this.t('PAYROLL.SIMULATOR.LIST.COL.RATIO'), type: 'number', align: 'right',
         format: { locale: this.numberLocale(), minimumFractionDigits: 2, maximumFractionDigits: 2, prefix: '× ' }, sortable: true },
+      // Convergence du calcul — la carte la signale par sa couleur (« pending » si partielle).
+      // Pas de clé de tri serveur pour ce champ.
+      { key: 'convergence',  label: this.t('PAYROLL.SIMULATOR.LIST.COL.CONVERGENCE'), type: 'badge' },
       { key: 'author',       label: this.t('PAYROLL.SIMULATOR.LIST.COL.AUTHOR') },
     ];
   });
 
-  readonly rows = computed((): TableRow[] =>
-    this.rowsData().map(r => ({
+  readonly rows = computed((): TableRow[] => {
+    const currency = this.currency();
+    return this.rowsData().map(r => ({
       id:           r.id,
       simulatedAt:  r.simulatedAt,
       subject:      this.subjectLabel(r),
@@ -577,13 +583,19 @@ export class SimulatorListComponent implements OnInit {
         label: this.t(`PAYROLL.SIMULATOR.MODE.${r.mode === 'BRUT_TO_NET' ? 'BRUT_TO_NET' : 'NET_TO_BRUT'}`),
         options: { variant: r.mode === 'BRUT_TO_NET' ? 'secondary' : 'primary', size: 'sm' },
       } satisfies BadgeCell,
-      gross:        r.gross,
-      net:          r.netPaid,
-      loadedCost:   r.loadedCost,
+      gross:        this.money(r.gross, 0, currency),
+      net:          this.money(r.netPaid, 0, currency),
+      loadedCost:   this.money(r.loadedCost, 0, currency),
       costNetRatio: r.costNetRatio,
+      convergence: {
+        label: this.t(r.convergenceOk === false
+          ? 'PAYROLL.SIMULATOR.LIST.COL.CONVERGENCE_PARTIAL'
+          : 'PAYROLL.SIMULATOR.LIST.COL.CONVERGENCE_OK'),
+        options: { variant: r.convergenceOk === false ? 'warning' : 'success', size: 'sm', dot: true },
+      } satisfies BadgeCell,
       author:       r.simulatedByName || '—',
-    })),
-  );
+    }));
+  });
 
   readonly tableConfig = computed((): TableConfig => ({
     showHeader: false,

@@ -43,6 +43,22 @@
                 }
               </dl>
             </section>
+            <!-- Activité : chaque soumission et chaque décision, en panneau latéral. -->
+            <div class="border-t border-outline-variant pt-2">
+        <button type="button"
+                class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm
+                       font-semibold text-on-surface-variant transition-colors
+                       hover:bg-surface-container-high hover:text-on-surface"
+                data-guide="activity"
+                (click)="openActivity()">
+          <span class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]">history</span>
+            {{ 'PAYROLL.CANDIDATE_SIMULATION.ACTIVITY' | translate }}
+          </span>
+          <span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200
+                       group-hover:translate-x-0.5">chevron_right</span>
+        </button>
+            </div>
           </div>
         </daf-section-card>
 
@@ -218,3 +234,14 @@
 </daf-page>
 
 <app-page-guide storageKey="candidate-detail" [steps]="guideSteps()" />
+
+<!-- ══ Panneau « Activité » des propositions ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <app-history-table mode="feed" [showExport]="false"
+      [i18n]="'PAYROLL.CANDIDATE_SIMULATION.ACTIVITY_LOG'"
+      [entries]="candidateFeed()"
+      [categoryBadges]="candBadges" [categoryOrder]="candOrder"
+      [exporter]="noExport" exportFileName="" />
+  }
+</daf-drawer>
