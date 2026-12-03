@@ -156,7 +156,7 @@ interface IrppBracketRow {
     /* ── Les deux colonnes ─────────────────────────────────────────────── */
     .detail-split { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; }
     .detail-aside { flex: 0 1 30%; min-width: 320px; max-width: 420px; }
-    .detail-aside__sticky { position: sticky; top: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+    .detail-aside__sticky { position: sticky; top: var(--shell-sticky-top, 1.5rem); display: flex; flex-direction: column; gap: 1.5rem; }
     .detail-main  { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 1.5rem; }
 
     /* ── Rangées de cartes : des grilles à colonnes égales ─────────────── */

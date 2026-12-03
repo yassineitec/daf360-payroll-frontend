@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import {
   CountryActions,
   type CountryOption,
@@ -35,6 +35,13 @@ export class CountryPickerService {
   private readonly raw = signal<HeaderPaysResponse[]>([]);
   private requested = false;
 
+  /**
+   * Liste en cours de chargement : le `daf-country-picker` (lib 5.23.0) garde alors sa place
+   * avec une ligne grise, au lieu d'apparaître d'un coup et de faire sauter le bas de la barre.
+   */
+  private readonly _loading = signal(false);
+  readonly loading = this._loading.asReadonly();
+
   readonly activeCountry = this.store.selectSignal(selectSelectedCountryId);
   readonly activeCountries = this.store.selectSignal(selectSelectedCountryIds);
 
@@ -65,9 +72,13 @@ export class CountryPickerService {
   load(): void {
     if (this.requested) return;
     this.requested = true;
+    this._loading.set(true);
     this.http
       .get<HeaderPaysResponse[]>(`${environment.hrApiUrl}/api/hr/ref/pays/header`, { withCredentials: true })
-      .pipe(catchError(() => of<HeaderPaysResponse[]>([])))
+      .pipe(
+        catchError(() => of<HeaderPaysResponse[]>([])),
+        finalize(() => this._loading.set(false)),
+      )
       .subscribe(list => this.raw.set(list ?? []));
   }
 

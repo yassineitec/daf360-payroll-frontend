@@ -3,12 +3,15 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
-export type PayslipPageStatus = 'SUCCESS' | 'ERROR' | 'UNIDENTIFIED' | 'DUPLICATE';
+export type PayslipPageStatus = 'SUCCESS' | 'ERROR' | 'UNIDENTIFIED' | 'DUPLICATE' | 'TO_VERIFY';
 
 /** Mirrors PayslipPageResultDto (daf360-rh-service). */
 export interface PayslipPageResult {
   pageNumber: number;
   matricule: string | null;
+  /** TEXT = texte du PDF, OCR = page imprimée en dessin, lue par reconnaissance de caractères.
+   *  Absent des lots traités avant le repli OCR (journal du navigateur). */
+  readBy?: 'TEXT' | 'OCR' | null;
   employeeFullName: string | null;
   status: PayslipPageStatus;
   sharePointUrl: string | null;
@@ -22,6 +25,9 @@ export interface PayslipBatchResult {
   errorCount: number;
   unidentifiedCount: number;
   duplicateCount: number;
+  /** Matricule lu par OCR dont le nom du collaborateur n'est pas sur la page : non déposé.
+   *  Absent des lots traités avant le repli OCR. */
+  toVerifyCount?: number;
   details: PayslipPageResult[];
 }
 

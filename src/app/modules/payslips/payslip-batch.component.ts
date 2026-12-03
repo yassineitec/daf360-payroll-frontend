@@ -78,7 +78,7 @@ const REPORT_GUIDE_STEPS: GuideStep[] = [
 const MAX_SIZE_MB = 50;
 
 /** Ce que la page dit d'une page du PDF : son statut affiché et l'action à mener. */
-type PageOutcome = 'FILED' | 'NOT_FILED' | 'UNIDENTIFIED' | 'UNKNOWN_MATRICULE' | 'TECHNICAL' | 'DUPLICATE';
+type PageOutcome = 'FILED' | 'NOT_FILED' | 'UNIDENTIFIED' | 'UNKNOWN_MATRICULE' | 'TECHNICAL' | 'DUPLICATE' | 'TO_VERIFY';
 
 /**
  * `/payroll/payslips/new` et `/payroll/payslips/:id` — une seule route, comme le simulateur.
@@ -594,7 +594,7 @@ export class PayslipBatchComponent implements OnInit {
   readonly kpis = computed(() => {
     const c = this.counts();
     if (!c) return [];
-    const fileProblems = c.unidentified + c.errors + c.duplicates;
+    const fileProblems = c.unidentified + c.errors + c.duplicates + c.toVerify;
     const pct = c.total
       ? new Intl.NumberFormat(this.numberLocale(), { maximumFractionDigits: 0 }).format(c.filed / c.total * 100)
       : '0';
@@ -602,6 +602,7 @@ export class PayslipBatchComponent implements OnInit {
       c.unidentified ? this.t('PAYROLL.PAYSLIPS.SUMMARY.PART_UNIDENTIFIED', { count: c.unidentified }) : null,
       c.errors       ? this.t('PAYROLL.PAYSLIPS.SUMMARY.PART_ERROR',        { count: c.errors })       : null,
       c.duplicates   ? this.t('PAYROLL.PAYSLIPS.SUMMARY.PART_DUPLICATE',    { count: c.duplicates })   : null,
+      c.toVerify     ? this.t('PAYROLL.PAYSLIPS.SUMMARY.PART_TO_VERIFY',    { count: c.toVerify })     : null,
     ].filter(Boolean).join(' · ');
     const delta = (value: string): MetricDelta => ({ value, direction: 'neutral' });
     return [
@@ -625,6 +626,8 @@ export class PayslipBatchComponent implements OnInit {
       case 'SUCCESS':      return d.sharePointUrl ? 'FILED' : 'NOT_FILED';
       case 'UNIDENTIFIED': return 'UNIDENTIFIED';
       case 'DUPLICATE':    return 'DUPLICATE';
+      // Matricule lu par OCR, mais le nom du collaborateur trouvé n'est pas sur la page.
+      case 'TO_VERIFY':    return 'TO_VERIFY';
       // Le service RH renvoie « Matricule 'X' non trouve… » pour un matricule inconnu,
       // « Erreur inattendue : … » pour tout le reste.
       case 'ERROR':        return d.matricule && !(d.errorMessage ?? '').startsWith('Erreur inattendue')
@@ -640,6 +643,7 @@ export class PayslipBatchComponent implements OnInit {
       case 'UNKNOWN_MATRICULE': return 'danger';
       case 'TECHNICAL':         return 'danger';
       case 'DUPLICATE':         return 'info';
+      case 'TO_VERIFY':         return 'warning';
     }
   }
 
@@ -662,7 +666,7 @@ export class PayslipBatchComponent implements OnInit {
   /** Ordre du tableau : les problèmes d'abord, du plus bloquant au moins bloquant, puis les
    *  pages distribuées — chacun par numéro de page. */
   private static readonly RANK: Record<PageOutcome, number> = {
-    UNKNOWN_MATRICULE: 0, TECHNICAL: 1, UNIDENTIFIED: 2, DUPLICATE: 3, NOT_FILED: 4, FILED: 5,
+    UNKNOWN_MATRICULE: 0, TECHNICAL: 1, TO_VERIFY: 2, UNIDENTIFIED: 3, DUPLICATE: 4, NOT_FILED: 5, FILED: 6,
   };
 
   /** Seulement les pages à corriger — case du panneau Filtres (cochée d'office quand le lot
@@ -742,7 +746,7 @@ export class PayslipBatchComponent implements OnInit {
             name,
             initials: d.employeeFullName ? initials(d.employeeFullName) : '?',
             subtitle: d.matricule
-              ? this.t('PAYROLL.PAYSLIPS.TABLE.MATRICULE_VALUE', { value: d.matricule })
+              ? this.t(d.readBy === 'OCR' ? 'PAYROLL.PAYSLIPS.TABLE.MATRICULE_VALUE_OCR' : 'PAYROLL.PAYSLIPS.TABLE.MATRICULE_VALUE', { value: d.matricule })
               : this.t('PAYROLL.PAYSLIPS.TABLE.NO_MATRICULE'),
           } satisfies AvatarCell,
           status:       { label: this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`), options: { variant: this.outcomeVariant(o), size: 'sm' as const, dot: true } },

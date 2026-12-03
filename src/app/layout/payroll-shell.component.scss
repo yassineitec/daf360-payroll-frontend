@@ -1,6 +1,9 @@
 :host {
   --shell-header-h:  64px;
   --shell-sidebar-w: 256px;
+  /* Where a `sticky` column stops: under the shell's fixed header, with the page gutter.
+     The window scrolls (not .shell-content), so a bare `top: 1.5rem` would slide under it. */
+  --shell-sticky-top: calc(var(--shell-header-h) + 1.5rem);
   display: block;
 }
 
@@ -12,18 +15,24 @@
   @media (min-width: 40rem) { display: none; }
 }
 
+// Same model as the RH and timesheet shells: the WINDOW scrolls, this area only fills the
+// viewport. It used to be its own scroll box (`height` + `overflow-y: auto`) — the one layout
+// difference with RH / timesheet, and why moving between pages did not feel the same there.
+// `overflow-x: clip`, not `hidden`: `hidden` turns the box back into a scroll container
+// (overflow-y computes to auto), which silently breaks every `position: sticky` inside.
 .shell-content {
   margin-left: var(--shell-sidebar-w);
-  height:      calc(100vh - var(--shell-header-h));
-  overflow-y:  auto;
-  overflow-x:  hidden;
+  min-height:  calc(100vh - var(--shell-header-h));
+  overflow-x:  clip;
   padding:     2rem;
   background:  var(--color-background);
   box-sizing:  border-box;
 
   @media (max-width: 1024px) { padding: 1.5rem; }
-  @media (max-width: 768px)  { margin-left: 0; padding: 0.5rem 0.5rem 0.5rem 3.25rem; }
-  @media (max-width: 480px)  { padding: 0.5rem 0.375rem 0.5rem 3.25rem; }
+  // daf-side-nav turns into a bottom bar below 640px (lib `sm`): no left gutter any more,
+  // room for the bar at the bottom instead — same breakpoint and values as the RH shell.
+  @media (max-width: 640px)  { margin-left: 0; padding: 0.75rem 1rem; padding-bottom: 4.5rem; }
+  @media (max-width: 480px)  { padding: 0.75rem; padding-bottom: 4.5rem; }
 }
 
 /* A group title ("Simulation", "Administration") keeps the colour of the other entries, even while one of its

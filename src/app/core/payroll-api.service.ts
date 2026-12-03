@@ -566,9 +566,97 @@ export interface CalibrationCycleDto {
   createdAt: string;
 }
 
+/** One RH leave type with this country's payroll rule (PayrollLeaveSettingsService.LeaveTypeRule). */
+export interface LeaveTypeRuleDto {
+  code: string;
+  labelFr: string;
+  labelEn: string;
+  /** Active in the RH catalogue. */
+  active: boolean;
+  tracksBalance: boolean;
+  /** CONGE / MALADIE when the type draws on a balance. */
+  balanceField: string | null;
+  deductsSalary: boolean;
+  /** False = a saved rule whose type is no longer in the RH catalogue. */
+  inCatalogue: boolean;
+  updatedBy: number | null;
+  updatedAt: string | null;
+}
+
+/** « Absences et période de paie » of one country (V42). */
+export interface LeaveSettingsDto {
+  paysId: number;
+  /** 1 = calendar month. */
+  periodStartDay: number;
+  periodEndDay: number | null;
+  examplePeriodFrom: string;
+  examplePeriodTo: string;
+  /** False = RH unreachable: only the saved rules are listed. */
+  catalogueRead: boolean;
+  leaveTypes: LeaveTypeRuleDto[];
+}
+
+/** Weekend-overtime settings of one country (V43, OvertimeSettingsService.AdminView). */
+export interface OvertimeSettingsDto {
+  paysId: number;
+  /** False = RH unreachable (weekend assumed Saturday / Sunday, no role list). */
+  hrRead: boolean;
+  /** One entry per weekend day of the country: its own % (null = default) and the effective one. */
+  days: { dayOfWeek: string; ownPct: number | null; effectivePct: number | null }[];
+  /** TAUX_MAJORATION_HS_WEEKEND of « Taux et barèmes » (null = not set). */
+  defaultPct: number | null;
+  /** PLAFOND_HS_JOUR of « Taux et barèmes », else 8. */
+  countryCap: number;
+  countryCapFromParams: boolean;
+  roles: { roleId: number; labelFr: string; labelEn: string; capHours: number | null }[];
+}
+
+/** Daily overtime cap of one employee (V43, OvertimeSettingsService.EmployeeView). */
+export interface EmployeeOvertimeCapDto {
+  userId: number;
+  paysId: number | null;
+  roleId: number | null;
+  roleLabel: string | null;
+  /** The employee's own cap (null = none). */
+  ownCap: number | null;
+  roleCap: number | null;
+  countryCap: number;
+  effectiveCap: number;
+  source: 'EMPLOYEE' | 'ROLE' | 'COUNTRY' | 'DEFAULT';
+  hrRead: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PayrollApiService {
   private readonly base = environment.payrollApiUrl + '/api/payroll';
+
+  // ── Heures supplémentaires de week-end (V43) ─────────────────────────────
+
+  getOvertimeSettings(paysId: number): Observable<OvertimeSettingsDto> {
+    return this.http.get<OvertimeSettingsDto>(`${this.base}/admin/overtime-settings/${paysId}`);
+  }
+
+  /** `pct` null = back to the default (TAUX_MAJORATION_HS_WEEKEND). */
+  saveOvertimeDayRate(paysId: number, day: string, pct: number | null): Observable<OvertimeSettingsDto> {
+    return this.http.put<OvertimeSettingsDto>(`${this.base}/admin/overtime-settings/${paysId}/days/${day}`,
+      { majorationPct: pct });
+  }
+
+  /** `hours` null = back to the country cap. */
+  saveOvertimeRoleCap(paysId: number, roleId: number, hours: number | null): Observable<OvertimeSettingsDto> {
+    return this.http.put<OvertimeSettingsDto>(`${this.base}/admin/overtime-settings/${paysId}/roles/${roleId}`,
+      { capHours: hours });
+  }
+
+  getEmployeeOvertimeCap(userId: number): Observable<EmployeeOvertimeCapDto> {
+    return this.http.get<EmployeeOvertimeCapDto>(`${this.base}/employee-configs/${userId}/overtime-cap`);
+  }
+
+  /** `hours` null = back to the role / country cap. */
+  saveEmployeeOvertimeCap(userId: number, hours: number | null): Observable<EmployeeOvertimeCapDto> {
+    return this.http.put<EmployeeOvertimeCapDto>(`${this.base}/employee-configs/${userId}/overtime-cap`,
+      { capHours: hours });
+  }
 
   constructor(private http: HttpClient) {}
 
@@ -581,6 +669,22 @@ export class PayrollApiService {
   /** Pays configurés et actifs dans le moteur (carte « Pays de paie » de /payroll/admin). */
   listPayrollPays(): Observable<PaysDto[]> {
     return this.http.get<PaysDto[]>(`${this.base}/ref/pays/payroll`);
+  }
+
+  // ── Absences et période de paie (V42) ────────────────────────────────────
+
+  getLeaveSettings(paysId: number): Observable<LeaveSettingsDto> {
+    return this.http.get<LeaveSettingsDto>(`${this.base}/admin/leave-settings/${paysId}`);
+  }
+
+  saveLeavePeriod(paysId: number, periodStartDay: number, periodEndDay: number | null): Observable<LeaveSettingsDto> {
+    return this.http.put<LeaveSettingsDto>(`${this.base}/admin/leave-settings/${paysId}/period`,
+      { periodStartDay, periodEndDay });
+  }
+
+  saveLeaveRule(paysId: number, code: string, deductsSalary: boolean): Observable<LeaveSettingsDto> {
+    return this.http.put<LeaveSettingsDto>(
+      `${this.base}/admin/leave-settings/${paysId}/leave-types/${encodeURIComponent(code)}`, { deductsSalary });
   }
 
   /** One user by id, unfiltered -- resolves a raw `*_by` reference found inside a GENERIC audit
