@@ -135,6 +135,10 @@ export interface SimulationRequest {
   payMonth?: number;
   /** Taxable already paid this year before payMonth (input currency). */
   priorTaxableYtd?: number;
+  /** IRPP already withheld this year before payMonth (input currency): Sage regularisation of the IRPP. */
+  priorIrppYtd?: number;
+  /** CSS already withheld this year before payMonth (input currency). */
+  priorCssYtd?: number;
   /** Meal voucher gross-up: 'EXACT' (default, net guaranteed) or 'SAGE' (one pass). */
   voucherGrossUp?: 'SAGE' | 'EXACT';
   /** Meal voucher days earned this month (0–31); omitted = 22 (full month, 198 net). */

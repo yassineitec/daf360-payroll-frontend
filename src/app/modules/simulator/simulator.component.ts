@@ -400,6 +400,9 @@ export class SimulatorComponent implements OnDestroy {
     /** Month simulated ('' = not given) + taxable already paid this year before it (Sage method). */
     payMonth:       [''],
     priorTaxableYtd: [null as number | null, [Validators.min(0)]],
+    /** IRPP / CSS already withheld this year before the pay month (lines 3600 / 3800 of the previous payslips). */
+    priorIrppYtd:   [null as number | null, [Validators.min(0)]],
+    priorCssYtd:    [null as number | null, [Validators.min(0)]],
     /** Meal voucher gross-up: 'EXACT' (net guaranteed, as on the Sage payslips) or 'SAGE' (one pass). */
     voucherGrossUp: ['EXACT'],
     /** Meal voucher days earned this month: 22 = full month (198 net). */
@@ -2229,6 +2232,14 @@ export class SimulatorComponent implements OnDestroy {
                         ? Number(v.payMonth) : undefined,
       priorTaxableYtd: v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
                         ? Number(v.priorTaxableYtd) : undefined,
+      // Sage regularisation: IRPP (and CSS) already withheld — only with the month and the taxable cumul.
+      priorIrppYtd:   v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
+                        && v.priorIrppYtd != null && String(v.priorIrppYtd) !== ''
+                        ? Number(v.priorIrppYtd) : undefined,
+      priorCssYtd:    v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
+                        && v.priorIrppYtd != null && String(v.priorIrppYtd) !== ''
+                        && v.priorCssYtd != null && String(v.priorCssYtd) !== ''
+                        ? Number(v.priorCssYtd) : undefined,
       voucherGrossUp: v.voucherGrossUp === 'SAGE' ? 'SAGE' : 'EXACT',
       voucherDays:    v.voucherDays != null && String(v.voucherDays) !== '' && Number(v.voucherDays) !== 22
                         ? Number(v.voucherDays) : undefined,

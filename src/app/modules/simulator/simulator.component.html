@@ -501,6 +501,28 @@
                         (valueChange)="setFieldValue('priorTaxableYtd', $event)"
                       />
                     </div>
+                    <div class="flex-1 min-w-[12rem]">
+                      <daf-form-field
+                        [options]="{
+                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_IRPP_LABEL' | translate,
+                          type: 'number',
+                          align: 'end',
+                        }"
+                        [value]="fieldValue('priorIrppYtd')"
+                        (valueChange)="setFieldValue('priorIrppYtd', $event)"
+                      />
+                    </div>
+                    <div class="flex-1 min-w-[12rem]">
+                      <daf-form-field
+                        [options]="{
+                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_CSS_LABEL' | translate,
+                          type: 'number',
+                          align: 'end',
+                        }"
+                        [value]="fieldValue('priorCssYtd')"
+                        (valueChange)="setFieldValue('priorCssYtd', $event)"
+                      />
+                    </div>
                   }
                 </div>
                 <p class="text-[12px] text-on-surface-variant">
