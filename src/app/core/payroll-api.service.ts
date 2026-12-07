@@ -165,6 +165,8 @@ export interface RubriqueAppliedItem {
   net?:      number;
   irppPart?: number;
   cssPart?:  number;
+  /** Gain subject to social charges (PR PRES, PR TRANS…): included in `gross` on top of the gross typed in. */
+  subjectToSocialCharges?: boolean;
   /** ARRONDI line only (dinars): code `ARRONDI`, amount = |net à payer − net avant arrondi|. */
   labelFr?:  string;
   labelEn?:  string;
@@ -232,6 +234,17 @@ export interface SimulationListQuery {
   partialOnly?: boolean;
   /** `colonne,asc|desc` */
   sort?: string | null;
+}
+
+/**
+ * The gross typed in (« salaire brut ») of a BRUT_TO_NET result: `gross` is the payslip BRUT, which also
+ * holds the gains the engine added itself — fixed primes subject to social charges and the meal voucher.
+ */
+export function typedGross(r: SimulationResultDto): number {
+  const added = parseRubriquesApplied(r.rubriquesApplied)
+    .filter(l => l.direction === 'CREDIT' && (l.calcMode === 'NET_GARANTI' || l.subjectToSocialCharges))
+    .reduce((s, l) => s + (l.amount ?? 0), 0);
+  return Math.round((r.gross - added) * 1000) / 1000;
 }
 
 /** Parse the JSON blob stored in {@link SimulationResultDto.rubriquesApplied}. */

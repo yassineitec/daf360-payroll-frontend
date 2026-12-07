@@ -462,6 +462,7 @@
         "NET_PLACEHOLDER": "e.g. 2,500",
         "GROSS_LABEL": "{{period}} gross salary",
         "GROSS_PLACEHOLDER": "e.g. 3,800",
+        "GROSS_BASE_HINT": "Base salary (+ the month's variable bonuses), without the country's fixed bonuses (attendance, transport) or meal vouchers: the calculation adds them.",
         "AMOUNT_HINT_YEARLY": "Divided by 12 before calculation; results stay monthly and yearly.",
         "AMOUNT_HINT_MONTHLY": "Results show both the monthly and the yearly figure (× 12).",
         "CURRENCY_LABEL": "Entered currency",

@@ -363,11 +363,12 @@
                           placeholder:
                             'PAYROLL.SIMULATOR.STEP2.GROSS_PLACEHOLDER' | translate,
                           hint:
-                            period() === 'YEARLY'
+                            ('PAYROLL.SIMULATOR.STEP2.GROSS_BASE_HINT' | translate) + ' ' +
+                            (period() === 'YEARLY'
                               ? ('PAYROLL.SIMULATOR.STEP2.AMOUNT_HINT_YEARLY'
                                 | translate)
                               : ('PAYROLL.SIMULATOR.STEP2.AMOUNT_HINT_MONTHLY'
-                                | translate),
+                                | translate)),
                         }"
                         [value]="fieldValue('inputGross')"
                         (valueChange)="setFieldValue('inputGross', $event)"

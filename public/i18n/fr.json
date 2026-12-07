@@ -462,6 +462,7 @@
         "NET_PLACEHOLDER": "ex : 2 500",
         "GROSS_LABEL": "Salaire brut {{period}}",
         "GROSS_PLACEHOLDER": "ex : 3 800",
+        "GROSS_BASE_HINT": "Salaire de base (+ primes variables du mois), sans les primes fixes du pays (présence, transport) ni le ticket restaurant : le calcul les ajoute.",
         "AMOUNT_HINT_YEARLY": "Divisé par 12 avant calcul ; les résultats restent mensuels et annuels.",
         "AMOUNT_HINT_MONTHLY": "Les résultats affichent le mensuel et l'annuel (× 12).",
         "CURRENCY_LABEL": "Devise saisie",

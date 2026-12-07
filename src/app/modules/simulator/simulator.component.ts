@@ -21,6 +21,7 @@ import {
   SocialChargeRateDto,
   PayrollRubriqueDto,
   parseRubriquesApplied,
+  typedGross,
   FxRateDto,
 } from '../../core/payroll-api.service';
 import { HrRefApiService, RefDataItemDto } from '../../core/hr-ref-api.service';
@@ -1847,7 +1848,7 @@ export class SimulatorComponent implements OnDestroy {
       inputNet:       mode === 'NET_TO_BRUT'
         ? (hadCustomCurrency ? r.inputAmountOriginal : r.inputNet) : null,
       inputGross:     mode === 'BRUT_TO_NET'
-        ? (hadCustomCurrency ? r.inputAmountOriginal : r.gross) : null,
+        ? (hadCustomCurrency ? r.inputAmountOriginal : typedGross(r)) : null,
       inputCurrency:  hadCustomCurrency ? r.inputCurrency : null,
       candidateLabel: r.candidateLabel ?? '',
       poste:          r.poste ?? '',
