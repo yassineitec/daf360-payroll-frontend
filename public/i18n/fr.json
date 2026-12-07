@@ -489,7 +489,7 @@
         "VOUCHER_GROSS_UP_EXACT": "Net garanti exact (comme Sage)",
         "VOUCHER_GROSS_UP_HINT": "Comme sur les bulletins Sage d'avril 2026 : le brut du ticket restaurant est calculé pour que le salarié garde exactement le net acquis après IRPP et CSS. « Un seul passage » ajoute seulement l'impôt dû sur le net (le salarié garde un peu moins).",
         "VOUCHER_DAYS_LABEL": "Jours de ticket restaurant",
-        "VOUCHER_DAYS_HINT": "22 = mois complet (198 nets, 9 DT par jour). Avec moins de jours, le net acquis est 198 × jours / 22, mais les 198 restent retenus (avance TR) : le net à payer baisse d'autant.",
+        "VOUCHER_DAYS_HINT": "22 = mois complet (198 DT, 9 DT par jour). Avec moins de jours, le ticket retenu (AVANCE TR) vaut jours × 9, comme sur le bulletin Sage.",
         "TAX_PERIOD_HINT": "Pour une embauche en cours d'année, l'IRPP est calculé sur le salaire des seuls mois payés dans l'année, comme sur le bulletin.",
         "FAMILY_FROM_HR": "Situation familiale reprise du dossier RH de l'employé — à modifier dans son dossier.",
         "FAMILY_LOADING": "Lecture du dossier RH de l'employé…",

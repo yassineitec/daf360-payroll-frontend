@@ -489,7 +489,7 @@
         "VOUCHER_GROSS_UP_EXACT": "Exact guaranteed net (as in Sage)",
         "VOUCHER_GROSS_UP_HINT": "As on the April 2026 Sage payslips: the meal voucher gross is computed so that the employee keeps exactly the net earned after IRPP and CSS. \"Single pass\" only adds the tax due on the net (the employee keeps a little less).",
         "VOUCHER_DAYS_LABEL": "Meal voucher days",
-        "VOUCHER_DAYS_HINT": "22 = full month (198 net, 9 TND per day). With fewer days, the net earned is 198 × days / 22, but the full 198 is still withheld (voucher advance): the net pay drops accordingly.",
+        "VOUCHER_DAYS_HINT": "22 = full month (198 DT, 9 DT a day). With fewer days, the voucher withheld (AVANCE TR) is days × 9, as on the Sage payslip.",
         "TAX_PERIOD_HINT": "For a mid-year hire, the IRPP is computed on the salary of the months paid in the year only, as on the payslip.",
         "FAMILY_FROM_HR": "Family situation taken from the employee's HR file — change it in their file.",
         "FAMILY_LOADING": "Reading the employee's HR file…",

@@ -2226,21 +2226,7 @@ export class SimulatorComponent implements OnDestroy {
       joursTravailes: v.joursTravailes ?? 22,
       isMarried:      v.isMarried ?? false,
       children:       v.children ?? 0,
-      taxMonths:      Number(v.taxMonths) || 12,
-      // Sage method: only when a month AND a year-to-date taxable are given (else taxMonths applies).
-      payMonth:       v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
-                        ? Number(v.payMonth) : undefined,
-      priorTaxableYtd: v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
-                        ? Number(v.priorTaxableYtd) : undefined,
-      // Sage regularisation: IRPP (and CSS) already withheld — only with the month and the taxable cumul.
-      priorIrppYtd:   v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
-                        && v.priorIrppYtd != null && String(v.priorIrppYtd) !== ''
-                        ? Number(v.priorIrppYtd) : undefined,
-      priorCssYtd:    v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
-                        && v.priorIrppYtd != null && String(v.priorIrppYtd) !== ''
-                        && v.priorCssYtd != null && String(v.priorCssYtd) !== ''
-                        ? Number(v.priorCssYtd) : undefined,
-      voucherGrossUp: v.voucherGrossUp === 'SAGE' ? 'SAGE' : 'EXACT',
+      // Sage rule, no setting: full-year tax, the meal voucher balances the net to pay (engine default).
       voucherDays:    v.voucherDays != null && String(v.voucherDays) !== '' && Number(v.voucherDays) !== 22
                         ? Number(v.voucherDays) : undefined,
       // The engine treats `null` as "all benefits"; an explicit list is always sent so

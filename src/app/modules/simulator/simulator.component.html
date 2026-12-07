@@ -462,84 +462,8 @@
                   </p>
                 }
 
-                <!-- Période d'imposition : une embauche en cours d'année n'est pas imposée comme
-                     si elle était payée 12 mois (IRPP sur salaire × mois payés dans l'année). -->
-                <daf-select
-                  [options]="taxMonthsOptions()"
-                  [config]="{
-                    label: 'PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_LABEL' | translate,
-                    fullWidth: true,
-                    hint: 'PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_HINT' | translate,
-                  }"
-                  [selected]="taxMonthsSelection()"
-                  (selectedChange)="setSelection('taxMonths', $event.length ? $event : ['12'])"
-                />
-
-                <!-- Méthode Sage : mois de paie + imposable déjà versé depuis janvier → l'année est
-                     projetée (cumul + imposable × mois restants), comme sur les bulletins. -->
-                <div class="flex flex-wrap gap-4">
-                  <div class="flex-1 min-w-[12rem]">
-                    <daf-select
-                      [options]="payMonthOptions()"
-                      [config]="{
-                        label: 'PAYROLL.SIMULATOR.STEP2.PAY_MONTH_LABEL' | translate,
-                        fullWidth: true,
-                      }"
-                      [selected]="payMonthSelection()"
-                      (selectedChange)="setSelection('payMonth', $event)"
-                    />
-                  </div>
-                  @if (payMonthSelection().length) {
-                    <div class="flex-1 min-w-[12rem]">
-                      <daf-form-field
-                        [options]="{
-                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_TAXABLE_LABEL' | translate,
-                          type: 'number',
-                          align: 'end',
-                        }"
-                        [value]="fieldValue('priorTaxableYtd')"
-                        (valueChange)="setFieldValue('priorTaxableYtd', $event)"
-                      />
-                    </div>
-                    <div class="flex-1 min-w-[12rem]">
-                      <daf-form-field
-                        [options]="{
-                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_IRPP_LABEL' | translate,
-                          type: 'number',
-                          align: 'end',
-                        }"
-                        [value]="fieldValue('priorIrppYtd')"
-                        (valueChange)="setFieldValue('priorIrppYtd', $event)"
-                      />
-                    </div>
-                    <div class="flex-1 min-w-[12rem]">
-                      <daf-form-field
-                        [options]="{
-                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_CSS_LABEL' | translate,
-                          type: 'number',
-                          align: 'end',
-                        }"
-                        [value]="fieldValue('priorCssYtd')"
-                        (valueChange)="setFieldValue('priorCssYtd', $event)"
-                      />
-                    </div>
-                  }
-                </div>
-                <p class="text-[12px] text-on-surface-variant">
-                  {{ 'PAYROLL.SIMULATOR.STEP2.PRIOR_TAXABLE_HINT' | translate }}
-                </p>
-
-                <daf-select
-                  [options]="voucherGrossUpOptions()"
-                  [config]="{
-                    label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_LABEL' | translate,
-                    fullWidth: true,
-                    hint: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_HINT' | translate,
-                  }"
-                  [selected]="voucherGrossUpSelection()"
-                  (selectedChange)="setSelection('voucherGrossUp', $event.length ? $event : ['EXACT'])"
-                />
-
+                <!-- Ticket restaurant : règle Sage (aucun réglage) — le brut du TR ramène le net à payer au
+                     net contractuel ; seuls les jours de TR du mois peuvent varier. -->
                 <daf-form-field
                   [options]="{
                     label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_LABEL' | translate,
