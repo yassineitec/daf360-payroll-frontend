@@ -574,6 +574,7 @@
           "POURCENTAGE_PLAFONNE": "{{rate}} of gross, capped at {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Capped percentage of gross",
           "FORMULE": "Formula",
+          "ARRONDI": "Net before rounding {{net}} → net to pay {{toPay}} (to the dinar, as on the Sage payslip)",
           "NET_GARANTI": "{{net}} net (paid in vouchers, withheld from net pay) · + income tax {{irpp}} + CSS {{css}} · no CNSS",
           "NET_GARANTI_NO_DETAIL": "Guaranteed net, grossed up"
         }

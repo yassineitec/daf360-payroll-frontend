@@ -165,6 +165,11 @@ export interface RubriqueAppliedItem {
   net?:      number;
   irppPart?: number;
   cssPart?:  number;
+  /** ARRONDI line only (dinars): code `ARRONDI`, amount = |net à payer − net avant arrondi|. */
+  labelFr?:  string;
+  labelEn?:  string;
+  netBeforeRounding?: number;
+  netToPay?: number;
 }
 
 /** Une ligne de la liste `/payroll/simulator` (`SimulationListItemDto` côté backend). */

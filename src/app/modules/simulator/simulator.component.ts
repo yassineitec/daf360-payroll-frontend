@@ -704,7 +704,7 @@ export class SimulatorComponent implements OnDestroy {
       const natureLabel = natureKey ? this.t(natureKey) : '—';
       return {
         id:     rb.code,
-        label:  (isEn && def?.labelEn) || def?.labelFr || rb.code,
+        label:  (isEn && (def?.labelEn || rb.labelEn)) || def?.labelFr || rb.labelFr || rb.code,
         _code:  rb.code,
         nature: {
           label: natureLabel === natureKey ? (nature ?? '—') : natureLabel,
@@ -712,7 +712,8 @@ export class SimulatorComponent implements OnDestroy {
         } satisfies BadgeCell,
         calc:   this.rubriqueCalcText(rb.calcMode, def, cur, rb),
         // « +60,00 TND » / « −30,00 TND » : le signe dit gain ou retenue.
-        amount: `${signed > 0 ? '+' : signed < 0 ? '−' : ''}${this.money(Math.abs(signed), cur, 2)}`,
+        // ARRONDI : au millime (0,744), sinon il s'afficherait 0,74.
+        amount: `${signed > 0 ? '+' : signed < 0 ? '−' : ''}${this.money(Math.abs(signed), cur, rb.calcMode === 'ARRONDI' ? 3 : 2)}`,
         _amount: signed,
       };
     });
@@ -750,6 +751,11 @@ export class SimulatorComponent implements OnDestroy {
               irpp: this.money(rb.irppPart ?? 0, cur, 2),
               css:  this.money(rb.cssPart ?? 0, cur, 2) })
           : this.t(`${key}_NO_DETAIL`);
+      // Ligne « Arrondi » du bulletin : le net est porté au dinar (net à payer).
+      case 'ARRONDI':
+        return this.t(key, {
+          net:   this.money(rb?.netBeforeRounding ?? 0, cur, 3),
+          toPay: this.money(rb?.netToPay ?? 0, cur, 0) });
       default:
         return calcMode;
     }

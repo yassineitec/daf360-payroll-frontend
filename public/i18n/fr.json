@@ -574,6 +574,7 @@
           "POURCENTAGE_PLAFONNE": "{{rate}} du brut, plafonné à {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Pourcentage du brut plafonné",
           "FORMULE": "Formule",
+          "ARRONDI": "Net avant arrondi {{net}} → net à payer {{toPay}} (au dinar, comme le bulletin Sage)",
           "NET_GARANTI": "{{net}} net (versés en tickets, retenus du net à payer) · + IRPP {{irpp}} + CSS {{css}} · sans CNSS",
           "NET_GARANTI_NO_DETAIL": "Net garanti, calculé vers le brut"
         }
