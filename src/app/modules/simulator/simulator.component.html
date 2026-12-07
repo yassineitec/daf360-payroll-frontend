@@ -474,6 +474,61 @@
                   [selected]="taxMonthsSelection()"
                   (selectedChange)="setSelection('taxMonths', $event.length ? $event : ['12'])"
                 />
+
+                <!-- Méthode Sage : mois de paie + imposable déjà versé depuis janvier → l'année est
+                     projetée (cumul + imposable × mois restants), comme sur les bulletins. -->
+                <div class="flex flex-wrap gap-4">
+                  <div class="flex-1 min-w-[12rem]">
+                    <daf-select
+                      [options]="payMonthOptions()"
+                      [config]="{
+                        label: 'PAYROLL.SIMULATOR.STEP2.PAY_MONTH_LABEL' | translate,
+                        fullWidth: true,
+                      }"
+                      [selected]="payMonthSelection()"
+                      (selectedChange)="setSelection('payMonth', $event)"
+                    />
+                  </div>
+                  @if (payMonthSelection().length) {
+                    <div class="flex-1 min-w-[12rem]">
+                      <daf-form-field
+                        [options]="{
+                          label: 'PAYROLL.SIMULATOR.STEP2.PRIOR_TAXABLE_LABEL' | translate,
+                          type: 'number',
+                          align: 'end',
+                        }"
+                        [value]="fieldValue('priorTaxableYtd')"
+                        (valueChange)="setFieldValue('priorTaxableYtd', $event)"
+                      />
+                    </div>
+                  }
+                </div>
+                <p class="text-[12px] text-on-surface-variant">
+                  {{ 'PAYROLL.SIMULATOR.STEP2.PRIOR_TAXABLE_HINT' | translate }}
+                </p>
+
+                <daf-select
+                  [options]="voucherGrossUpOptions()"
+                  [config]="{
+                    label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_LABEL' | translate,
+                    fullWidth: true,
+                    hint: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_HINT' | translate,
+                  }"
+                  [selected]="voucherGrossUpSelection()"
+                  (selectedChange)="setSelection('voucherGrossUp', $event.length ? $event : ['EXACT'])"
+                />
+
+                <daf-form-field
+                  [options]="{
+                    label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_LABEL' | translate,
+                    fullWidth: true,
+                    type: 'number',
+                    align: 'end',
+                    hint: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_HINT' | translate,
+                  }"
+                  [value]="fieldValue('voucherDays')"
+                  (valueChange)="setFieldValue('voucherDays', $event)"
+                />
               </div>
             }
 

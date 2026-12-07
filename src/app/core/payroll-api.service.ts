@@ -131,6 +131,14 @@ export interface SimulationRequest {
   children?: number;                  // dependent children count; omitted = 0
   /** Months of the tax year paid (1–12) for the IRPP; omitted = 12 (full year). */
   taxMonths?: number;
+  /** Month simulated (1–12). With priorTaxableYtd the IRPP projects the year like Sage. */
+  payMonth?: number;
+  /** Taxable already paid this year before payMonth (input currency). */
+  priorTaxableYtd?: number;
+  /** Meal voucher gross-up: 'EXACT' (default, net guaranteed) or 'SAGE' (one pass). */
+  voucherGrossUp?: 'SAGE' | 'EXACT';
+  /** Meal voucher days earned this month (0–31); omitted = 22 (full month, 198 net). */
+  voucherDays?: number;
   candidateLabel?: string;            // free-text for PDF
   poste?: string;
   grade?: string;

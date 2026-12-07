@@ -397,6 +397,13 @@ export class SimulatorComponent implements OnDestroy {
     children:       [0, [Validators.min(0)]],
     /** Months of the tax year paid, for the IRPP: '12' = full year; a mid-year hire pays fewer. */
     taxMonths:      ['12'],
+    /** Month simulated ('' = not given) + taxable already paid this year before it (Sage method). */
+    payMonth:       [''],
+    priorTaxableYtd: [null as number | null, [Validators.min(0)]],
+    /** Meal voucher gross-up: 'EXACT' (net guaranteed, as on the Sage payslips) or 'SAGE' (one pass). */
+    voucherGrossUp: ['EXACT'],
+    /** Meal voucher days earned this month: 22 = full month (198 net). */
+    voucherDays:    [22 as number | null, [Validators.min(0), Validators.max(31)]],
     candidateLabel: [''],
     poste:          [''],
     grade:          [''],
@@ -1006,6 +1013,27 @@ export class SimulatorComponent implements OnDestroy {
   readonly disciplineSelection = computed(() => this.selectionOf('discipline'));
   readonly contractSelection   = computed(() => this.selectionOf('contractType'));
   readonly taxMonthsSelection  = computed(() => this.selectionOf('taxMonths'));
+  readonly payMonthSelection   = computed(() => this.selectionOf('payMonth'));
+  readonly voucherGrossUpSelection = computed(() => this.selectionOf('voucherGrossUp'));
+
+  /** Mois de paie : « non précisé » puis janvier…décembre. */
+  readonly payMonthOptions = computed((): SelectOption[] => {
+    const locale = (this.translate.currentLang() ?? '').startsWith('en') ? 'en-US' : 'fr-FR';
+    const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
+    const options: SelectOption[] = [
+      { value: '', label: this.t('PAYROLL.SIMULATOR.STEP2.PAY_MONTH_NONE') },
+    ];
+    for (let m = 1; m <= 12; m++) {
+      const name = monthName.format(new Date(2026, m - 1, 1));
+      options.push({ value: String(m), label: name.charAt(0).toUpperCase() + name.slice(1) });
+    }
+    return options;
+  });
+
+  readonly voucherGrossUpOptions = computed((): SelectOption[] => [
+    { value: 'EXACT', label: this.t('PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_EXACT') },
+    { value: 'SAGE',  label: this.t('PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_SAGE') },
+  ]);
 
   /**
    * Période d'imposition : année complète, ou embauche en février…décembre. Embauche en mois m
@@ -2085,7 +2113,8 @@ export class SimulatorComponent implements OnDestroy {
   /** Lit `formValue()` (signal), pas `form.get(name).value` : les `computed` qui
    *  l'appellent ne se recalculeraient jamais, et un pré-remplissage (« Modifier la
    *  simulation », « Dupliquer ») laisserait les listes sur leur premier état, vide. */
-  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType' | 'taxMonths'): string[] {
+  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType' | 'taxMonths'
+                             | 'payMonth' | 'voucherGrossUp'): string[] {
     const v = this.formValue()[name];
     return v === null || v === undefined || v === '' ? [] : [String(v)];
   }
@@ -2195,6 +2224,14 @@ export class SimulatorComponent implements OnDestroy {
       isMarried:      v.isMarried ?? false,
       children:       v.children ?? 0,
       taxMonths:      Number(v.taxMonths) || 12,
+      // Sage method: only when a month AND a year-to-date taxable are given (else taxMonths applies).
+      payMonth:       v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
+                        ? Number(v.payMonth) : undefined,
+      priorTaxableYtd: v.payMonth && v.priorTaxableYtd != null && String(v.priorTaxableYtd) !== ''
+                        ? Number(v.priorTaxableYtd) : undefined,
+      voucherGrossUp: v.voucherGrossUp === 'SAGE' ? 'SAGE' : 'EXACT',
+      voucherDays:    v.voucherDays != null && String(v.voucherDays) !== '' && Number(v.voucherDays) !== 22
+                        ? Number(v.voucherDays) : undefined,
       // The engine treats `null` as "all benefits"; an explicit list is always sent so
       // unticking every box means none rather than all.
       selectedBenefitCodes: Array.from(this.selectedCodes()),
