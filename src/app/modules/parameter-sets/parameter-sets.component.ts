@@ -887,6 +887,7 @@ export class ParameterSetsComponent implements OnInit {
     { value: 'POURCENTAGE_CHARGES',  label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_CHARGES.LABEL'),  description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_CHARGES.DESC') },
     { value: 'POURCENTAGE_PLAFONNE', label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_PLAFONNE.LABEL'), description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.POURCENTAGE_PLAFONNE.DESC') },
     { value: 'FORMULE',              label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.FORMULE.LABEL'),              description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.FORMULE.DESC') },
+    { value: 'NET_GARANTI',          label: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.NET_GARANTI.LABEL'),          description: this.t('PAYROLL.PARAMETER_SETS.CALC_MODE.NET_GARANTI.DESC') },
   ]);
 
   readonly rubriquesForm = this.fb.group({ items: this.fb.array([]) });
@@ -2498,6 +2499,12 @@ export class ParameterSetsComponent implements OnInit {
   }
 
   rubriqueValue(r: { calcMode: string; amount: number | null; rate: number | null; capAmount?: number | null; formulaExpression?: string | null }, devise: string = ''): string {
+    if (r.calcMode === 'NET_GARANTI') {
+      return r.amount != null
+        ? this.t('PAYROLL.PARAMETER_SETS.NET_GARANTI_VALUE', {
+            net: r.amount.toLocaleString(this.numberLocale) })
+        : '—';
+    }
     if (r.calcMode === 'FORMULE') {
       return r.formulaExpression ? `= ${r.formulaExpression}` : this.t('PAYROLL.PARAMETER_SETS.FORMULA_EMPTY');
     }
@@ -2632,6 +2639,8 @@ export class ParameterSetsComponent implements OnInit {
       case 'FIXE_MENSUEL':
       case 'FIXE_JOURNALIER':
         return g['amount'] ?? 0;
+      // NET_GARANTI: the gross added depends on the employee's IRPP bracket — only the
+      // simulation knows it, like FORMULE (falls through to null).
       case 'POURCENTAGE_BRUT':
       case 'POURCENTAGE_CHARGES':
         return gross * (g['ratePercent'] ?? 0) / 100;

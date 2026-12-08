@@ -25,6 +25,7 @@ import {
   SocialChargeRateDto,
   PayrollRubriqueDto,
   parseRubriquesApplied,
+  typedGross,
   FxRateDto,
 } from '../../core/payroll-api.service';
 import { HrRefApiService, RefDataItemDto } from '../../core/hr-ref-api.service';
@@ -440,6 +441,18 @@ export class SimulatorComponent implements OnDestroy {
     joursTravailes: [22, [Validators.min(1), Validators.max(31)]],
     isMarried:      [false],
     children:       [0, [Validators.min(0)]],
+    /** Months of the tax year paid, for the IRPP: '12' = full year; a mid-year hire pays fewer. */
+    taxMonths:      ['12'],
+    /** Month simulated ('' = not given) + taxable already paid this year before it (Sage method). */
+    payMonth:       [''],
+    priorTaxableYtd: [null as number | null, [Validators.min(0)]],
+    /** IRPP / CSS already withheld this year before the pay month (lines 3600 / 3800 of the previous payslips). */
+    priorIrppYtd:   [null as number | null, [Validators.min(0)]],
+    priorCssYtd:    [null as number | null, [Validators.min(0)]],
+    /** Meal voucher gross-up: 'EXACT' (net guaranteed, as on the Sage payslips) or 'SAGE' (one pass). */
+    voucherGrossUp: ['EXACT'],
+    /** Meal voucher days earned this month: 22 = full month (198 net). */
+    voucherDays:    [22 as number | null, [Validators.min(0), Validators.max(31)]],
     candidateLabel: [''],
     poste:          [''],
     grade:          [''],
@@ -737,22 +750,24 @@ export class SimulatorComponent implements OnDestroy {
       const natureLabel = natureKey ? this.t(natureKey) : '—';
       return {
         id:     rb.code,
-        label:  (isEn && def?.labelEn) || def?.labelFr || rb.code,
+        label:  (isEn && (def?.labelEn || rb.labelEn)) || def?.labelFr || rb.labelFr || rb.code,
         _code:  rb.code,
         nature: {
           label: natureLabel === natureKey ? (nature ?? '—') : natureLabel,
           options: { variant: SimulatorComponent.NATURE_VARIANT[nature ?? ''] ?? 'neutral', size: 'sm' },
         } satisfies BadgeCell,
-        calc:   this.rubriqueCalcText(rb.calcMode, def, cur),
+        calc:   this.rubriqueCalcText(rb.calcMode, def, cur, rb),
         // « +60,00 TND » / « −30,00 TND » : le signe dit gain ou retenue.
-        amount: `${signed > 0 ? '+' : signed < 0 ? '−' : ''}${this.money(Math.abs(signed), cur, 2)}`,
+        // ARRONDI : au millime (0,744), sinon il s'afficherait 0,74.
+        amount: `${signed > 0 ? '+' : signed < 0 ? '−' : ''}${this.money(Math.abs(signed), cur, rb.calcMode === 'ARRONDI' ? 3 : 2)}`,
         _amount: signed,
       };
     });
   });
 
   /** Mode de calcul en clair, avec le taux ou le montant paramétré quand on le connaît. */
-  private rubriqueCalcText(calcMode: string, def: PayrollRubriqueDto | undefined, cur: string): string {
+  private rubriqueCalcText(calcMode: string, def: PayrollRubriqueDto | undefined, cur: string,
+                           rb?: RubriqueAppliedItem): string {
     const pct = (rate: number | null | undefined) =>
       rate == null ? null : `${this.money(rate * 100, '', 2).replace(/[,.]00$/, '')} %`;
     const key = `PAYROLL.SIMULATOR.RUBRIQUES.CALC.${calcMode}`;
@@ -773,6 +788,20 @@ export class SimulatorComponent implements OnDestroy {
           : this.t(`${key}_NO_RATE`);
       case 'FORMULE':
         return this.t(key);
+      // Ticket restaurant : le montant de la ligne est le BRUT ajouté au salaire ; on montre
+      // comment il se forme (net + IRPP + CSS, sans CNSS), lu dans le résultat.
+      case 'NET_GARANTI':
+        return rb?.net != null
+          ? this.t(key, {
+              net:  this.money(rb.net, cur, 2),
+              irpp: this.money(rb.irppPart ?? 0, cur, 2),
+              css:  this.money(rb.cssPart ?? 0, cur, 2) })
+          : this.t(`${key}_NO_DETAIL`);
+      // Ligne « Arrondi » du bulletin : le net est porté au dinar (net à payer).
+      case 'ARRONDI':
+        return this.t(key, {
+          net:   this.money(rb?.netBeforeRounding ?? 0, cur, 3),
+          toPay: this.money(rb?.netToPay ?? 0, cur, 0) });
       default:
         return calcMode;
     }
@@ -1038,6 +1067,50 @@ export class SimulatorComponent implements OnDestroy {
   readonly gradeSelection      = computed(() => this.selectionOf('grade'));
   readonly disciplineSelection = computed(() => this.selectionOf('discipline'));
   readonly contractSelection   = computed(() => this.selectionOf('contractType'));
+  readonly taxMonthsSelection  = computed(() => this.selectionOf('taxMonths'));
+  readonly payMonthSelection   = computed(() => this.selectionOf('payMonth'));
+  readonly voucherGrossUpSelection = computed(() => this.selectionOf('voucherGrossUp'));
+
+  /** Mois de paie : « non précisé » puis janvier…décembre. */
+  readonly payMonthOptions = computed((): SelectOption[] => {
+    const locale = (this.translate.currentLang() ?? '').startsWith('en') ? 'en-US' : 'fr-FR';
+    const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
+    const options: SelectOption[] = [
+      { value: '', label: this.t('PAYROLL.SIMULATOR.STEP2.PAY_MONTH_NONE') },
+    ];
+    for (let m = 1; m <= 12; m++) {
+      const name = monthName.format(new Date(2026, m - 1, 1));
+      options.push({ value: String(m), label: name.charAt(0).toUpperCase() + name.slice(1) });
+    }
+    return options;
+  });
+
+  readonly voucherGrossUpOptions = computed((): SelectOption[] => [
+    { value: 'EXACT', label: this.t('PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_EXACT') },
+    { value: 'SAGE',  label: this.t('PAYROLL.SIMULATOR.STEP2.VOUCHER_GROSS_UP_SAGE') },
+  ]);
+
+  /**
+   * Période d'imposition : année complète, ou embauche en février…décembre. Embauche en mois m
+   * → 13 − m mois payés dans l'année ; l'IRPP est calculé sur le salaire × ces mois.
+   */
+  readonly taxMonthsOptions = computed((): SelectOption[] => {
+    const locale = (this.translate.currentLang() ?? '').startsWith('en') ? 'en-US' : 'fr-FR';
+    const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
+    const options: SelectOption[] = [
+      { value: '12', label: this.t('PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_FULL_YEAR') },
+    ];
+    for (let m = 2; m <= 12; m++) {
+      options.push({
+        value: String(13 - m),
+        label: this.translate.instant('PAYROLL.SIMULATOR.STEP2.TAX_PERIOD_HIRED_IN', {
+          month: monthName.format(new Date(2026, m - 1, 1)),
+          months: 13 - m,
+        }),
+      });
+    }
+    return options;
+  });
 
   readonly breadcrumbs = computed((): BreadcrumbItem[] => {
     const r = this.result();
@@ -1820,7 +1893,7 @@ export class SimulatorComponent implements OnDestroy {
       inputNet:       mode === 'NET_TO_BRUT'
         ? (hadCustomCurrency ? r.inputAmountOriginal : r.inputNet) : null,
       inputGross:     mode === 'BRUT_TO_NET'
-        ? (hadCustomCurrency ? r.inputAmountOriginal : r.gross) : null,
+        ? (hadCustomCurrency ? r.inputAmountOriginal : typedGross(r)) : null,
       inputCurrency:  hadCustomCurrency ? r.inputCurrency : null,
       candidateLabel: r.candidateLabel ?? '',
       poste:          r.poste ?? '',
@@ -2095,7 +2168,8 @@ export class SimulatorComponent implements OnDestroy {
   /** Lit `formValue()` (signal), pas `form.get(name).value` : les `computed` qui
    *  l'appellent ne se recalculeraient jamais, et un pré-remplissage (« Modifier la
    *  simulation », « Dupliquer ») laisserait les listes sur leur premier état, vide. */
-  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType'): string[] {
+  private selectionOf(name: 'paysId' | 'grade' | 'discipline' | 'contractType' | 'taxMonths'
+                             | 'payMonth' | 'voucherGrossUp'): string[] {
     const v = this.formValue()[name];
     return v === null || v === undefined || v === '' ? [] : [String(v)];
   }
@@ -2204,6 +2278,9 @@ export class SimulatorComponent implements OnDestroy {
       joursTravailes: v.joursTravailes ?? 22,
       isMarried:      v.isMarried ?? false,
       children:       v.children ?? 0,
+      // Sage rule, no setting: full-year tax, the meal voucher balances the net to pay (engine default).
+      voucherDays:    v.voucherDays != null && String(v.voucherDays) !== '' && Number(v.voucherDays) !== 22
+                        ? Number(v.voucherDays) : undefined,
       // The engine treats `null` as "all benefits"; an explicit list is always sent so
       // unticking every box means none rather than all.
       selectedBenefitCodes: Array.from(this.selectedCodes()),

@@ -581,9 +581,11 @@ export class CandidateSimulationDetailComponent {
         const def = defs.get(rb.code);
         return {
           id:       rb.code,
-          code:     (this.isEn() && def?.labelEn) || def?.labelFr || rb.code,
+          code:     (this.isEn() && (def?.labelEn || rb.labelEn)) || def?.labelFr || rb.labelFr || rb.code,
           nature:   this.natureText(rb.nature ?? def?.nature ?? null),
-          calcMode: rb.calcMode === 'FORMULE' ? 'ƒ(x)' : rb.calcMode,
+          calcMode: rb.calcMode === 'FORMULE' ? 'ƒ(x)'
+                  : rb.calcMode === 'NET_GARANTI' ? this.t('PAYROLL.PARAMETER_SETS.CALC_MODE_SHORT.NET_GARANTI')
+                  : rb.calcMode,
           amount:   rb.direction === 'DEBIT' ? -rb.amount : rb.amount,
         };
       });

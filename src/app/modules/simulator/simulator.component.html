@@ -363,11 +363,12 @@
                           placeholder:
                             'PAYROLL.SIMULATOR.STEP2.GROSS_PLACEHOLDER' | translate,
                           hint:
-                            period() === 'YEARLY'
+                            ('PAYROLL.SIMULATOR.STEP2.GROSS_BASE_HINT' | translate) + ' ' +
+                            (period() === 'YEARLY'
                               ? ('PAYROLL.SIMULATOR.STEP2.AMOUNT_HINT_YEARLY'
                                 | translate)
                               : ('PAYROLL.SIMULATOR.STEP2.AMOUNT_HINT_MONTHLY'
-                                | translate),
+                                | translate)),
                         }"
                         [value]="fieldValue('inputGross')"
                         (valueChange)="setFieldValue('inputGross', $event)"
@@ -461,6 +462,20 @@
                     {{ ('PAYROLL.SIMULATOR.STEP2.FAMILY_' + (fam === 'hr' ? 'FROM_HR' : fam === 'loading' ? 'LOADING' : 'UNKNOWN')) | translate }}
                   </p>
                 }
+
+                <!-- Ticket restaurant : règle Sage (aucun réglage) — le brut du TR ramène le net à payer au
+                     net contractuel ; seuls les jours de TR du mois peuvent varier. -->
+                <daf-form-field
+                  [options]="{
+                    label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_LABEL' | translate,
+                    fullWidth: true,
+                    type: 'number',
+                    align: 'end',
+                    hint: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_HINT' | translate,
+                  }"
+                  [value]="fieldValue('voucherDays')"
+                  (valueChange)="setFieldValue('voucherDays', $event)"
+                />
               </div>
             }
 

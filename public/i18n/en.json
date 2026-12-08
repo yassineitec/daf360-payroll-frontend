@@ -648,6 +648,7 @@
         "NET_PLACEHOLDER": "e.g. 2,500",
         "GROSS_LABEL": "{{period}} gross salary",
         "GROSS_PLACEHOLDER": "e.g. 3,800",
+        "GROSS_BASE_HINT": "Base salary (+ the month's variable bonuses), without the country's fixed bonuses (attendance, transport) or meal vouchers: the calculation adds them.",
         "AMOUNT_HINT_YEARLY": "Divided by 12 before calculation; results stay monthly and yearly.",
         "AMOUNT_HINT_MONTHLY": "Results show both the monthly and the yearly figure (× 12).",
         "CURRENCY_LABEL": "Entered currency",
@@ -661,6 +662,22 @@
         "WORKING_DAYS_SUFFIX": "d",
         "IS_MARRIED": "Married",
         "CHILDREN_COUNT": "Number of dependent children",
+        "TAX_PERIOD_LABEL": "Tax period (IRPP)",
+        "TAX_PERIOD_FULL_YEAR": "Full year (12 months)",
+        "TAX_PERIOD_HIRED_IN": "Hired in {{month}} ({{months}} months)",
+        "PAY_MONTH_LABEL": "Pay month",
+        "PAY_MONTH_NONE": "Not specified",
+        "PRIOR_TAXABLE_LABEL": "Taxable paid since January (before this month)",
+        "PRIOR_TAXABLE_HINT": "To match a Sage payslip: pick the pay month and enter the year-to-date amounts before that month, read on the previous payslips: taxable (line 3500), IRPP withheld (line 3600) and CSS withheld (line 3800). Enter 0 for January or a hire this month. The month's IRPP = (tax of the projected year − IRPP already withheld) ÷ months left, as Sage does; the tax period above is then ignored. Without the IRPP withheld, the former method is used.",
+        "PRIOR_IRPP_LABEL": "IRPP already withheld since January",
+        "PRIOR_CSS_LABEL": "CSS already withheld since January",
+        "VOUCHER_GROSS_UP_LABEL": "Meal voucher calculation",
+        "VOUCHER_GROSS_UP_SAGE": "Single pass (198 + tax on 198)",
+        "VOUCHER_GROSS_UP_EXACT": "Exact guaranteed net (as in Sage)",
+        "VOUCHER_GROSS_UP_HINT": "As on the April 2026 Sage payslips: the meal voucher gross is computed so that the employee keeps exactly the net earned after IRPP and CSS. \"Single pass\" only adds the tax due on the net (the employee keeps a little less).",
+        "VOUCHER_DAYS_LABEL": "Meal voucher days",
+        "VOUCHER_DAYS_HINT": "22 = full month (198 DT, 9 DT a day). With fewer days, the voucher withheld (AVANCE TR) is days × 9, as on the Sage payslip.",
+        "TAX_PERIOD_HINT": "For a mid-year hire, the IRPP is computed on the salary of the months paid in the year only, as on the payslip.",
         "FAMILY_FROM_HR": "Family situation taken from the employee's HR file — change it in their file.",
         "FAMILY_LOADING": "Reading the employee's HR file…",
         "FAMILY_UNKNOWN": "HR file unreadable: enter the family situation (the server uses the HR file if it can read it)."
@@ -738,7 +755,10 @@
           "POURCENTAGE_CHARGES_NO_RATE": "Percentage of the contribution base",
           "POURCENTAGE_PLAFONNE": "{{rate}} of gross, capped at {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Capped percentage of gross",
-          "FORMULE": "Formula"
+          "FORMULE": "Formula",
+          "ARRONDI": "Net before rounding {{net}} → net to pay {{toPay}} (to the dinar, as on the Sage payslip)",
+          "NET_GARANTI": "{{net}} net (paid in vouchers, withheld from net pay) · + income tax {{irpp}} + CSS {{css}} · no CNSS",
+          "NET_GARANTI_NO_DETAIL": "Guaranteed net, grossed up"
         }
       },
       "REFERENTIAL": {
@@ -2621,6 +2641,10 @@
         "FORMULE": {
           "LABEL": "Custom expression",
           "DESC": "Free formula: GROSS, CNSS_EE, CHARGES_ER, or another line item's result"
+        },
+        "NET_GARANTI": {
+          "LABEL": "Guaranteed net (grossed up)",
+          "DESC": "E.g. meal vouchers: the net is paid in vouchers, the income tax and CSS it costs are added to gross (no CNSS)"
         }
       },
       "CALC_MODE_SHORT": {
@@ -2629,9 +2653,13 @@
         "POURCENTAGE_BRUT": "% Gross",
         "POURCENTAGE_CHARGES": "% Charges",
         "POURCENTAGE_PLAFONNE": "% Capped",
-        "FORMULE": "Formula"
+        "FORMULE": "Formula",
+        "NET_GARANTI": "Guaranteed net"
       },
       "AMOUNT_LABEL": "Amount ({{period}})",
+      "NET_GARANTI_NET_LABEL": "Guaranteed net (per month)",
+      "NET_GARANTI_HINT": "Gross added to the salary = the amount that leaves this net after the income tax and CSS increase it causes. No CNSS on this gross. The net is paid in vouchers: it is withheld from net pay, which therefore stays unchanged.",
+      "NET_GARANTI_VALUE": "{{net}} guaranteed net",
       "PER_DAY": "per day",
       "PER_MONTH": "per month",
       "RATE_LABEL": "Rate (%)",
