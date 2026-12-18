@@ -14,7 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-engine.service';
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
-import { CurrencyService } from '../../core/currency.service';
+import { CurrencyService, monthKey } from '../../core/currency.service';
 import { EmployeeProfileDetail, HrProfileService, contractTypeLabel } from '../../core/hr-profile.service';
 import { recallEmployee } from './engine-results-employee';
 import { EmployeeConfigService } from '../employee-config/employee-config.service';
@@ -270,32 +270,50 @@ export class EngineResultsComponent {
 
   // ── Devise d'affichage : sélecteur rond du shell, comme la liste /payroll/engine-results ──
   // Sans choix, la devise du pays. Les montants enregistrés restent dans la devise du pays :
-  // seule cette copie d'affichage (`shownResults`) est convertie, au taux du jour.
+  // seule cette copie d'affichage (`shownResults`) est convertie — chaque résultat au taux
+  // mensuel de la finance de SON mois de paie (2026-12-08), comme les pages finance.
   private readonly fx = inject(CurrencyService);
 
-  readonly displayCurrency = computed<string | null>(() => this.fx.display() ?? this.currencyCode());
-
-  /** 1 unité de la devise du pays exprimée dans la devise d'affichage (1 sans conversion). */
-  private readonly fxRate = computed(() => {
-    const from = this.currencyCode(), to = this.displayCurrency();
-    return from && to && from !== to ? this.fx.convert(1, from, to) : 1;
+  /** Devise affichée : le choix du sélecteur si chaque mois affiché a un taux, sinon celle du pays
+   *  (jamais un taux deviné). */
+  readonly displayCurrency = computed<string | null>(() => {
+    const from = this.currencyCode(), pick = this.fx.display();
+    if (!pick) return from;
+    if (!from || pick === from) return pick;
+    return this.results().every(r => this.fx.canConvert(from, pick, monthKey(r.periodYear, r.periodMonth))) ? pick : from;
   });
+
+  /** Au moins un mois converti au taux provisoire : les montants portent « ≈ ». */
+  readonly fxApproximate = computed(() => {
+    const from = this.currencyCode(), to = this.displayCurrency();
+    return !!from && !!to && from !== to
+      && this.results().some(r => this.fx.isApproximate(from, to, monthKey(r.periodYear, r.periodMonth)));
+  });
+
+  /** 1 unité de la devise du pays exprimée dans la devise d'affichage, au mois du résultat. */
+  private fxRateFor(r: RunPayrollResponse): number {
+    const from = this.currencyCode(), to = this.displayCurrency();
+    return from && to && from !== to ? this.fx.convert(1, from, to, monthKey(r.periodYear, r.periodMonth)) : 1;
+  }
 
   /** Résultats tels qu'affichés : tous les montants convertis dans `displayCurrency()`. Les
    *  indicateurs, le tableau, les cartes et le bulletin les lisent ; les exports serveur et la
    *  logique (dernier calcul, filtres) restent sur `results()`. */
   readonly shownResults = computed<RunPayrollResponse[]>(() => {
-    const k = this.fxRate();
-    if (k === 1) return this.results();
-    const m = (v: number | null | undefined) => (v == null ? (v as null) : v * k);
-    return this.results().map(r => ({
+    const from = this.currencyCode(), to = this.displayCurrency();
+    if (!from || !to || from === to) return this.results();
+    return this.results().map(r => {
+      const k = this.fxRateFor(r);
+      const m = (v: number | null | undefined) => (v == null ? (v as null) : v * k);
+      return {
       ...r,
       strate1: m(r.strate1), strate2: m(r.strate2), strate3: m(r.strate3),
       strate4: m(r.strate4), strate5: m(r.strate5),
       aggregateGross: m(r.aggregateGross), aggregateEmployerCharges: m(r.aggregateEmployerCharges),
       aggregateNet: m(r.aggregateNet), aggregateIrpp: m(r.aggregateIrpp), loadedCost: m(r.loadedCost),
       rubriqueDetails: (r.rubriqueDetails ?? []).map(d => ({ ...d, amount: d.amount * k, assiette: m(d.assiette) })),
-    }));
+      };
+    });
   });
 
   /** Montant formaté, dans la devise quand on la connaît (« 959,840 TND »). */
@@ -303,7 +321,8 @@ export class EngineResultsComponent {
     if (v == null) return '—';
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
     const currency = this.displayCurrency();
-    return new Intl.NumberFormat(locale, {
+    // « ≈ » : au moins un mois converti au taux mensuel provisoire.
+    return (this.fxApproximate() ? '≈ ' : '') + new Intl.NumberFormat(locale, {
       ...(currency ? { style: 'currency', currency } : {}),
       minimumFractionDigits: 2, maximumFractionDigits: 2,
     }).format(v);

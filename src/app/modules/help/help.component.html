@@ -9,9 +9,11 @@
      The collapsible rows inside the FAQ / documentation cards stay hand-made:
      daf-accordion-card models a stage with a state (accent stripe, status pill), too
      heavy for a question and its answer. -->
-<daf-page>
+<daf-page [breadcrumbs]="true">
 
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'GUIDE.HELP_CENTER' | translate"
     [subtitle]="'GUIDE.CENTER.SUBTITLE' | translate">
     <ng-container pageActions>

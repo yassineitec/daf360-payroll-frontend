@@ -29,7 +29,6 @@ import {
 } from '@khalilrebhiitec/daf360';
 import {
   PayrollApiService,
-  type FxRateDto,
   type PaysDto,
   type SimulationListItemDto,
   type SimulationPageDto,
@@ -37,7 +36,7 @@ import {
 import { HrProfileService, type HrContractType } from '../../core/hr-profile.service';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
-import { CurrencyService } from '../../core/currency.service';
+import { CurrencyService, monthOfDate } from '../../core/currency.service';
 import { NotificationService } from '../../core/notification.service';
 import { readBlobError, saveBlob } from '../../shared/blob-download';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
@@ -173,11 +172,6 @@ export class SimulatorListComponent implements OnInit {
   }
 
   private readonly paysList      = signal<PaysDto[]>([]);
-  /** Payroll's own cache of finance's `RATE_EUR_*` rows (same source `IndividualSimulationService`
-   *  used server-side) — deliberately NOT `CurrencyService`'s live market rate, same reasoning as
-   *  `simulator.component.ts`'s `fxRateMap`: a different rate provider on the same round-trip would
-   *  drift the figure on display. */
-  private readonly fxRates       = signal<FxRateDto[]>([]);
   private readonly contractTypes = signal<HrContractType[]>([]);
   readonly exportingId = signal<number | null>(null);
 
@@ -212,10 +206,6 @@ export class SimulatorListComponent implements OnInit {
       this.pageSize.set(s.pageSize);
       this.viewMode.set(s.viewMode ?? 'grid');
     }
-
-    this.api.getFxRates()
-      .pipe(catchError(() => of([] as FxRateDto[])))
-      .subscribe(rates => this.fxRates.set(rates));
 
     this.api.listPayrollPays()
       .pipe(catchError(() => of([] as PaysDto[])))
@@ -422,25 +412,22 @@ export class SimulatorListComponent implements OnInit {
    *  underlying data is never touched, only how it's displayed. */
   readonly displayCurrency = computed(() => this.currencySvc.display());
 
-  /** Rate-to-EUR map built from `fxRates` -- deliberately the same payroll-cached finance rate
-   *  `IndividualSimulationService` used server-side, not `CurrencyService`'s own live market
-   *  rate (see `simulator.component.ts`'s identical `fxRateMap` for why: two different rate
-   *  providers on the same round-trip would drift the figure on display). */
-  readonly fxRateMap = computed<Record<string, number>>(() => {
-    const map: Record<string, number> = { EUR: 1 };
-    for (const r of this.fxRates()) map[r.currencyCode] = r.rateToEur;
-    return map;
-  });
-
-  /** What to actually label amounts with: the display pick when one is active and convertible,
-   *  the real native currency otherwise. */
-  readonly effectiveCurrency = computed(() => {
+  /** Devise des montants affichés : le choix du shell s'il a un taux mensuel (finance, via
+   *  `CurrencyService`) pour `month`, sinon la devise réelle. `month` (« 2026-03 ») = mois de
+   *  création de la simulation enregistrée ; absent = mois en cours (tuiles de synthèse, qui
+   *  mélangent plusieurs simulations). */
+  effectiveCurrency(month?: string | null): string {
     const display = this.displayCurrency();
     const trueCurrency = this.currency();
     if (!display || display === trueCurrency) return trueCurrency;
-    const rates = this.fxRateMap();
-    return rates[trueCurrency] != null && rates[display] != null ? display : trueCurrency;
-  });
+    return this.currencySvc.canConvert(trueCurrency, display, month) ? display : trueCurrency;
+  }
+
+  /** « ≈ » quand la conversion de `month` repose sur un taux provisoire. */
+  private approxPrefix(month?: string | null): string {
+    const from = this.currency(), to = this.effectiveCurrency(month);
+    return from && to !== from && this.currencySvc.isApproximate(from, to, month) ? '≈ ' : '';
+  }
 
   private readonly summary = computed(() => this.pageData()?.summary ?? null);
 
@@ -475,7 +462,10 @@ export class SimulatorListComponent implements OnInit {
     const cur = this.currency();
     return s.minLoadedCost === s.maxLoadedCost
       ? this.money(s.minLoadedCost, 0, cur)
-      : `${this.money(s.minLoadedCost, 0)} – ${this.money(s.maxLoadedCost, 0, cur)}`;
+      // Le minimum est converti comme le maximum ; unité et « ≈ » une seule fois pour la fourchette.
+      : `${this.money(s.maxLoadedCost, 0, cur).startsWith('≈ ') ? '≈ ' : ''}${
+          this.money(s.minLoadedCost, 0, cur, false).replace(/^≈ /, '')} – ${
+          this.money(s.maxLoadedCost, 0, cur).replace(/^≈ /, '')}`;
   });
   readonly kpiCostAvg = computed((): MetricDelta | null => {
     const avg = this.summary()?.avgLoadedCost;
@@ -573,7 +563,10 @@ export class SimulatorListComponent implements OnInit {
 
   readonly rows = computed((): TableRow[] => {
     const currency = this.currency();
-    return this.rowsData().map(r => ({
+    return this.rowsData().map(r => {
+      // Simulation enregistrée : taux mensuel de son mois de création.
+      const month = monthOfDate(r.simulatedAt);
+      return {
       id:           r.id,
       simulatedAt:  r.simulatedAt,
       subject:      this.subjectLabel(r),
@@ -583,9 +576,9 @@ export class SimulatorListComponent implements OnInit {
         label: this.t(`PAYROLL.SIMULATOR.MODE.${r.mode === 'BRUT_TO_NET' ? 'BRUT_TO_NET' : 'NET_TO_BRUT'}`),
         options: { variant: r.mode === 'BRUT_TO_NET' ? 'secondary' : 'primary', size: 'sm' },
       } satisfies BadgeCell,
-      gross:        this.money(r.gross, 0, currency),
-      net:          this.money(r.netPaid, 0, currency),
-      loadedCost:   this.money(r.loadedCost, 0, currency),
+      gross:        this.money(r.gross, 0, currency, true, month),
+      net:          this.money(r.netPaid, 0, currency, true, month),
+      loadedCost:   this.money(r.loadedCost, 0, currency, true, month),
       costNetRatio: r.costNetRatio,
       convergence: {
         label: this.t(r.convergenceOk === false
@@ -594,7 +587,8 @@ export class SimulatorListComponent implements OnInit {
         options: { variant: r.convergenceOk === false ? 'warning' : 'success', size: 'sm', dot: true },
       } satisfies BadgeCell,
       author:       r.simulatedByName || '—',
-    }));
+      };
+    });
   });
 
   readonly tableConfig = computed((): TableConfig => ({
@@ -623,9 +617,11 @@ export class SimulatorListComponent implements OnInit {
 
   readonly cards = computed(() => {
     const currency = this.currency();
-    const unit = this.effectiveCurrency();
     const dateFmt = new Intl.DateTimeFormat(this.numberLocale(), { dateStyle: 'short', timeStyle: 'short' });
     return this.rowsData().map(r => {
+      // Simulation enregistrée : taux mensuel de son mois de création.
+      const month = monthOfDate(r.simulatedAt);
+      const unit = this.effectiveCurrency(month);
       const subject = this.subjectLabel(r);
       const actions: EntityCardAction[] = [];
       if (this.canCreate()) {
@@ -653,9 +649,9 @@ export class SimulatorListComponent implements OnInit {
           },
           metricsColumns: 2,
           metrics: [
-            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.GROSS'), value: this.money(r.gross, 0, currency, false), unit },
-            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.NET'), value: this.money(r.netPaid, 0, currency, false), unit },
-            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.LOADED_COST'), value: this.money(r.loadedCost, 0, currency, false), unit },
+            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.GROSS'), value: this.money(r.gross, 0, currency, false, month), unit },
+            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.NET'), value: this.money(r.netPaid, 0, currency, false, month), unit },
+            { label: this.t('PAYROLL.SIMULATOR.LIST.COL.LOADED_COST'), value: this.money(r.loadedCost, 0, currency, false, month), unit },
             { label: this.t('PAYROLL.SIMULATOR.LIST.COL.RATIO'),
               value: r.costNetRatio == null ? '—' : `× ${this.money(r.costNetRatio, 2)}` },
           ],
@@ -713,25 +709,24 @@ export class SimulatorListComponent implements OnInit {
    *  `simulator.component.ts`'s own `money()`. `embedUnit=false` returns the converted number
    *  alone (for card metrics, which show the unit in their own separate `unit:` slot and would
    *  otherwise display it twice). */
-  private money(value: number | null | undefined, decimals: number, currency = '', embedUnit = true): string {
+  private money(value: number | null | undefined, decimals: number, currency = '', embedUnit = true,
+                month?: string | null): string {
     if (value == null || Number.isNaN(value)) return '—';
     let amount = value;
     let shown = currency;
+    let prefix = '';
     if (currency && currency === this.currency()) {
-      const display = this.displayCurrency();
-      shown = this.effectiveCurrency();
-      if (display && display !== currency) {
-        const rates = this.fxRateMap();
-        const fromRate = rates[currency];
-        const toRate = rates[display];
-        if (fromRate != null && toRate != null) {
-          amount = value * fromRate / toRate;
-        }
+      // Taux mensuel finance de `month` (mois de création de la simulation ; absent = mois en
+      // cours), « ≈ » si ce taux est provisoire.
+      shown = this.effectiveCurrency(month);
+      if (shown !== currency) {
+        amount = this.currencySvc.convert(value, currency, shown, month);
+        prefix = this.approxPrefix(month);
       }
     }
     const s = new Intl.NumberFormat(this.numberLocale(), {
       minimumFractionDigits: decimals, maximumFractionDigits: decimals,
     }).format(amount);
-    return embedUnit && shown ? `${s} ${shown}` : s;
+    return prefix + (embedUnit && shown ? `${s} ${shown}` : s);
   }
 }

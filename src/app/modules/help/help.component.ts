@@ -8,7 +8,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, FormFieldComponent, ModalService, PageComponent,
   PageHeaderComponent, SectionCardComponent, SelectComponent, SelectOption, StatusBadgeComponent,
-  TabItem, TabsComponent, tabParam,
+  TabItem, TabsComponent, tabParam, BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../../core/user.store';
 import { GUIDE_PAGES, GuidePageDef, helpTabOf } from '../../shared/guide/guide-pages';
@@ -94,6 +94,20 @@ export class HelpComponent {
       icon: p.icon,
     }));
   });
+
+  /** Centre d'aide › onglet actif. Le titre (sans lien → bouton de la lib) ramène au premier. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('GUIDE.HELP_CENTER') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   /** The active tab's guides: its own page first, then its sub-pages. */
   readonly guides = computed(() => {

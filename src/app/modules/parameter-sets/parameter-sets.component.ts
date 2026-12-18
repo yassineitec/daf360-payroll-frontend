@@ -2,6 +2,8 @@ import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
+import { CountryPickerService } from '../../core/country-picker.service';
+import { forkJoin, of, catchError } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -408,6 +410,48 @@ export class ParameterSetsComponent implements OnInit {
     const own = this.userStore.currentUser()?.paysId ?? null;
     return this.canSwitchPays() ? flagEntity(this.headerPays(), own) : own;
   });
+  /** Pays du sélecteur de la barre (périmètre du rôle) — ce que « Tous les pays » recouvre. */
+  private readonly countryPicker = inject(CountryPickerService);
+
+  /**
+   * Les pays dont la liste « Jeux de paramètres » AFFICHE les jeux (les autres sections et le
+   * formulaire de création gardent UNE entité, `flagPaysId` / `listPaysId`) :
+   * - un ou plusieurs drapeaux cochés → exactement ces pays ;
+   * - aucun (« Tous les pays ») → tous les pays du sélecteur ;
+   * - en attendant cette liste, ou sans droit de changer d'entité → l'entité `listPaysId`.
+   */
+  readonly listPaysIds = computed<number[]>(() => {
+    const own = this.listPaysId() ?? this.flagPaysId();
+    if (!this.canSwitchPays()) return own ? [own] : [];
+    const flags = (this.headerPays() ?? '').split(',')
+      .map(Number).filter(id => Number.isInteger(id) && id > 0);
+    if (flags.length) return flags;
+    const all = [...new Set(this.countryPicker.countries().map(c => Number(c.id)))]
+      .filter(id => Number.isInteger(id) && id > 0).sort((a, b) => a - b);
+    if (all.length) return all;
+    return own ? [own] : [];
+  });
+
+  /** Plusieurs pays affichés : une colonne « Pays » dans la liste des jeux. */
+  readonly multiPaysList = computed(() => this.listPaysIds().length > 1);
+
+  /** Libellé d'un pays (référentiel de la paie, langue courante). */
+  paysName(id: number | null | undefined): string {
+    const p = this.paysList().find(x => x.id === id);
+    return p ? this.paysNames.name(p.id, p.frenchLabel) : (id != null ? `#${id}` : '');
+  }
+
+  private lastListPaysKey: string | null = null;
+  /** Drapeaux changés sans changer d'entité (ex. « Tous » → Égypte + Tunisie) : liste rechargée. */
+  private readonly followListPays = effect(() => {
+    const key = this.listPaysIds().join(',');
+    untracked(() => {
+      if (!this.flagsReady || key === this.lastListPaysKey) return;
+      this.lastListPaysKey = key;   // posée par ngOnInit au premier chargement
+      this.load();
+    });
+  });
+
   private flagsReady = false;
   /** Entité des drapeaux au dernier passage — un lien `?pays=` n'est pas écrasé au démarrage. */
   private lastFlagId: number | null = null;
@@ -489,8 +533,10 @@ export class ParameterSetsComponent implements OnInit {
     const initialPays = urlPays > 0 && (this.openSetId() != null || !flagPays) ? urlPays : flagPays;
     this.lastFlagId = this.flagPaysId();
     this.flagsReady = true;
+    this.countryPicker.load();   // pays du sélecteur (« Tous les pays »), appel unique
     if (initialPays) {
       this.setListPays(initialPays);
+      this.lastListPaysKey = this.listPaysIds().join(',');
       this.load();
       // Formulaire de création pré-rempli avec le même pays (avant : vide, alors que
       // l'adresse le portait déjà) — déclenche le chargement de ses contrats et des règles
@@ -615,9 +661,15 @@ export class ParameterSetsComponent implements OnInit {
     return [
       { label: this.t('PAYROLL.ADMIN_HOME.TITLE') },
       { label: this.t(this.currentSectionLabelKey()) },
-      ...(this.activeTab() === 'list' && ps ? [{ label: this.itemTitle(ps) }] : []),
+      ...(this.activeTab() === 'list' && ps ? [{ label: this.itemTitle(ps) }, ...this.detailTabCrumb()] : []),
     ];
   });
+
+  /** Détail d'un jeu : dernier fil = onglet daf-tabs actif (Charges, Rubriques…). */
+  private detailTabCrumb(): BreadcrumbItem[] {
+    const tab = this.detailTabs().find(t => t.id === this.detailTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
 
   /** 1er maillon → accueil en cartes ; 2e → liste des règles (depuis la page détail d'un jeu
    *  ou depuis la création). */
@@ -625,6 +677,8 @@ export class ParameterSetsComponent implements OnInit {
     const index = this.breadcrumbs().findIndex(c => c.label === crumb.label);
     if (index === 0) this.goHome();
     else if (index === 1) this.activeTab() === 'create' ? this.openRulesList() : this.closeSet();
+    // 3e maillon (nom du jeu, quand l'onglet suit) → premier onglet du détail.
+    else if (index === 2) this.detailTab.set(this.detailTabs()[0]?.id ?? 'charges');
   }
 
   /** « + Nouvelles règles » de la liste → la section de création. */
@@ -682,7 +736,8 @@ export class ParameterSetsComponent implements OnInit {
     return this.paramSets().filter(ps => {
       const matchesQuery = !query
         || String(ps.fiscalYear).includes(query)
-        || String(ps.version).includes(query);
+        || String(ps.version).includes(query)
+        || (this.multiPaysList() && this.paysName(ps.paysId).toLowerCase().includes(query));
       const matchesStatus = !status || ps.status === status;
       const matchesApproval = !approval
         || (approval === 'HR' && ps.approvedByHr != null)
@@ -760,6 +815,10 @@ export class ParameterSetsComponent implements OnInit {
   // ── Liste des jeux : tableau paginé, comme les sections de /rh/admin ─────────
   readonly setColumns = computed<TableColumn[]>(() => [
     { key: 'version',   label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_VERSION'), sortable: true },
+    // Plusieurs pays affichés (« Tous les pays » ou plusieurs drapeaux) : le pays de chaque jeu.
+    ...(this.multiPaysList()
+      ? [{ key: 'pays', label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_PAYS'), sortable: true }]
+      : []),
     { key: 'status',    label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_STATUS'), type: 'badge', sortable: true },
     { key: 'charges',   label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_CHARGES'), type: 'number', sortable: true },
     { key: 'rubriques', label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_RUBRIQUES'), type: 'number', sortable: true },
@@ -780,6 +839,7 @@ export class ParameterSetsComponent implements OnInit {
     this.filteredParamSets().map(ps => ({
       id: ps.id,
       version: this.itemTitle(ps),
+      pays: this.paysName(ps.paysId),
       status: {
         label: this.statusLabel(ps),
         options: { variant: SET_STATUS_VARIANT[ps.status] ?? 'neutral', size: 'sm', dot: true },
@@ -1265,30 +1325,50 @@ export class ParameterSetsComponent implements OnInit {
   }
 
   // ── Data loading ──────────────────────────────────────────────────────────
+  /** Incrémenté à chaque chargement : la réponse d'une sélection de drapeaux dépassée est ignorée. */
+  private loadSeq = 0;
+
+  /**
+   * Jeux de tous les pays affichés (`listPaysIds`), un appel par pays. Un jeu ouvert par un
+   * lien partagé (`?set=` + `?pays=`) reste trouvable même si son pays n'est pas coché.
+   */
   load(): void {
     const paysId = this.filterForm.get('paysId')?.value;
-    if (!paysId) {
+    const ids = [...this.listPaysIds()];
+    if (paysId && this.openSetId() != null && !ids.includes(paysId)) ids.push(paysId);
+    if (!ids.length) {
       // Pays retiré du filtre : l'onglet revient à son état vide (KPI à 0, liste vide).
       this.paramSets.set([]);
       return;
     }
+    const seq = ++this.loadSeq;
     this.loading.set(true);
-    this.hr.getContractTypes(paysId).subscribe(types => {
-      this.contractTypes.set(types);
-    });
-    this.api.listParameterSets(paysId).subscribe({
-      next: ps => {
-        this.paramSets.set(ps);
-        this.loading.set(false);
-        this.firstLoad.set(false);
-      },
-      error: err => {
-        this.notification.error(err?.error?.message ?? this.t('PAYROLL.PARAMETER_SETS.ERROR_GENERIC'));
-        this.loading.set(false);
-        this.firstLoad.set(false);
-      },
+    let failed = false;
+    forkJoin(ids.map(id => this.api.listParameterSets(id).pipe(catchError(err => {
+      failed = true;
+      this.notification.error(err?.error?.message ?? this.t('PAYROLL.PARAMETER_SETS.ERROR_GENERIC'));
+      return of([] as ParameterSetDto[]);
+    })))).subscribe(lists => {
+      if (seq !== this.loadSeq) return;
+      // Un pays en échec ne vide pas la liste des autres ; tout en échec garde l'ancienne.
+      if (!failed || lists.some(l => l.length)) this.paramSets.set(lists.flat());
+      this.loading.set(false);
+      this.firstLoad.set(false);
     });
   }
+
+  /** Types de contrat (éditeur de rubriques) : ceux du pays du jeu ouvert, sinon de l'entité. */
+  private contractTypesPays: number | null = null;
+  private readonly followContractTypesPays = effect(() => {
+    const paysId = this.detailSet()?.paysId ?? this.listPaysId();
+    untracked(() => {
+      if (!paysId || paysId === this.contractTypesPays) return;
+      this.contractTypesPays = paysId;
+      this.hr.getContractTypes(paysId).subscribe(types => {
+        if (this.contractTypesPays === paysId) this.contractTypes.set(types);
+      });
+    });
+  });
 
   itemTitle(ps: ParameterSetDto): string {
     return `v${ps.version} — ${ps.fiscalYear}`;

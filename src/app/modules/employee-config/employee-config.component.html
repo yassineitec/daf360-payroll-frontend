@@ -11,7 +11,8 @@
         size="md"
         [title]="employeeName()"
         [titleWrap]="true"
-        [breadcrumbs]="breadcrumbs()" />
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)" />
 
       <app-employee-details-card data-guide="ec-detail-card"
         [name]="employeeName()" [employee]="employee()" [profile]="profile()" [loading]="profileLoading()" />

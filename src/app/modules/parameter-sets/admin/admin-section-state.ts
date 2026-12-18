@@ -1,14 +1,5 @@
 import { Injectable, WritableSignal, effect, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
-
-/**
- * Zone où les filtres des sections survivent : `/payroll/admin` (avec ou sans `?tab=` /
- * `?set=`) et « Salaires des collaborateurs » (`employee-config`, sa liste et ses fiches),
- * carte de cette même administration dont le fil d'Ariane y ramène. Sans préfixe fixe,
- * pour valoir sous le shell comme en app servie seule.
- */
-const ADMIN_ZONE = /\/(admin|employee-config(\/\d+)?)$/;
+import { clearOnModuleExit } from '../../../core/module-zone';
 
 /**
  * Mémoire des filtres des sections de `/payroll/admin`, une entrée par section (clé libre,
@@ -18,19 +9,14 @@ const ADMIN_ZONE = /\/(admin|employee-config(\/\d+)?)$/;
  * l'accueil : sans cette mémoire, ses filtres repartaient de zéro à chaque fois.
  *
  * Volontairement en mémoire seulement : un rechargement (F5) repart de sections propres, et
- * quitter l'administration efface tout.
+ * quitter le module Paie efface tout.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminSectionStateService {
   private readonly state = new Map<string, Record<string, unknown>>();
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!ADMIN_ZONE.test(path)) this.state.clear();
-      });
+    clearOnModuleExit(() => { this.state.clear(); });
   }
 
   save(key: string, values: Record<string, unknown>): void {

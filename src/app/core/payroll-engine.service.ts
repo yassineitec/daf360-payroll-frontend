@@ -97,6 +97,8 @@ export interface ResultsScope {
   from?: string | null;
   to?: string | null;
   employeeIds?: number[] | null;
+  /** Devise des totaux : le serveur convertit chaque mois au taux mensuel de la finance. */
+  currency?: string | null;
 }
 
 function scopeParams(scope: ResultsScope): HttpParams {
@@ -104,6 +106,7 @@ function scopeParams(scope: ResultsScope): HttpParams {
   if (scope.from) params = params.set('from', scope.from);
   if (scope.to) params = params.set('to', scope.to);
   if (scope.employeeIds?.length) params = params.set('employeeIds', scope.employeeIds.join(','));
+  if (scope.currency) params = params.set('currency', scope.currency);
   return params;
 }
 
@@ -118,6 +121,11 @@ export interface PayrollResultsSummaryDto {
   totalLoadedCost: number;
   convergenceFailures: number;
   lastCalculatedAt: string | null;
+  /** Devise des totaux quand le serveur les a convertis (`currency`), chaque mois à son taux
+   *  mensuel ; nul = totaux dans `currencyCode`. */
+  convertedCurrency?: string | null;
+  /** Au moins un taux mensuel provisoire (≈). */
+  fxApproximate?: boolean;
 }
 
 export interface RunPayrollResponse {

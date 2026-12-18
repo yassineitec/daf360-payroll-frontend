@@ -496,9 +496,18 @@ export interface PaysDto {
   devise: string;
 }
 
+/** `GET /ref/fx-rates?month=` — taux mensuels de la finance (copie paie), 1 code = `rateToEur` EUR. */
 export interface FxRateDto {
   currencyCode: string;
+  /** Taux moyen du mois (flux). */
   rateToEur: number;
+  /** Taux moyen provisoire (≈ : ni gelé ni confirmé, ou emprunté à un autre mois). */
+  approximate?: boolean;
+  /** Taux de fin de mois (soldes), nul si la finance n'en a pas. */
+  monthEndRateToEur?: number | null;
+  monthEndApproximate?: boolean;
+  /** Mois des taux, « 2026-03 ». */
+  month?: string;
 }
 
 /** `payroll_countries` — la configuration du moteur par pays (`GET /admin/countries`). */
@@ -761,8 +770,10 @@ export class PayrollApiService {
     return this.http.get<ParameterSetDto>(`${this.base}/parameter-sets/active`, { params });
   }
 
-  getFxRates(): Observable<FxRateDto[]> {
-    return this.http.get<FxRateDto[]>(`${this.base}/ref/fx-rates`);
+  /** Taux mensuels de `month` (« 2026-03 ») ; sans mois, le mois en cours. */
+  getFxRates(month?: string | null): Observable<FxRateDto[]> {
+    const params = month ? new HttpParams().set('month', month) : undefined;
+    return this.http.get<FxRateDto[]>(`${this.base}/ref/fx-rates`, params ? { params } : {});
   }
 
   createParameterSet(req: Partial<ParameterSetDto>): Observable<ParameterSetDto> {

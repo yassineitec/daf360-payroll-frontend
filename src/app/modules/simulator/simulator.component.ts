@@ -473,20 +473,6 @@ export class SimulatorComponent implements OnDestroy {
    *  the engine's output itself is never touched, only how it's displayed. */
   readonly displayCurrency = computed(() => this.currencySvc.display());
 
-  /**
-   * Rate-to-EUR map built from `fxRates` (payroll's own cache of finance's `RATE_EUR_*`,
-   * the exact same table `IndividualSimulationService` used server-side to convert
-   * whatever was typed into the working currency). Deliberately NOT `CurrencyService`'s
-   * live market rate: that's a different provider than finance's admin-maintained rate,
-   * so converting a result back through it drifted a 462 TND entry to 464,31 TND on
-   * display — round-tripping through the same rate the backend used is lossless.
-   */
-  readonly fxRateMap = computed<Record<string, number>>(() => {
-    const map: Record<string, number> = { EUR: 1 };
-    for (const r of this.fxRates()) map[r.currencyCode] = r.rateToEur;
-    return map;
-  });
-
   /** The field's current currency: what's explicitly selected, or the country's REAL
    *  currency when nothing has been chosen yet — its native currency when it has one (see
    *  `nativeCurrencyForCurrentPays`; Tunisia's amounts are always entered in TND even though
@@ -1061,8 +1047,20 @@ export class SimulatorComponent implements OnDestroy {
           ? this.t('PAYROLL.SIMULATOR.BREADCRUMB_RESULT', { id: r.id })
           : this.t('PAYROLL.SIMULATOR.BREADCRUMB_NEW'),
       },
+      // Fiche résultat : dernier fil = onglet daf-tabs actif ; « Simulation n° X » (sans lien
+      // → bouton de la lib) ramène à la vue d'ensemble via onCrumb.
+      ...(this.resultView() && r ? this.resultTabCrumb() : []),
     ];
   });
+
+  private resultTabCrumb(): BreadcrumbItem[] {
+    const tab = this.resultTabs().find(t => t.id === this.currentTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set('overview');
+  }
 
   /**
    * Titre de page. Formulaire : « Nouvelle simulation ». Fiche : QUI est simulé, comme
@@ -2132,25 +2130,24 @@ export class SimulatorComponent implements OnDestroy {
     if (value == null || Number.isNaN(value)) return '—';
     let amount = value;
     let shown = currency;
+    let prefix = '';
     if (currency && currency === this.currency()) {
       const trueCurrency = this.nativeCurrencyForCurrentPays() ?? currency;
       const display = this.displayCurrency() ?? trueCurrency;
       shown = trueCurrency;
-      if (display !== trueCurrency) {
-        const rates = this.fxRateMap();
-        const fromRate = rates[trueCurrency];
-        const toRate = rates[display];
-        if (fromRate != null && toRate != null) {
-          amount = value * fromRate / toRate;
-          shown = display;
-        }
+      // Taux mensuel finance du mois en cours (une simulation se calcule toujours au mois en
+      // cours, comme côté serveur), via CurrencyService : « ≈ » si ce taux est provisoire.
+      if (display !== trueCurrency && this.currencySvc.canConvert(trueCurrency, display)) {
+        amount = this.currencySvc.convert(value, trueCurrency, display);
+        shown = display;
+        prefix = this.currencySvc.isApproximate(trueCurrency, display) ? '≈ ' : '';
       }
     }
     const formatted = new Intl.NumberFormat(this.numberLocale(), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     }).format(amount);
-    return shown ? `${formatted} ${shown}` : formatted;
+    return prefix + (shown ? `${formatted} ${shown}` : formatted);
   }
 
   /** Mirrors the backend's FxEntryConversionService.NATIVE_CURRENCY_BY_PAYS_ID: countries

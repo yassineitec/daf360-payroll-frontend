@@ -25,8 +25,9 @@ import { PaysNamesService } from '../../../core/pays-names.service';
 import { flagDataUri } from '../../../shared/country-flags';
 /**
  * Section « Pays de paie » de l'administration paie : la configuration du moteur par pays
- * (`payroll_countries`) — devise, premier mois de l'exercice, sources de taux de change,
- * pays actif ou non. Un pays absent ou inactif ici n'a ni rubriques moteur ni calcul.
+ * (`payroll_countries`) — devise, premier mois de l'exercice, pays actif ou non. Les taux de
+ * change ne se saisissent plus ici (2026-12-08) : la paie utilise les taux mensuels de la
+ * finance (Administration → Taux de change), comme les pages finance. Un pays absent ou inactif ici n'a ni rubriques moteur ni calcul.
  *
  * Lecture pour tous ceux qui voient la carte ; ajout et modification avec
  * `PAYROLL_MANAGE_COUNTRIES` (ou super-admin), dans le périmètre pays de l'utilisateur —
@@ -122,27 +123,6 @@ import { flagDataUri } from '../../../shared/country-flags';
                 hint: ('PAYROLL.ADMIN_HOME.COUNTRIES.CURRENCY_MANAGED_ELSEWHERE' | translate)
               }" />
           }
-          <daf-form-field
-            [value]="form().eurRate"
-            (valueChange)="patch({ eurRate: numOrNull($event) })"
-            [options]="{
-              label: ('PAYROLL.ADMIN_HOME.COUNTRIES.COL_EUR_RATE' | translate), type: 'number', align: 'end', fullWidth: true,
-              hint: ('PAYROLL.ADMIN_HOME.COUNTRIES.EUR_RATE_HINT' | translate)
-            }" />
-          <daf-form-field
-            [value]="form().usdRate"
-            (valueChange)="patch({ usdRate: numOrNull($event) })"
-            [options]="{
-              label: ('PAYROLL.ADMIN_HOME.COUNTRIES.COL_USD_RATE' | translate), type: 'number', align: 'end', fullWidth: true,
-              hint: ('PAYROLL.ADMIN_HOME.COUNTRIES.USD_RATE_HINT' | translate)
-            }" />
-          <daf-form-field
-            [value]="form().chfRate"
-            (valueChange)="patch({ chfRate: numOrNull($event) })"
-            [options]="{
-              label: ('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CHF_RATE' | translate), type: 'number', align: 'end', fullWidth: true,
-              hint: ('PAYROLL.ADMIN_HOME.COUNTRIES.CHF_RATE_HINT' | translate)
-            }" />
           <daf-select
             [options]="monthOptions()"
             [selected]="['' + form().fiscalYearStartMonth]"
@@ -154,14 +134,8 @@ import { flagDataUri } from '../../../shared/country-flags';
             [config]="{ label: ('PAYROLL.ADMIN_HOME.COUNTRIES.COL_STATE' | translate), required: true, fullWidth: true }"
             (selectedChange)="patch({ active: $event[0] === 'active' })" />
         </div>
-        <daf-form-field
-          [value]="form().forexApiSources ?? ''"
-          (valueChange)="patch({ forexApiSources: text($event) || null })"
-          [options]="{
-            label: ('PAYROLL.ADMIN_HOME.COUNTRIES.COL_FOREX' | translate), type: 'textarea', rows: 5, fullWidth: true,
-            placeholder: forexPlaceholder,
-            hint: ('PAYROLL.ADMIN_HOME.COUNTRIES.FOREX_HINT' | translate)
-          }" />
+        <!-- Taux de change : plus de saisie par pays, les taux mensuels de la finance font foi. -->
+        <daf-field-message [hint]="'PAYROLL.ADMIN_HOME.COUNTRIES.RATES_FROM_FINANCE' | translate" />
         @if (form().active === false && editing()?.active) {
           <daf-field-message [hint]="'PAYROLL.ADMIN_HOME.COUNTRIES.DEACTIVATE_WARNING' | translate" />
         }
@@ -209,9 +183,6 @@ export class PayrollCountriesAdminComponent implements OnInit {
   readonly form    = signal<SavePayrollCountryRequest>(blankCountry());
   readonly error   = signal<string | null>(null);
 
-  /** Exemple de sources de change — JSON valide, recopiable tel quel. */
-  readonly forexPlaceholder = '[{"name":"BCT","url":"https://…"}]';
-
   private t(key: string, params?: Record<string, unknown>): string {
     this.translate.currentLang();
     return this.translate.instant(key, params);
@@ -257,7 +228,6 @@ export class PayrollCountriesAdminComponent implements OnInit {
         name: 'currency', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CURRENCY'), type: 'select', placeholder: all,
         options: this.currencies().map(c => ({ value: c, label: c })),
       },
-      { name: 'forex', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.FILTER_NO_FOREX'), type: 'checkbox' },
     ];
   });
 
@@ -272,18 +242,15 @@ export class PayrollCountriesAdminComponent implements OnInit {
     initialValues: {
       state:    seedSelect(this.filters(), 'state'),
       currency: seedSelect(this.filters(), 'currency'),
-      forex:    this.filters()['forex'] === true,
     },
   }));
 
   readonly columns = computed<TableColumn[]>(() => [
     { key: 'pays',     label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_PAYS'), sortable: true },
     { key: 'currency', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CURRENCY'), sortable: true },
-    // Mois écrit en toutes lettres et nombre de sources en texte : triés sur leur valeur.
+    // Mois écrit en toutes lettres : trié sur sa valeur.
     { key: 'fiscal',   label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_FISCAL_START'), sortable: true,
       sortAccessor: row => (row['_source'] as PayrollCountryDto).fiscalYearStartMonth },
-    { key: 'forex',    label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_FOREX'), sortable: true,
-      sortAccessor: row => forexCount((row['_source'] as PayrollCountryDto).forexApiSources) },
     { key: 'state',    label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_STATE'), type: 'badge', sortable: true },
     { key: 'created',  label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CREATED'), type: 'date', format: { dateStyle: 'short' }, sortable: true },
   ]);
@@ -292,23 +259,17 @@ export class PayrollCountriesAdminComponent implements OnInit {
     const q = this.search().trim().toLowerCase();
     const state = pickValue(this.filters(), 'state');
     const currency = pickValue(this.filters(), 'currency');
-    const noForex = this.filters()['forex'] === true;
     const lang = this.translate.getCurrentLang() ?? 'fr';
     return this.countries()
       .filter(c => (!q || `${c.paysLabel ?? ''} ${c.isoCode ?? ''}`.toLowerCase().includes(q))
         && (!state || c.active === (state === 'active'))
-        && (!currency || c.currencyCode === currency)
-        && (!noForex || forexCount(c.forexApiSources) === 0))
+        && (!currency || c.currencyCode === currency))
       .map(c => {
-        const sources = forexCount(c.forexApiSources);
         return {
           id: c.id,
           pays: `${this.paysNames.name(c.paysId, c.paysLabel ?? `#${c.paysId}`)}${c.paysLabel && c.isoCode ? ` (${c.isoCode})` : ''}`,
           currency: c.currencyCode,
           fiscal: monthName(c.fiscalYearStartMonth, lang),
-          forex: sources
-            ? this.t('PAYROLL.ADMIN_HOME.COUNTRIES.FOREX_COUNT', { count: sources })
-            : this.t('PAYROLL.ADMIN_HOME.COUNTRIES.FOREX_NONE'),
           state: {
             label: this.t(c.active ? 'PAYROLL.ADMIN_HOME.COUNTRIES.ACTIVE' : 'PAYROLL.ADMIN_HOME.COUNTRIES.INACTIVE'),
             options: { variant: c.active ? 'success' : 'neutral', size: 'sm', dot: true },
@@ -391,17 +352,7 @@ export class PayrollCountriesAdminComponent implements OnInit {
     const isCreate = this.editing() === null;
     if (isCreate && !f.paysId) return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_PAYS');
     if (isCreate && !/^[A-Z]{3}$/.test(f.currencyCode)) return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_CURRENCY');
-    if (f.eurRate != null && f.eurRate <= 0) return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_EUR_RATE');
-    if (f.usdRate != null && f.usdRate <= 0) return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_USD_RATE');
-    if (f.chfRate != null && f.chfRate <= 0) return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_CHF_RATE');
-    if (f.forexApiSources) {
-      try {
-        const parsed = JSON.parse(f.forexApiSources);
-        if (!parsed || typeof parsed !== 'object') return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_FOREX');
-      } catch {
-        return this.t('PAYROLL.ADMIN_HOME.COUNTRIES.ERR_FOREX');
-      }
-    }
+    // Taux et sources de change : plus saisis ici (taux mensuels de la finance), renvoyés tels quels.
     return null;
   }
 
@@ -441,17 +392,4 @@ function blankCountry(): SavePayrollCountryRequest {
     paysId: null, currencyCode: '', fiscalYearStartMonth: 1, forexApiSources: null, active: true,
     eurRate: null, usdRate: null, chfRate: null,
   };
-}
-
-/** Nombre de sources de change déclarées : `forex_api_sources` est un JSON libre — un
- *  tableau (une entrée par source) ou un objet (une clé par source). Illisible → 0. */
-function forexCount(raw: string | null): number {
-  if (!raw?.trim()) return 0;
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.length;
-    return parsed && typeof parsed === 'object' ? Object.keys(parsed).length : 0;
-  } catch {
-    return 0;
-  }
 }

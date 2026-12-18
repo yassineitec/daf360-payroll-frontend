@@ -221,7 +221,8 @@
           size="md"
           [title]="resultTitle()"
           [titleWrap]="true"
-          [breadcrumbs]="breadcrumbs()" />
+          [breadcrumbs]="breadcrumbs()"
+          (breadcrumbNavigate)="onCrumb($event)" />
 
         <aside class="dp">
           <daf-section-card>

@@ -40,6 +40,7 @@ import { EmployeeDetailsCardComponent, MARITAL_KEYS } from '../../shared/employe
 import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
+import { monthKey } from '../../core/currency.service';
 import {
   PAYROLL_AUDIT_PERMISSIONS,
 } from '../../core/payroll-nav';
@@ -196,11 +197,21 @@ export class EmployeeConfigComponent implements OnInit {
     this.employee()?.fullName ?? this.t('PAYROLL.EMPLOYEE_CONFIG.EMPLOYEE_FALLBACK', { id: this.userId }));
 
   /** Même fil que /payroll/engine-results/:id : Paie › Rémunération › collaborateur. */
-  readonly breadcrumbs = computed((): BreadcrumbItem[] => [
-    { label: this.t('PAYROLL.COMMON.BREADCRUMB_ROOT'), link: '/payroll' },
-    { label: this.t('PAYROLL.layout.NAV.EMPLOYEE_CONFIG'), link: '/payroll/employee-config' },
-    { label: this.employeeName() },
-  ]);
+  // Dernier fil = onglet daf-tabs actif ; le nom (sans lien → bouton de la lib) ramène au
+  // premier onglet via onCrumb.
+  readonly breadcrumbs = computed((): BreadcrumbItem[] => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.t('PAYROLL.COMMON.BREADCRUMB_ROOT'), link: '/payroll' },
+      { label: this.t('PAYROLL.layout.NAV.EMPLOYEE_CONFIG'), link: '/payroll/employee-config' },
+      { label: this.employeeName() },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set('config');
+  }
 
   // ── Carte « Détails » (colonne gauche) : fiche RH complète, lue par `profileId` (transmis
   //    par la liste). Ouverte par lien, la page n'en a pas : la carte se limite au nom.
@@ -784,34 +795,30 @@ export class EmployeeConfigComponent implements OnInit {
       sortAccessor: row => row['_periodKey'] as string },
     { key: 'label',   label: this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_LABEL'), sortable: true },
     { key: 'comment', label: this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_COMMENT_COL'), sortable: true },
-    // Montant brut formaté par la colonne ; une devise commune passe dans le format, sinon
-    // chaque ligne affiche la sienne dans une colonne dédiée.
+    // Montant déjà formaté avec sa devise (et « ≈ » si le taux de son mois est provisoire) :
+    // chaque prime est convertie au taux de SON mois, les devises peuvent donc différer d'une
+    // ligne à l'autre. Tri sur la valeur convertie.
     {
-      key: 'amount', label: this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_AMOUNT'), type: 'currency', sortable: true,
-      format: { currency: this.bonusCurrency() ?? undefined, minimumFractionDigits: 2, maximumFractionDigits: 2 },
+      key: 'amount', label: this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_AMOUNT'), align: 'right', sortable: true,
+      sortAccessor: row => row['_amountValue'] as number,
     },
-    ...(this.bonusCurrency() == null && this.bonuses().length
-      ? [{ key: 'currency', label: this.t('PAYROLL.EMPLOYEE_CONFIG.CURRENCY'), sortable: true }]
-      : []),
   ]);
 
-  /** Devise unique des primes enregistrées, ou `null` si elles en mélangent plusieurs. */
-  private readonly bonusCurrency = computed(() => {
-    const set = new Set(this.bonuses().map(b => this.fx.target(b.currency)).filter(Boolean));
-    return set.size === 1 ? [...set][0] : null;
-  });
-
   readonly bonusRows = computed<TableRow[]>(() =>
-    this.bonuses().map(b => ({
-      id:      b.id,
-      period:  `${this.monthLabel(b.periodMonth)} ${b.periodYear}`,
-      _periodKey: `${b.periodYear}-${String(b.periodMonth).padStart(2, '0')}`,
-      label:   b.label,
-      comment: b.comment || '—',
-      // Converties dans la devise du shell ; `money()` ne reconvertit pas (même devise).
-      amount:  this.fx.convert(b.amount, b.currency),
-      currency: this.fx.target(b.currency) || '—',
-    })),
+    this.bonuses().map(b => {
+      // Mois de la prime : le serveur la convertit au taux de ce mois de paie.
+      const month = monthKey(b.periodYear, b.periodMonth);
+      return {
+        id:      b.id,
+        period:  `${this.monthLabel(b.periodMonth)} ${b.periodYear}`,
+        _periodKey: month,
+        label:   b.label,
+        comment: b.comment || '—',
+        // Convertie dans la devise du shell au taux mensuel de son mois, « ≈ » si provisoire.
+        amount:  this.money(b.amount, b.currency, month) ?? '—',
+        _amountValue: this.fx.convert(b.amount, b.currency, month),
+      };
+    }),
   );
 
   /** Recherche de la barre au-dessus du tableau des primes. */
@@ -822,7 +829,7 @@ export class EmployeeConfigComponent implements OnInit {
   readonly filteredBonusRows = computed<TableRow[]>(() =>
     searchTableRows(this.bonusRows(), this.bonusColumns().map(c =>
       c.key === 'period' ? { ...c, sortAccessor: (row: TableRow) => row['period'] as string }
-      : c.key === 'amount' ? { ...c, sortAccessor: (row: TableRow) => this.money(row['amount'] as number, row['currency'] === '—' ? '' : row['currency'] as string) }
+      : c.key === 'amount' ? { ...c, sortAccessor: (row: TableRow) => row['amount'] as string }
       : c), this.bonusSearch()),
   );
 
@@ -847,9 +854,11 @@ export class EmployeeConfigComponent implements OnInit {
   /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
    *  sa propre devise quand rien n'est choisi ou qu'un taux manque. Les champs de saisie, eux,
    *  restent dans la « Devise saisie » de la fiche. */
-  money(v: number | null | undefined, currency: string): string | null {
+  money(v: number | null | undefined, currency: string, month?: string | null): string | null {
     if (v == null) return null;
-    return this.rawMoney(this.fx.convert(v, currency), this.fx.target(currency) ?? '');
+    // `month` (« 2026-03 ») : taux mensuel de ce mois ; absent = mois en cours.
+    const shown = this.rawMoney(this.fx.convert(v, currency, month), this.fx.target(currency, month) ?? '');
+    return shown == null ? null : this.fx.approxPrefix(currency, month) + shown;
   }
 
   /** Montant tel quel, sans conversion (ex. « Saisi en 1 000,00 USD »). */
@@ -865,7 +874,7 @@ export class EmployeeConfigComponent implements OnInit {
     if (v == null) return null;
     const shown = this.fx.target(currency) ?? '';
     const n = Math.round(this.fx.convert(v, currency)).toLocaleString(this.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    return shown ? `${n} ${shown}` : n;
+    return shown ? `${this.fx.approxPrefix(currency)}${n} ${shown}` : n;
   }
 
   monthLabel(month: number): string {
@@ -1393,7 +1402,7 @@ export class EmployeeConfigComponent implements OnInit {
       size: 'sm',
       body: this.translate.instant('PAYROLL.EMPLOYEE_CONFIG.DELETE_BONUS_BODY', {
         label: b.label,
-        amount: this.money(b.amount, b.currency),
+        amount: this.money(b.amount, b.currency, monthKey(b.periodYear, b.periodMonth)),
         period: `${this.monthLabel(b.periodMonth)} ${b.periodYear}`,
       }),
       buttons: [

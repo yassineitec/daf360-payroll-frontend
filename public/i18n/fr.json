@@ -2043,7 +2043,7 @@
         "EGP": "Livre égyptienne",
         "SAR": "Riyal saoudien",
         "AED": "Dirham des Émirats",
-        "CONVERTED_NOTE": "montants convertis de {{from}} en {{to}} au taux du jour"
+        "CONVERTED_NOTE": "montants convertis de {{from}} en {{to}}, chaque mois au taux mensuel de la finance"
       },
       "KPI_PERIOD": "Indicateurs de paie — tous les calculs, jusqu'à {{period}}",
       "KPI_ALL_PERIOD": "l'ensemble des mois calculés",
@@ -2806,6 +2806,7 @@
       "FILTER_RESET": "Réinitialiser",
       "LOAD_ERROR": "Impossible de charger les données.",
       "COUNTRIES": {
+        "RATES_FROM_FINANCE": "Les taux de change ne se saisissent plus ici : la paie utilise les taux mensuels de la finance (Administration → Taux de change), chaque montant au taux de son mois.",
         "HINT": "Configuration du moteur de paie par pays. Un pays absent ou inactif ici n'a ni rubriques ni calcul de paie.",
         "SEARCH": "Rechercher un pays…",
         "FILTER_TITLE": "Filtrer les pays",
@@ -2823,7 +2824,7 @@
         "EMPTY": "Aucun pays configuré dans le moteur de paie.",
         "ADD": "Ajouter un pays",
         "EDIT_TITLE": "Modifier le pays de paie — {{pays}}",
-        "CURRENCY_HINT": "Code ISO de 3 lettres (TND, EGP, EUR…). Les équivalents EUR, USD et CHF utilisent le taux du jour.",
+        "CURRENCY_HINT": "Code ISO de 3 lettres (TND, EGP, EUR…). Les équivalents EUR, USD et CHF utilisent les taux mensuels de la finance (Administration → Taux de change).",
         "FOREX_HINT": "Facultatif. JSON : un tableau (une entrée par source) ou un objet.",
         "DEACTIVATE_WARNING": "Un pays inactif n'a plus de rubriques moteur ni de calcul de paie.",
         "ERR_PAYS": "Choisissez un pays.",
@@ -3139,6 +3140,7 @@
       "NO_RESULT": "Aucun résultat pour cette recherche ou ce filtre.",
       "LIST": {
         "COL_VERSION": "Version",
+        "COL_PAYS": "Pays",
         "COL_STATUS": "Statut",
         "COL_CHARGES": "Charges",
         "COL_RUBRIQUES": "Rubriques",
@@ -3247,7 +3249,7 @@
           },
           "CURRENCY": {
             "Q": "Changer de devise modifie-t-il les montants de paie ?",
-            "A": "Non. « Devise », en bas de la barre latérale (la bulle en bas à droite sur mobile), ne change que l'affichage : les montants sont convertis au taux du jour, à titre indicatif. Les montants calculés et enregistrés, eux, ne bougent pas."
+            "A": "Non. « Devise », en bas de la barre latérale (la bulle en bas à droite sur mobile), ne change que l'affichage : les montants sont convertis aux taux mensuels de la finance, chaque mois à son taux (« ≈ » si le taux n'est pas encore confirmé). Les montants calculés et enregistrés, eux, ne bougent pas."
           },
           "SIMULATE": {
             "Q": "Comment simuler un salaire ?",
@@ -3433,7 +3435,7 @@
           },
           "CURRENCY": {
             "Q": "Dans quelle devise sont les montants ?",
-            "A": "Dans la devise choisie en bas de la barre latérale. Sans choix, c'est la devise du pays, ou l'euro quand plusieurs pays se mélangent. Les montants convertis le sont au taux du jour, et la ligne au-dessus des indicateurs le signale."
+            "A": "Dans la devise choisie en bas de la barre latérale. Sans choix, c'est la devise du pays, ou l'euro quand plusieurs pays se mélangent. Les montants convertis le sont au taux mensuel de la finance de chaque mois, et la ligne au-dessus des indicateurs le signale (« ≈ » si un taux n'est pas encore confirmé)."
           },
           "KPI_EMPTY": {
             "Q": "Les indicateurs sont vides ou à zéro",
@@ -3597,7 +3599,7 @@
           },
           "CURRENCY": {
             "Q": "Quelle devise saisir ?",
-            "A": "Le code ISO de 3 lettres de la devise de paie du pays (TND, EGP, EUR…). Les équivalents en EUR, USD et CHF utilisent le taux du jour."
+            "A": "Le code ISO de 3 lettres de la devise de paie du pays (TND, EGP, EUR…). Les équivalents en EUR, USD et CHF utilisent les taux mensuels de la finance, au mois de paie."
           }
         },
         "ADMIN_ENGINE_PARAMS": {
@@ -3690,7 +3692,7 @@
       "SETTINGS_TITLE": "L'administration de la paie",
       "SETTINGS_TEXT": "Les jeux de paramètres, les pays, les rubriques, les avantages, les règles des avances et le journal. Réservée aux profils qui paramètrent la paie.",
       "CURRENCY_TITLE": "La devise d'affichage",
-      "CURRENCY_TEXT": "« Devise », en bas de la barre latérale (la bulle en bas à droite sur mobile), choisit la devise dans laquelle les montants sont affichés. Ils sont convertis au taux du jour, à titre indicatif : les montants calculés et enregistrés ne changent pas.",
+      "CURRENCY_TEXT": "« Devise », en bas de la barre latérale (la bulle en bas à droite sur mobile), choisit la devise dans laquelle les montants sont affichés. Ils sont convertis aux taux mensuels de la finance, chaque montant au taux de son mois (« ≈ » si le taux n'est pas encore confirmé) : les montants calculés et enregistrés ne changent pas.",
       "CHAT_TITLE": "L'assistant d'aide",
       "CHAT_TEXT": "Posez ici une question sur l'application, par exemple « comment simuler un salaire ? » : l'assistant répond avec la FAQ et la documentation, et peut lancer le guide de la page concernée.",
       "HELP_TITLE": "Retrouver ce guide",

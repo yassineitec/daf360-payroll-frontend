@@ -642,7 +642,8 @@
           size="md"
           [title]="pageTitle()"
           [titleWrap]="true"
-          [breadcrumbs]="breadcrumbs()" />
+          [breadcrumbs]="breadcrumbs()"
+          (breadcrumbNavigate)="onCrumb($event)" />
 
         <aside class="dp" [attr.aria-label]="'PAYROLL.SIMULATOR.DETAIL.PANEL_ARIA' | translate">
 

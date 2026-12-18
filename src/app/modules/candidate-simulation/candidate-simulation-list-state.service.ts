@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { clearOnModuleExit } from '../../core/module-zone';
 import { CandidateSimulationSummaryDto } from '../../core/candidate-simulation.service';
 import { TableSort } from '../../shared/table-tools';
 
@@ -21,25 +20,17 @@ export interface CandidateSimulationListState {
   candidates:     CandidateSimulationSummaryDto[];
 }
 
-/** Zone où l'état survit : la liste et une fiche candidat (`/42`). */
-const ZONE = /\/candidate-simulation(\/\d+)?$/;
-
 /**
  * Mémorise filtres et pays pour que « Retour à la liste » (ou le fil d'Ariane) retrouve la
  * liste telle qu'on l'a quittée — même principe que `SimulatorListStateService`. En mémoire
- * seulement, effacé dès qu'on sort de la zone.
+ * seulement, effacé quand on quitte le module Paie.
  */
 @Injectable({ providedIn: 'root' })
 export class CandidateSimulationListStateService {
   private state: CandidateSimulationListState | null = null;
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!ZONE.test(path)) this.state = null;
-      });
+    clearOnModuleExit(() => { this.state = null; });
   }
 
   save(state: CandidateSimulationListState): void {

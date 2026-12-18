@@ -2043,7 +2043,7 @@
         "EGP": "Egyptian pound",
         "SAR": "Saudi riyal",
         "AED": "UAE dirham",
-        "CONVERTED_NOTE": "amounts converted from {{from}} to {{to}} at today's rate"
+        "CONVERTED_NOTE": "amounts converted from {{from}} to {{to}}, each month at finance's monthly rate"
       },
       "KPI_PERIOD": "Payroll indicators — all calculations, up to {{period}}",
       "KPI_ALL_PERIOD": "all calculated months",
@@ -2806,6 +2806,7 @@
       "FILTER_RESET": "Reset",
       "LOAD_ERROR": "Unable to load the data.",
       "COUNTRIES": {
+        "RATES_FROM_FINANCE": "Exchange rates are no longer entered here: payroll uses finance's monthly rates (Administration → Exchange rates), each amount at its own month's rate.",
         "HINT": "Payroll engine set-up per country. A country missing or inactive here has no line items and no payroll calculation.",
         "SEARCH": "Search a country…",
         "FILTER_TITLE": "Filter countries",
@@ -2823,7 +2824,7 @@
         "EMPTY": "No country is configured in the payroll engine.",
         "ADD": "Add a country",
         "EDIT_TITLE": "Edit payroll country — {{pays}}",
-        "CURRENCY_HINT": "3-letter ISO code (TND, EGP, EUR…). EUR, USD and CHF equivalents use today's rate.",
+        "CURRENCY_HINT": "3-letter ISO code (TND, EGP, EUR…). EUR, USD and CHF equivalents use finance's monthly rates (Administration → Exchange rates).",
         "FOREX_HINT": "Optional. JSON: an array (one entry per source) or an object.",
         "DEACTIVATE_WARNING": "An inactive country no longer has engine line items or payroll calculation.",
         "ERR_PAYS": "Choose a country.",
@@ -3139,6 +3140,7 @@
       "NO_RESULT": "No result for this search or filter.",
       "LIST": {
         "COL_VERSION": "Version",
+        "COL_PAYS": "Country",
         "COL_STATUS": "Status",
         "COL_CHARGES": "Charges",
         "COL_RUBRIQUES": "Items",
@@ -3247,7 +3249,7 @@
           },
           "CURRENCY": {
             "Q": "Does changing the currency change payroll amounts?",
-            "A": "No. « Currency », at the bottom of the sidebar (the bubble at the bottom right on mobile), only changes the display: amounts are converted at today's rate, as an indication. Computed and saved amounts do not move."
+            "A": "No. « Currency », at the bottom of the sidebar (the bubble at the bottom right on mobile), only changes the display: amounts are converted at finance's monthly rates, each month at its own rate (« ≈ » when the rate is not confirmed yet). Computed and saved amounts do not move."
           },
           "SIMULATE": {
             "Q": "How do I simulate a salary?",
@@ -3433,7 +3435,7 @@
           },
           "CURRENCY": {
             "Q": "Which currency are the amounts in?",
-            "A": "In the currency chosen at the bottom of the sidebar. Without a choice, it is the country’s currency, or the euro when several countries mix. Converted amounts use today’s rate, and the line above the indicators says so."
+            "A": "In the currency chosen at the bottom of the sidebar. Without a choice, it is the country’s currency, or the euro when several countries mix. Converted amounts use finance’s monthly rate of each month, and the line above the indicators says so (« ≈ » when a rate is not confirmed yet)."
           },
           "KPI_EMPTY": {
             "Q": "The indicators are empty or zero",
@@ -3597,7 +3599,7 @@
           },
           "CURRENCY": {
             "Q": "Which currency should I enter?",
-            "A": "The 3-letter ISO code of the country's payroll currency (TND, EGP, EUR…). EUR, USD and CHF equivalents use today's rate."
+            "A": "The 3-letter ISO code of the country's payroll currency (TND, EGP, EUR…). EUR, USD and CHF equivalents use finance's monthly rates, for the payroll month."
           }
         },
         "ADMIN_ENGINE_PARAMS": {
@@ -3690,7 +3692,7 @@
       "SETTINGS_TITLE": "Payroll administration",
       "SETTINGS_TEXT": "Parameter sets, countries, pay items, benefits, advance rules and the log. Reserved for the profiles that configure payroll.",
       "CURRENCY_TITLE": "The display currency",
-      "CURRENCY_TEXT": "« Currency », at the bottom of the sidebar (the bubble at the bottom right on mobile), picks the currency amounts are shown in. They are converted at today's rate, as an indication: computed and saved amounts do not change.",
+      "CURRENCY_TEXT": "« Currency », at the bottom of the sidebar (the bubble at the bottom right on mobile), picks the currency amounts are shown in. They are converted at finance's monthly rates, each amount at its own month's rate (« ≈ » when the rate is not confirmed yet): computed and saved amounts do not change.",
       "CHAT_TITLE": "The help assistant",
       "CHAT_TEXT": "Ask a question about the app here, for example « how do I simulate a salary? »: the assistant answers with the FAQ and documentation, and can start the guide of the page concerned.",
       "HELP_TITLE": "Find this guide again",

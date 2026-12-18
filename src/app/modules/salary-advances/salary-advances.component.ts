@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { rememberPageState } from '../../core/page-state';
 import { Subscription, catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -12,7 +13,7 @@ import {
   TabItem, TabsComponent, TableColumn, TableConfig, TableRow, tabParam, ButtonComponent, AccordionCardComponent, StatusBadgeComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig, SelectOption,
+  BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig, SelectOption, BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
@@ -190,7 +191,7 @@ export class SalaryAdvancesComponent implements OnInit {
     const rows = this.deductions();
     return {
       lines: rows.length,
-      toDeduct: sumByCurrency(this.planned().map(r => this.toDisplay(r.amount, r.currency)), this.locale()),
+      toDeduct: sumByCurrency(this.planned().map(r => this.toDisplay(r.amount, r.currency, r.month)), this.locale()),
       deducted: rows.filter(r => r.status === 'DEDUCTED').length,
     };
   });
@@ -201,7 +202,7 @@ export class SalaryAdvancesComponent implements OnInit {
       toPay: this.toPay().length,
       repaying: repaying.length,
       due: this.planned().length,
-      outstanding: sumByCurrency(repaying.map(a => this.toDisplay(a.outstandingAmount ?? 0, a.currency)), this.locale()),
+      outstanding: sumByCurrency(repaying.flatMap(a => this.outstandingParts(a)), this.locale()),
     };
   });
 
@@ -214,6 +215,20 @@ export class SalaryAdvancesComponent implements OnInit {
       { id: 'followup',   label: t('PAYROLL.SALARY_ADVANCES.TAB.FOLLOWUP'),   icon: 'list_alt' },
     ];
   });
+
+  /** Avances sur salaire › onglet actif. Le titre (sans lien → bouton de la lib) ramène au
+   *  premier onglet via onCrumb. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('PAYROLL.SALARY_ADVANCES.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.activeTab.set('payout');
+  }
 
   /** Payroll month navigator: any past month, up to {@link MAX_MONTHS_AHEAD} ahead. */
   readonly currentMonth = currentYearMonth();
@@ -320,6 +335,11 @@ export class SalaryAdvancesComponent implements OnInit {
   /** Applied filter per tab, as the panel emitted it. */
   readonly filters = signal<Record<TabKey, FilterResult>>({ payout: {}, deductions: {}, followup: {} });
 
+  /** Recherche, mois et filtres de chaque onglet gardés en changeant de page Paie (l'onglet suit l'URL). */
+  private readonly memory = rememberPageState('salary-advances', {
+    search: this.search, month: this.month, filters: this.filters,
+  });
+
   onFilter(tab: TabKey, result: FilterResult): void {
     this.filters.update(f => ({ ...f, [tab]: result }));
   }
@@ -408,14 +428,14 @@ export class SalaryAdvancesComponent implements OnInit {
       id: a.id,
       employee: { name: a.employeeName ?? '—', initials: initials(a.employeeName), subtitle: this.paysName(a.paysId) },
       terms: t('PAYROLL.SALARY_ADVANCES.TERMS', {
-        monthly: this.money(a.monthlyAmount, a.currency), count: a.installments, month: monthLabel(a.firstDeductionMonth, this.locale()) }),
+        monthly: this.money(a.monthlyAmount, a.currency, a.firstDeductionMonth), count: a.installments, month: monthLabel(a.firstDeductionMonth, this.locale()) }),
       status: {
         label: t(`PAYROLL.SALARY_ADVANCES.STATUS.${a.status}`),
         options: { variant: ADVANCE_VARIANT[a.status] ?? 'neutral', size: 'sm', dot: true },
       } satisfies BadgeCell,
       amount: a.status === 'REPAYING' && a.outstandingAmount !== null
-        ? `${this.money(a.amount, a.currency)} · ${t('PAYROLL.SALARY_ADVANCES.LEFT', { amount: this.money(a.outstandingAmount, a.currency) })}`
-        : this.money(a.amount, a.currency),
+        ? `${this.money(a.amount, a.currency, this.advanceMonth(a))} · ${t('PAYROLL.SALARY_ADVANCES.LEFT', { amount: this.outstandingMoney(a) })}`
+        : this.money(a.amount, a.currency, this.advanceMonth(a)),
       _source: a,
     };
   }
@@ -511,12 +531,12 @@ export class SalaryAdvancesComponent implements OnInit {
             : t('PAYROLL.SALARY_ADVANCES.NO_MATRICULE'),
         },
         position: `${r.seq}/${r.installmentsTotal}`,
-        outstanding: this.money(r.outstandingAmount, r.currency),
+        outstanding: this.money(r.outstandingAmount, r.currency, r.month),
         status: {
           label: t(`PAYROLL.SALARY_ADVANCES.INSTALLMENT.${r.status}`),
           options: { variant: INSTALLMENT_VARIANT[r.status] ?? 'neutral', size: 'sm', dot: true },
         } satisfies BadgeCell,
-        amount: this.money(r.amount, r.currency),
+        amount: this.money(r.amount, r.currency, r.month),
         _source: r,
       }));
   });
@@ -584,7 +604,7 @@ export class SalaryAdvancesComponent implements OnInit {
         minWidth: '360px',
         minHeight: '260px',
         title: full.employeeName ?? `AVS-${full.id}`,
-        subtitle: `AVS-${full.id} · ${this.money(full.amount, full.currency)}`,
+        subtitle: `AVS-${full.id} · ${this.money(full.amount, full.currency, this.advanceMonth(full))}`,
         icon: 'payments',
         body: this.detailTpl,
         size: 'md',
@@ -725,17 +745,47 @@ export class SalaryAdvancesComponent implements OnInit {
   }
 
   // ── Display ──────────────────────────────────────────────────────────────
-  /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
-   *  sa propre devise quand rien n'est choisi ou qu'un taux manque. */
-  money(value: number | null | undefined, currency: string | null): string {
+  /** Montant dans la devise choisie dans le shell — taux mensuel de la finance du mois `month`
+   *  (« 2026-03 » : mois de paie de l'échéance, comme le serveur qui convertit chaque retenue à
+   *  son mois de paie ; absent = mois en cours), « ≈ » si ce taux est provisoire ; dans sa
+   *  propre devise quand rien n'est choisi ou qu'un taux manque. */
+  money(value: number | null | undefined, currency: string | null, month?: string | null): string {
     if (value === null || value === undefined) return '—';
-    return this.rawMoney(this.fx.convert(value, currency), this.fx.target(currency));
+    return this.fx.approxPrefix(currency, month)
+      + this.rawMoney(this.fx.convert(value, currency, month), this.fx.target(currency, month));
   }
 
-  /** Un montant ramené dans la devise d'affichage, pour les totaux (`sumByCurrency`) : une
-   *  seule ligne quand toutes les devises se convertissent. */
-  private toDisplay(amount: number, currency: string): { amount: number; currency: string } {
-    return { amount: this.fx.convert(amount, currency), currency: this.fx.target(currency) ?? currency };
+  /** Un montant ramené dans la devise d'affichage au taux de `month`, pour les totaux
+   *  (`sumByCurrency`) : une seule ligne quand toutes les devises se convertissent. */
+  private toDisplay(amount: number, currency: string, month?: string | null): DisplayAmount {
+    return {
+      amount: this.fx.convert(amount, currency, month),
+      currency: this.fx.target(currency, month) ?? currency,
+      approximate: this.fx.isApproximate(currency, month),
+    };
+  }
+
+  /** L'encours d'une avance découpé par échéance restante (PLANNED), chaque morceau converti au
+   *  mois où il sera retenu. Si l'échéancier ne retombe pas sur l'encours (liste incomplète),
+   *  l'encours entier part au mois en cours. */
+  private outstandingParts(a: SalaryAdvance): DisplayAmount[] {
+    const outstanding = a.outstandingAmount ?? 0;
+    const remaining = (a.schedule ?? []).filter(l => l.status === 'PLANNED');
+    const sum = remaining.reduce((acc, l) => acc + l.amount, 0);
+    return remaining.length && Math.abs(sum - outstanding) < 0.01
+      ? remaining.map(l => this.toDisplay(l.amount, a.currency, l.dueMonth))
+      : [this.toDisplay(outstanding, a.currency)];
+  }
+
+  /** Mois du montant accordé : date d'effet (versement), à défaut date de disponibilité demandée ; sinon mois en cours. */
+  advanceMonth(a: SalaryAdvance): string | null {
+    return (a.effectiveDate ?? a.requestedAvailabilityDate)?.slice(0, 7) ?? null;
+  }
+
+  /** L'encours d'une avance tel qu'affiché : somme des échéances restantes, chacune à son mois. */
+  outstandingMoney(a: SalaryAdvance): string {
+    if (a.outstandingAmount === null || a.outstandingAmount === undefined) return '—';
+    return sumByCurrency(this.outstandingParts(a), this.locale());
   }
 
   /** Montant tel quel, dans la devise réelle de l'avance — pour les fenêtres qui déclenchent
@@ -869,11 +919,18 @@ function initials(name: string | null): string {
   return from ? from.toUpperCase() : '—';
 }
 
-function sumByCurrency(items: { amount: number; currency: string }[], locale: string): string {
+/** Montant converti pour l'affichage ; `approximate` = taux provisoire de son mois (« ≈ »). */
+interface DisplayAmount { amount: number; currency: string; approximate?: boolean; }
+
+/** Totaux par devise ; « ≈ » devant une devise dès qu'un de ses montants est au taux provisoire. */
+function sumByCurrency(items: DisplayAmount[], locale: string): string {
   if (!items.length) return '0';
-  const totals = new Map<string, number>();
-  items.forEach(i => totals.set(i.currency, (totals.get(i.currency) ?? 0) + i.amount));
+  const totals = new Map<string, { value: number; approx: boolean }>();
+  items.forEach(i => {
+    const cur = totals.get(i.currency) ?? { value: 0, approx: false };
+    totals.set(i.currency, { value: cur.value + i.amount, approx: cur.approx || !!i.approximate });
+  });
   return [...totals.entries()]
-    .map(([c, v]) => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(v)} ${c}`)
+    .map(([c, t]) => `${t.approx ? '≈ ' : ''}${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(t.value)} ${c}`)
     .join(' · ');
 }

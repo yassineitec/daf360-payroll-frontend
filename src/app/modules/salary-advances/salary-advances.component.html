@@ -1,7 +1,9 @@
 <!-- /payroll/salary-advances — payroll's desk for salary advances. Canonical page shape. -->
-<daf-page [loading]="firstLoad()" [kpis]="4">
+<daf-page [loading]="firstLoad()" [kpis]="4" [breadcrumbs]="true">
 
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'PAYROLL.SALARY_ADVANCES.TITLE' | translate"
     [subtitle]="'PAYROLL.SALARY_ADVANCES.SUBTITLE' | translate">
     <!-- Les règles des avances se modifient dans l'administration (carte « Avances sur
@@ -220,13 +222,13 @@
         <div class="flex justify-between gap-4">
           <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.TERMS' | translate }}</span>
           <span class="text-right font-medium text-on-surface">
-            {{ 'PAYROLL.SALARY_ADVANCES.TERMS' | translate:{ monthly: money(a.monthlyAmount, a.currency), count: a.installments, month: monthName(a.firstDeductionMonth) } }}
+            {{ 'PAYROLL.SALARY_ADVANCES.TERMS' | translate:{ monthly: money(a.monthlyAmount, a.currency, a.firstDeductionMonth), count: a.installments, month: monthName(a.firstDeductionMonth) } }}
           </span>
         </div>
         <div class="flex justify-between gap-4">
           <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.REQUESTED' | translate }}</span>
           <span class="text-right font-medium text-on-surface">
-            {{ money(a.requestedAmount, a.currency) }} · {{ 'PAYROLL.SALARY_ADVANCES.N_MONTHS' | translate:{ count: a.requestedInstallments } }}
+            {{ money(a.requestedAmount, a.currency, advanceMonth(a)) }} · {{ 'PAYROLL.SALARY_ADVANCES.N_MONTHS' | translate:{ count: a.requestedInstallments } }}
             @if (a.requestedAvailabilityDate) { · {{ a.requestedAvailabilityDate }} }
           </span>
         </div>
@@ -278,7 +280,7 @@
         @if (a.outstandingAmount !== null) {
           <div class="flex justify-between gap-4">
             <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.OUTSTANDING' | translate }}</span>
-            <span class="font-semibold text-on-surface">{{ money(a.outstandingAmount, a.currency) }}</span>
+            <span class="font-semibold text-on-surface">{{ outstandingMoney(a) }}</span>
           </div>
         }
       </div>
@@ -291,7 +293,7 @@
             <li class="flex justify-between gap-3">
               <span class="text-on-surface">{{ monthName(line.dueMonth) }}</span>
               <span class="text-on-surface-variant">
-                {{ money(line.amount, a.currency) }} · {{ ('PAYROLL.SALARY_ADVANCES.INSTALLMENT.' + line.status) | translate }}
+                {{ money(line.amount, a.currency, line.dueMonth) }} · {{ ('PAYROLL.SALARY_ADVANCES.INSTALLMENT.' + line.status) | translate }}
               </span>
             </li>
           }

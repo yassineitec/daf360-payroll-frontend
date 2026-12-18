@@ -3,9 +3,11 @@
   en-tête avec l'action « Nouvelle simulation » (teal), bandeau de 4 KPI, barre de recherche +
   filtres + bascule cartes / tableau, résultats, pagination. Historique de ce navigateur.
 -->
-<daf-page [loading]="false" [kpis]="4">
+<daf-page [loading]="false" [kpis]="4" [breadcrumbs]="breadcrumbs().length > 0">
 
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'PAYROLL.COHORT.TITLE' | translate"
     [subtitle]="(canSeeIndividuals() ? 'PAYROLL.COHORT.SUBTITLE_INDIVIDUAL' : 'PAYROLL.COHORT.SUBTITLE') | translate">
     <daf-button pageActions

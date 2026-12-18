@@ -1,3 +1,4 @@
+import { monthOfDate } from '../../core/currency.service';
 import { CANDIDATE_ACTIVITY_BADGES, CANDIDATE_ACTIVITY_ORDER, candidateActivityActorIds, candidateActivityEntries } from './candidate-activity';
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
@@ -201,14 +202,14 @@ export class CandidateSimulationDetailComponent {
     this.rounds().map(r => ({
       id:       r.sim.id,
       title:    `${this.roundLabel(r.index)} · ${this.date(r.sim.submittedAt)}`,
-      proposed: this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_PROPOSED', { amount: this.money(r.sim.salaireNetRh, r.currency) }),
+      proposed: this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_PROPOSED', { amount: this.money(r.sim.salaireNetRh, r.currency, monthOfDate(r.sim.submittedAt)) }),
       asked:    r.sim.salaireNetCandidat
-        ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_ASKED', { amount: this.money(r.sim.salaireNetCandidat, r.currency) })
+        ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_ASKED', { amount: this.money(r.sim.salaireNetCandidat, r.currency, monthOfDate(r.sim.submittedAt)) })
         : null,
       answer:   r.sim.status === 'PENDING'
         ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_WAITING')
         : r.sim.contrePropSalaire
-          ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_COUNTER', { amount: this.money(r.sim.contrePropSalaire, r.currency) })
+          ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_COUNTER', { amount: this.money(r.sim.contrePropSalaire, r.currency, monthOfDate(r.sim.submittedAt)) })
           : this.t(r.sim.status === 'APPROVED'
               ? 'PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_APPROVED'
               : 'PAYROLL.CANDIDATE_SIMULATION.DETAIL.TIMELINE_REJECTED'),
@@ -242,8 +243,10 @@ export class CandidateSimulationDetailComponent {
 
   /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
    *  sa propre devise quand rien n'est choisi ou qu'un taux manque. */
-  money(v: number | null | undefined, currency: string): string {
-    return v == null ? '—' : this.rawMoney(this.fx.convert(v, currency), this.fx.target(currency) ?? currency);
+  money(v: number | null | undefined, currency: string, month?: string | null): string {
+    // `month` (« 2026-03 ») : mois où la proposition a été soumise ; absent = mois en cours.
+    return v == null ? '—'
+      : this.fx.approxPrefix(currency, month) + this.rawMoney(this.fx.convert(v, currency, month), this.fx.target(currency, month) ?? currency);
   }
 
   /** Montant tel quel — les repères « ≈ EUR / ≈ USD » calculés par le moteur. */
@@ -368,6 +371,7 @@ export class CandidateSimulationDetailComponent {
     const l = this.latest();
     if (!l) return [];
     const cur = l.currency;
+    const m = monthOfDate(l.sim.submittedAt);
     const prevNet = this.previous()?.sim.salaireNetRh;
     const netRh = l.sim.salaireNetRh;
     const netDelta: MetricDelta | null = prevNet && netRh != null
@@ -379,15 +383,15 @@ export class CandidateSimulationDetailComponent {
     const annual = l.snap.loadedCost != null ? l.snap.loadedCost * 12 : null;
     const annualEur = l.snap.loadedCostEur != null ? l.snap.loadedCostEur * 12 : null;
     const monthlyLine = [
-      l.snap.loadedCost != null ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.PER_MONTH', { amount: this.money(l.snap.loadedCost, cur) }) : null,
+      l.snap.loadedCost != null ? this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.PER_MONTH', { amount: this.money(l.snap.loadedCost, cur, m) }) : null,
       annualEur != null ? `≈ ${this.rawMoney(annualEur, 'EUR')}` : null,
     ].filter(Boolean).join(' · ');
 
     return [
-      { label: this.t('PAYROLL.CANDIDATE_SIMULATION.KPI_NET_RH'), value: this.money(netRh, cur), delta: netDelta,
+      { label: this.t('PAYROLL.CANDIDATE_SIMULATION.KPI_NET_RH'), value: this.money(netRh, cur, m), delta: netDelta,
         options: { icon: 'payments' } },
       this.askedCard(asked, netRh, cur),
-      { label: this.t('PAYROLL.CANDIDATE_SIMULATION.KPI_LOADED_ANNUAL'), value: this.money(annual, cur),
+      { label: this.t('PAYROLL.CANDIDATE_SIMULATION.KPI_LOADED_ANNUAL'), value: this.money(annual, cur, m),
         delta: monthlyLine ? { value: monthlyLine, direction: 'neutral' } : null,
         options: { icon: 'account_balance', valueColor: 'text-primary' } },
     ];

@@ -141,6 +141,17 @@ export class EngineResultsListComponent implements OnInit {
   });
   private loadedPays: string | null | undefined = undefined;
   /** Changement de drapeaux : personnel proposé, liste (page 0) et KPI rechargés. */
+  /** Changement de devise d'affichage : totaux redemandés au serveur, convertis mois par mois. */
+  private loadedDisplay: string | null | undefined = undefined;
+  private readonly followDisplay = effect(() => {
+    const display = this.currency.display();
+    untracked(() => {
+      const first = this.loadedDisplay === undefined;
+      this.loadedDisplay = display;
+      if (!first) this.loadKpis();
+    });
+  });
+
   private readonly followPays = effect(() => {
     const pays = this.paysFilter();
     untracked(() => {
@@ -292,7 +303,9 @@ export class EngineResultsListComponent implements OnInit {
     this.kpiLoading.set(true);
     const [from, to] = this.periodBounds();
     const picked = this.employeeFilter();
-    const scope = { from, to, employeeIds: picked };
+    // Devise des totaux : le choix du sélecteur ; sans choix, EUR dès que plusieurs pays se
+    // mélangent. Le serveur convertit chaque mois au taux mensuel de ce mois (comme la finance).
+    const scope = { from, to, employeeIds: picked, currency: this.currency.display() ?? (paysId != null ? null : 'EUR') };
     const summaries$ = paysId != null
       ? this.engineApi.getResultsSummary(paysId, scope).pipe(map(s => [s]))
       // Aucun ou plusieurs drapeaux : un résumé par pays, ne garder que les pays cochés (les
@@ -319,8 +332,8 @@ export class EngineResultsListComponent implements OnInit {
     [...new Set((this.summaries() ?? []).map(s => s.currencyCode).filter((c): c is string => !!c))]);
 
   // ── Devise d'affichage (choisie via le sélecteur global du shell paie) ──
-  // Les totaux arrivent dans la devise de chaque pays ; `CurrencyService.convert()` les
-  // convertit au taux du jour. `displayCurrency()` = devise réellement affichée : le choix
+  // Les totaux arrivent déjà convertis par le serveur (`currency`, chaque mois au taux mensuel
+  // de la finance de ce mois) ; sinon dans la devise du pays. `displayCurrency()` = devise réellement affichée : le choix
   // du sélecteur, sinon la devise commune des pays affichés, sinon EUR quand plusieurs
   // devises se mélangent.
   readonly displayCurrency = computed(() => {
@@ -343,14 +356,16 @@ export class EngineResultsListComponent implements OnInit {
    *  itself) needed CurrencyService's fallback rate rather than a live one. */
   private total(field: 'totalGross' | 'totalNet' | 'totalLoadedCost'): TotalResult {
     const target = this.displayCurrency();
-    let approximate = !!target && this.currency.needsFallbackRate(target);
+    let approximate = false;
     const value = (this.summaries() ?? []).reduce((acc, s) => {
       const v = s[field] ?? 0;
-      if (!s.currencyCode || !target) return acc + v;
-      if (s.currencyCode !== target && this.currency.needsFallbackRate(s.currencyCode)) {
-        approximate = true;
-      }
-      return acc + this.currency.convert(v, s.currencyCode, target);
+      // Devise réelle des totaux reçus : convertis par le serveur, sinon celle du pays.
+      const from = s.convertedCurrency ?? s.currencyCode;
+      if (s.convertedCurrency && s.fxApproximate) approximate = true;
+      if (!from || !target || from === target) return acc + v;
+      // Le serveur n'a pas pu convertir (mois sans taux) : taux mensuel du mois en cours, ≈.
+      approximate = true;
+      return acc + this.currency.convert(v, from, target);
     }, 0);
     return { value, approximate };
   }

@@ -1,3 +1,4 @@
+import { monthOfDate } from '../../core/currency.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { injectHeaderPays } from '../../core/header-pays';
 import { CommonModule } from '@angular/common';
@@ -316,8 +317,8 @@ export class CandidateSimulationComponent implements OnInit {
         // 1re rangée : la négociation (net RH, net demandé, écart) ; 2e : le suivi.
         metricsColumns: 3,
         metrics: [
-          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_RH'),    value: this.amount(c.salaireNetRh, c.paysId) },
-          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_ASKED'), value: this.amount(c.salaireNetCandidat, c.paysId) },
+          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_RH'),    value: this.amount(c.salaireNetRh, c.paysId, monthOfDate(c.latestSubmittedAt)) },
+          { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_NET_ASKED'), value: this.amount(c.salaireNetCandidat, c.paysId, monthOfDate(c.latestSubmittedAt)) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CARD_GAP'),       value: this.gap(c.salaireNetRh, c.salaireNetCandidat) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_SIMULATIONS'), value: String(c.simulationCount) },
           { label: this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL.LAST_SUBMISSION'), value: this.shortDate(c.latestSubmittedAt) },
@@ -335,12 +336,13 @@ export class CandidateSimulationComponent implements OnInit {
    *  résumé : c'est celle du pays filtré, la même pour toute la liste. Avec une devise choisie
    *  dans le shell, le montant est converti (taux finance, comme le simulateur) et la devise
    *  affichée est alors écrite (« 480 EUR »). */
-  private amount(v: number | null | undefined, paysId: number): string {
+  private amount(v: number | null | undefined, paysId: number, month?: string | null): string {
     if (v == null) return '—';
+    // `month` : mois de la dernière proposition soumise ; absent = mois en cours.
     const from = this.fx.realCurrency(paysId, this.paysList().find(p => p.id === paysId)?.devise);
-    const to = this.fx.target(from);
-    const n = new Intl.NumberFormat(this.numberLocale(), { maximumFractionDigits: 0 }).format(this.fx.convert(v, from));
-    return to && to !== from ? `${n} ${to}` : n;
+    const to = this.fx.target(from, month);
+    const n = new Intl.NumberFormat(this.numberLocale(), { maximumFractionDigits: 0 }).format(this.fx.convert(v, from, month));
+    return to && to !== from ? `${this.fx.approxPrefix(from, month)}${n} ${to}` : n;
   }
 
   /** Écart demandé / proposé en % du net RH, en phrase : « Demande +12,5 % » (le candidat
@@ -468,9 +470,9 @@ export class CandidateSimulationComponent implements OnInit {
       name:          { name: `${c.firstName} ${c.lastName}` },
       position:      c.appliedPosition || '—',
       entity:        c.candidateLocation || '—',
-      netRh:         this.amount(c.salaireNetRh, c.paysId),
+      netRh:         this.amount(c.salaireNetRh, c.paysId, monthOfDate(c.latestSubmittedAt)),
       _netRh:        c.salaireNetRh ?? null,
-      asked:         this.amount(c.salaireNetCandidat, c.paysId),
+      asked:         this.amount(c.salaireNetCandidat, c.paysId, monthOfDate(c.latestSubmittedAt)),
       _asked:        c.salaireNetCandidat ?? null,
       gap:           this.gap(c.salaireNetRh, c.salaireNetCandidat),
       _gap:          this.gapPct(c.salaireNetRh, c.salaireNetCandidat),

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -24,9 +25,11 @@ import {
   type TableConfig,
   type TableRow,
   type ToolbarToggleOption,
+  type BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
+import { monthOfDate } from '../../core/currency.service';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { type TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { CohortHistoryService, type CohortEntryFigures, type CohortHistoryEntry } from './cohort-history.service';
@@ -108,6 +111,21 @@ export class CohortListComponent implements OnInit {
     ];
   });
 
+  /** Cohortes › onglet actif — seulement quand la barre d'onglets s'affiche (droit
+   *  PAYROLL_VIEW_INDIVIDUAL). Le titre (sans lien → bouton de la lib) ramène à « Par groupe ». */
+  readonly breadcrumbs = computed((): BreadcrumbItem[] => {
+    if (!this.canSeeIndividuals()) return [];
+    const tab = this.tabs().find(t => t.id === this.scope());
+    return [
+      { label: this.t('PAYROLL.COHORT.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.setTab('GROUP');
+  }
+
   setTab(id: string): void {
     const tab = id === 'EMPLOYEE' ? 'EMPLOYEE' : 'GROUP';
     if (tab === this.scope()) return;
@@ -176,6 +194,13 @@ export class CohortListComponent implements OnInit {
    * ne triait que les 20 lignes de la page affichée. Les cartes suivent le même ordre.
    */
   readonly tableSort = signal<TableSort | null>(null);
+
+  /** Recherche, filtres, tri, page et vue gardés en changeant de page Paie (l'onglet suit l'URL). */
+  private readonly memory = rememberPageState('cohort.list', {
+    searchText: this.searchText, typeFilter: this.typeFilter, baseFilter: this.baseFilter,
+    partialOnly: this.partialOnly, page: this.page, pageSize: this.pageSize,
+    viewMode: this.viewMode, tableSort: this.tableSort,
+  });
 
   private readonly sorted = computed((): Row[] => {
     const sort = this.tableSort();
@@ -286,23 +311,28 @@ export class CohortListComponent implements OnInit {
 
   readonly summaryCards = computed((): SummaryCard[] => {
     const row = this.latest();
-    // Totaux convertis dans la devise choisie dans le shell ; `cur` = devise affichée.
+    // Totaux convertis dans la devise choisie dans le shell ; `cur` = devise affichée. Cohorte
+    // enregistrée : taux mensuel de son mois de création (ses montants serveur ont été calculés
+    // à ce mois), « ≈ » si provisoire.
     const src = row?.f.currency ?? null;
+    const month = monthOfDate(row?.e.createdAt);
+    const ap = this.fx.approxPrefix(src, month);
     const raw = this.totals();
     const conv = (x: { net: number; charges: number; cost: number }) => ({
-      net: this.fx.convert(x.net, src), charges: this.fx.convert(x.charges, src), cost: this.fx.convert(x.cost, src) });
+      net: this.fx.convert(x.net, src, month), charges: this.fx.convert(x.charges, src, month),
+      cost: this.fx.convert(x.cost, src, month) });
     const tot = raw ? { before: conv(raw.before), after: conv(raw.after) } : null;
-    const cur = this.fx.target(src) ?? '';
+    const cur = this.fx.target(src, month) ?? '';
     const dec = this.currencyDigits(cur);
     const dash = '—';
-    const delta = (a: number, b: number) => `${this.signed(b - a, cur, dec)} (${this.pct(a ? (b - a) / a * 100 : null, 1)})`;
+    const delta = (a: number, b: number) => `${ap}${this.signed(b - a, cur, dec)} (${this.pct(a ? (b - a) / a * 100 : null, 1)})`;
     const dir = (a: number, b: number): 'up' | 'down' | 'neutral' => b > a ? 'up' : b < a ? 'down' : 'neutral';
 
     const r = row?.e.result;
     const matched = row?.f.matched ?? 0, included = row?.f.headcount ?? 0;
     const failed = (r?.failed ?? 0) + (r?.nonConverged ?? 0) + (row?.e.employeeResult?.employee.nonConverged ? 1 : 0);
 
-    const money = (n: number) => `${this.num(n, dec)} ${cur}`.trim();
+    const money = (n: number) => `${ap}${this.num(n, dec)} ${cur}`.trim();
     // Pied de la maquette → info-bulle de la tuile (daf-metric-card n'a qu'une ligne sous la valeur).
     // Sans simulation : la tuile explique d'où viendront les chiffres.
     const latestHelp = this.t('PAYROLL.COHORT.LIST.KPI.LATEST_HELP');
@@ -346,11 +376,11 @@ export class CohortListComponent implements OnInit {
         // Tuile mise en avant : icône et valeur teal. Dernière de la rangée → info-bulle vers le haut.
         key: 'cost', label: this.t('PAYROLL.COHORT.LIST.KPI.COST'),
         value: tot ? money(tot.after.cost) : dash,
-        delta: tot ? { value: this.t('PAYROLL.COHORT.LIST.KPI.COST_DELTA', { amount: this.signed(tot.after.cost - tot.before.cost, cur, dec) }),
+        delta: tot ? { value: this.t('PAYROLL.COHORT.LIST.KPI.COST_DELTA', { amount: ap + this.signed(tot.after.cost - tot.before.cost, cur, dec) }),
           direction: dir(tot.before.cost, tot.after.cost) } : null,
         options: { icon: 'request_quote', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-teal',
           help: tot ? this.t('PAYROLL.COHORT.LIST.KPI.COST_FOOT', {
-            amount: this.signed((tot.after.cost - tot.before.cost) * 12, cur, dec) }) : latestHelp,
+            amount: ap + this.signed((tot.after.cost - tot.before.cost) * 12, cur, dec) }) : latestHelp,
           helpPlacement: 'top' },
       },
     ];
@@ -395,18 +425,21 @@ export class CohortListComponent implements OnInit {
 
   /** Une ligne du tableau — partagée par l'affichage et par le tri de tout l'onglet (`sorted`). */
   private toTableRow({ e, f, simId, versions }: Row): TableRow {
-    const src = f.currency ?? null, cur = this.fx.target(src) ?? '';
-    const money = (v: number | null | undefined) => v == null ? '—' : `${this.num(this.fx.convert(v, src), 0)}${cur ? ' ' + cur : ''}`;
+    // Taux mensuel du mois de création de la cohorte enregistrée, « ≈ » si provisoire.
+    const month = monthOfDate(e.createdAt);
+    const src = f.currency ?? null, cur = this.fx.target(src, month) ?? '';
+    const ap = this.fx.approxPrefix(src, month);
+    const money = (v: number | null | undefined) => v == null ? '—' : `${ap}${this.num(this.fx.convert(v, src, month), 0)}${cur ? ' ' + cur : ''}`;
     return {
       id: e.id,
       _sim: simId,
       createdAt: e.createdAt,
       scope: e.scopeLabel,
-      change: this.changeLabel(e, f.currency) + (versions > 1 ? ` · ${this.t('PAYROLL.COHORT.LIST.VERSIONS', { n: versions })}` : ''),
+      change: this.changeLabel(e, f.currency, month) + (versions > 1 ? ` · ${this.t('PAYROLL.COHORT.LIST.VERSIONS', { n: versions })}` : ''),
       headcount: `${f.headcount} / ${f.matched}`,
       current: money(f.current),
       projected: money(f.projected),
-      delta: this.signed(this.fx.convertOrNull(f.deltaMonthly, src), cur, 0),
+      delta: f.deltaMonthly == null ? '—' : ap + this.signed(this.fx.convertOrNull(f.deltaMonthly, src, month), cur, 0),
       deltaPct: this.pct(f.deltaPct),
       reliability: {
         label: this.t(f.partial
@@ -445,8 +478,12 @@ export class CohortListComponent implements OnInit {
         { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.DELETE'),
           callback: () => this.remove(simId) },
       ];
-      const src = f.currency ?? null, unit = this.fx.target(src) ?? '';
-      const cv = (v: number | null | undefined) => this.fx.convertOrNull(v, src);
+      // Taux mensuel du mois de création de la cohorte enregistrée, « ≈ » si provisoire.
+      const month = monthOfDate(e.createdAt);
+      const src = f.currency ?? null, unit = this.fx.target(src, month) ?? '';
+      const ap = this.fx.approxPrefix(src, month);
+      const cv = (v: number | null | undefined) => this.fx.convertOrNull(v, src, month);
+      const withAp = (s: string) => s === '—' ? s : ap + s;
       return {
         id: simId,
         options: {
@@ -455,16 +492,16 @@ export class CohortListComponent implements OnInit {
           metadata: {
             title: e.scopeLabel,
             // Dernière modification · sa date · « 3 versions » quand la simulation a été modifiée.
-            subtitle: [this.changeLabel(e, f.currency), dateFmt.format(new Date(e.createdAt)),
+            subtitle: [this.changeLabel(e, f.currency, month), dateFmt.format(new Date(e.createdAt)),
               ...(versions > 1 ? [this.t('PAYROLL.COHORT.LIST.VERSIONS', { n: versions })] : [])].join(' · '),
             status: f.partial ? 'pending' : 'active',
             statusLabel: this.t(e.scopeMode === 'EMPLOYEE' ? 'PAYROLL.COHORT.SCOPE_EMPLOYEE' : 'PAYROLL.COHORT.SCOPE_GROUP'),
           },
           metricsColumns: 2,
           metrics: [
-            { label: this.t('PAYROLL.COHORT.LIST.COL.CURRENT'), value: this.num(cv(f.current), 0), unit },
-            { label: this.t('PAYROLL.COHORT.LIST.COL.PROJECTED'), value: this.num(cv(f.projected), 0), unit },
-            { label: this.t('PAYROLL.COHORT.LIST.COL.DELTA'), value: this.signed(cv(f.deltaMonthly), '', 0), unit },
+            { label: this.t('PAYROLL.COHORT.LIST.COL.CURRENT'), value: withAp(this.num(cv(f.current), 0)), unit },
+            { label: this.t('PAYROLL.COHORT.LIST.COL.PROJECTED'), value: withAp(this.num(cv(f.projected), 0)), unit },
+            { label: this.t('PAYROLL.COHORT.LIST.COL.DELTA'), value: withAp(this.signed(cv(f.deltaMonthly), '', 0)), unit },
             // Groupe : effectif inclus / sélectionné. Employé : écart en %.
             e.scopeMode === 'EMPLOYEE'
               ? { label: this.t('PAYROLL.COHORT.LIST.COL.DELTA_PCT'), value: this.pct(f.deltaPct) }
@@ -505,9 +542,11 @@ export class CohortListComponent implements OnInit {
   private pct(v: number | null | undefined, dec = 2): string {
     return v == null ? '—' : `${v > 0 ? '+' : ''}${this.num(v, dec)} %`;
   }
-  private changeLabel(e: CohortHistoryEntry, cur: string | null): string {
+  /** `month` : mois de création de la cohorte — taux mensuel auquel convertir un montant fixe. */
+  private changeLabel(e: CohortHistoryEntry, cur: string | null, month = monthOfDate(e.createdAt)): string {
     const amount = e.changeType === 'PERCENT' ? this.pct(e.changeValue)
-      : this.signed(this.fx.convertOrNull(e.changeValue, cur), this.fx.target(cur) ?? '');
+      : e.changeValue == null ? '—'
+      : this.fx.approxPrefix(cur, month) + this.signed(this.fx.convertOrNull(e.changeValue, cur, month), this.fx.target(cur, month) ?? '');
     return `${amount} ${this.t(e.salaryBase === 'GROSS' ? 'PAYROLL.COHORT.BASE_GROSS_OF' : 'PAYROLL.COHORT.BASE_NET_OF')}`;
   }
 }

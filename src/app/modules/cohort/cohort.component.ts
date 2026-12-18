@@ -22,6 +22,7 @@ import {
 } from '../../core/payroll-api.service';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
+import { monthOfDate } from '../../core/currency.service';
 import { CohortHistoryService, type CohortHistoryEntry } from './cohort-history.service';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
 import { saveBlob } from '../../shared/blob-download';
@@ -378,8 +379,18 @@ export class CohortComponent implements OnInit {
     if (this.editing()) return [...base,
       { label: this.t('PAYROLL.COHORT.BREADCRUMB_RESULT', { id }), link: `/payroll/cohort/${id}` },
       { label: this.t('PAYROLL.COHORT.BREADCRUMB_EDIT') }];
-    return [...base, { label: this.t('PAYROLL.COHORT.BREADCRUMB_RESULT', { id }) }];
+    // Fiche résultat : dernier fil = onglet daf-tabs actif (Toutes / Sim. A…), quand le
+    // périmètre a plusieurs simulations ; « Simulation n° X » (sans lien → bouton de la lib)
+    // ramène à « Toutes » via onCrumb.
+    const tab = this.detailTabs().find(t => t.id === this.detailActive());
+    return [...base,
+      { label: this.t('PAYROLL.COHORT.BREADCRUMB_RESULT', { id }) },
+      ...(tab ? [{ label: tab.label }] : [])];
   });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link && this.detailTabs().length) this.onDetailTab('all');
+  }
 
   /** Titre du formulaire : « Nouvelle simulation cohorte » ou « Modifier la simulation n° X ». */
   readonly formTitle = computed(() => {
@@ -923,6 +934,14 @@ export class CohortComponent implements OnInit {
     return id != null ? this.history.entries().find(e => e.id === id) ?? null : null;
   });
 
+  /** Mois du taux de conversion des montants affichés : cohorte enregistrée → son mois de
+   *  création (ses montants serveur ont été calculés à ce mois) ; simulation en direct ou en
+   *  cours de modification → null = mois en cours (comme le serveur). */
+  private readonly fxMonth = computed((): string | null => {
+    const e = this.currentEntry();
+    return e && !this.editing() ? monthOfDate(e.createdAt) : null;
+  });
+
   /** Simulations du même périmètre que la fiche ouverte (dans la période), de la plus ancienne à la plus récente. */
   readonly timelineEntries = computed((): CohortHistoryEntry[] => {
     const range = this.chartRange();
@@ -979,8 +998,10 @@ export class CohortComponent implements OnInit {
     const raw = entries.map((e, i) => {
       // Montants convertis une fois ici (hauteurs, axe, chiffres) ; `cur` = devise affichée,
       // donc `money(…, cur)` plus bas ne reconvertit pas.
-      const src = this.currencyOf(e), cur = this.fx.target(src);
-      const after = new Map(this.pairsOfEntry(e).map(p => [p.id, this.fx.convertOrNull(p.b, src)]));
+      // Chaque simulation au taux mensuel de SON mois de création.
+      const m = monthOfDate(e.createdAt);
+      const src = this.currencyOf(e), cur = this.fx.target(src, m);
+      const after = new Map(this.pairsOfEntry(e).map(p => [p.id, this.fx.convertOrNull(p.b, src, m)]));
       const v = (id: string) => after.get(id) ?? null;
       const detail = COST_PARTS.every(p => v(p.id) != null);
       const parts: { kind: string; label: string; value: number; variant: BarChartSegmentVariant }[] = detail
@@ -1011,7 +1032,7 @@ export class CohortComponent implements OnInit {
     const bars = raw.map((c, i): BarChartBar => {
       const d = ref ? c.cost - ref.cost : 0;
       const change = this.changeLabel({ changeType: c.e.changeType, modifierValue: c.e.changeValue,
-        salaryBase: c.e.salaryBase, localCurrency: c.cur });
+        salaryBase: c.e.salaryBase, localCurrency: this.currencyOf(c.e) }, monthOfDate(c.e.createdAt));
       return {
         id: c.e.id,
         label: `${c.name} · ${c.date}`,
@@ -1123,16 +1144,17 @@ export class CohortComponent implements OnInit {
     const refCost = all.length ? costOf(all[0]) : null;
     const refName = all.length ? names.get(all[0].id)! : '';
     return all.map((e, i) => {
-      const cur = this.currencyOf(e), cost = costOf(e);
+      // Chaque simulation au taux mensuel de son mois de création.
+      const cur = this.currencyOf(e), cost = costOf(e), m = monthOfDate(e.createdAt);
       return {
         id: 'sim-' + e.id,
         title: `${names.get(e.id)} · ${day.format(new Date(e.createdAt))}`,
         rows: [
           { key: t('CHANGE'), value: this.changeLabel({ changeType: e.changeType, modifierValue: e.changeValue,
-              salaryBase: e.salaryBase, localCurrency: cur }) },
-          { key: t('CHART_COST'), value: this.money(cost, cur) },
+              salaryBase: e.salaryBase, localCurrency: cur }, m) },
+          { key: t('CHART_COST'), value: this.money(cost, cur, m) },
           { key: t('SIM_DELTA_REF', { ref: refName }),
-            value: i === 0 ? t('SIM_REFERENCE') : cost != null && refCost != null ? this.signed(cost - refCost, cur) : '—' },
+            value: i === 0 ? t('SIM_REFERENCE') : cost != null && refCost != null ? this.signed(cost - refCost, cur, m) : '—' },
         ],
       };
     });
@@ -1607,10 +1629,12 @@ export class CohortComponent implements OnInit {
     return new Intl.NumberFormat(locale, { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
   }
 
-  /** Montant dans la devise choisie dans le shell (taux finance, comme le simulateur) ; dans
-   *  sa propre devise quand rien n'est choisi ou qu'un taux manque. */
-  money(v: number | null | undefined, cur?: string | null): string {
-    return v == null ? '—' : this.rawMoney(this.fx.convert(v, cur), this.fx.target(cur));
+  /** Montant dans la devise choisie dans le shell (taux mensuel finance de `fxMonth()` : mois de
+   *  création d'une cohorte enregistrée, sinon mois en cours ; « ≈ » si provisoire) ; dans sa
+   *  propre devise quand rien n'est choisi ou qu'un taux manque. */
+  money(v: number | null | undefined, cur?: string | null, month: string | null = this.fxMonth()): string {
+    return v == null ? '—'
+      : this.fx.approxPrefix(cur, month) + this.rawMoney(this.fx.convert(v, cur, month), this.fx.target(cur, month));
   }
 
   /** Montant tel quel, sans conversion. */
@@ -1618,9 +1642,12 @@ export class CohortComponent implements OnInit {
     return v == null ? '—' : `${this.fmt(v)} ${cur ?? ''}`.trim();
   }
 
-  signed(v: number | null | undefined, cur?: string | null): string {
+  signed(v: number | null | undefined, cur?: string | null, month: string | null = this.fxMonth()): string {
     if (v == null) return '—';
-    return `${v > 0 ? '+' : ''}${this.money(v, cur)}`;
+    // « ≈ » reste devant le signe : « ≈ +120,00 EUR ».
+    const shown = this.money(v, cur, month);
+    const ap = shown.startsWith('≈ ') ? '≈ ' : '';
+    return `${ap}${v > 0 ? '+' : ''}${shown.slice(ap.length)}`;
   }
 
   pct(v: number | null | undefined): string {
@@ -1634,10 +1661,11 @@ export class CohortComponent implements OnInit {
     return { value: this.signed(v, cur), direction };
   }
 
-  changeLabel(r: { changeType?: string; modifierType?: string; modifierValue: number; salaryBase?: string; localCurrency: string | null }): string {
+  changeLabel(r: { changeType?: string; modifierType?: string; modifierValue: number; salaryBase?: string; localCurrency: string | null },
+              month: string | null = this.fxMonth()): string {
     const type = r.changeType ?? (r.modifierType === 'ABSOLU' ? 'AMOUNT' : 'PERCENT');
     const v = r.modifierValue ?? 0;
-    const amount = type === 'PERCENT' ? `${v > 0 ? '+' : ''}${this.fmt(v, 2)} %` : this.signed(v, r.localCurrency);
+    const amount = type === 'PERCENT' ? `${v > 0 ? '+' : ''}${this.fmt(v, 2)} %` : this.signed(v, r.localCurrency, month);
     const base = this.t(r.salaryBase === 'GROSS' ? 'PAYROLL.COHORT.BASE_GROSS_OF' : 'PAYROLL.COHORT.BASE_NET_OF');
     return `${amount} ${base}`;
   }
@@ -1677,8 +1705,10 @@ export class CohortComponent implements OnInit {
     if (!r?.employees) return [];
     const names = this.employeeNames();
     const cur = r.localCurrency;
-    const cv = (v: number) => this.fx.convert(v, cur);
-    const arrow = (a: number, b: number) => `${this.fmt(cv(a))} → ${this.fmt(cv(b))}`;
+    const m = this.fxMonth();
+    const cv = (v: number) => this.fx.convert(v, cur, m);
+    const ap = this.fx.approxPrefix(cur, m);
+    const arrow = (a: number, b: number) => `${ap}${this.fmt(cv(a))} → ${this.fmt(cv(b))}`;
     return r.employees.map((e: EmployeeWhatIfRow) => ({
       id: e.profileUserId,
       name: names.get(e.profileUserId) ?? `#${e.profileUserId}`,

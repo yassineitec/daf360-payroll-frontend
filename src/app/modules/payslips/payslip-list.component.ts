@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -181,6 +182,12 @@ export class PayslipListComponent {
 
   /** Cartes (par défaut, comme le simulateur) ou tableau. */
   readonly viewMode = signal<'list' | 'grid'>('grid');
+
+  /** Recherche, filtres et vue gardés en changeant de page Paie. */
+  private readonly memory = rememberPageState('payslips.list', {
+    search: this.search, statusFilter: this.statusFilter, periodFilter: this.periodFilter,
+    processedFilter: this.processedFilter, viewMode: this.viewMode,
+  });
   readonly viewOptions = computed((): ToolbarToggleOption[] => [
     { id: 'grid', icon: 'grid_view',  tooltip: this.t('PAYROLL.SIMULATOR.LIST.VIEW_GRID') },
     { id: 'list', icon: 'table_rows', tooltip: this.t('PAYROLL.SIMULATOR.LIST.VIEW_LIST') },
