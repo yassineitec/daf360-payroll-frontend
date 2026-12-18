@@ -648,6 +648,7 @@
         "NET_PLACEHOLDER": "ex : 2 500",
         "GROSS_LABEL": "Salaire brut {{period}}",
         "GROSS_PLACEHOLDER": "ex : 3 800",
+        "GROSS_BASE_HINT": "Salaire de base (+ primes variables du mois), sans les primes fixes du pays (présence, transport) ni le ticket restaurant : le calcul les ajoute.",
         "AMOUNT_HINT_YEARLY": "Divisé par 12 avant calcul ; les résultats restent mensuels et annuels.",
         "AMOUNT_HINT_MONTHLY": "Les résultats affichent le mensuel et l'annuel (× 12).",
         "CURRENCY_LABEL": "Devise saisie",
@@ -661,6 +662,22 @@
         "WORKING_DAYS_SUFFIX": "j",
         "IS_MARRIED": "Marié(e)",
         "CHILDREN_COUNT": "Nombre d'enfants à charge",
+        "TAX_PERIOD_LABEL": "Période d'imposition (IRPP)",
+        "TAX_PERIOD_FULL_YEAR": "Année complète (12 mois)",
+        "TAX_PERIOD_HIRED_IN": "Embauche en {{month}} ({{months}} mois)",
+        "PAY_MONTH_LABEL": "Mois de paie",
+        "PAY_MONTH_NONE": "Non précisé",
+        "PRIOR_TAXABLE_LABEL": "Imposable cumulé depuis janvier (avant ce mois)",
+        "PRIOR_TAXABLE_HINT": "Pour reproduire un bulletin Sage : choisissez le mois de paie et saisissez les cumuls de l'année avant ce mois, lus sur les bulletins précédents : imposable (ligne 3500), IRPP retenu (ligne 3600) et CSS retenue (ligne 3800). Mettez 0 pour janvier ou une embauche ce mois-ci. L'IRPP du mois = (impôt de l'année projetée − IRPP déjà retenu) ÷ mois restants, comme Sage ; la période d'imposition ci-dessus est alors ignorée. Sans l'IRPP retenu, l'ancienne méthode est utilisée.",
+        "PRIOR_IRPP_LABEL": "IRPP déjà retenu depuis janvier",
+        "PRIOR_CSS_LABEL": "CSS déjà retenue depuis janvier",
+        "VOUCHER_GROSS_UP_LABEL": "Calcul du ticket restaurant",
+        "VOUCHER_GROSS_UP_SAGE": "Un seul passage (198 + impôt sur 198)",
+        "VOUCHER_GROSS_UP_EXACT": "Net garanti exact (comme Sage)",
+        "VOUCHER_GROSS_UP_HINT": "Comme sur les bulletins Sage d'avril 2026 : le brut du ticket restaurant est calculé pour que le salarié garde exactement le net acquis après IRPP et CSS. « Un seul passage » ajoute seulement l'impôt dû sur le net (le salarié garde un peu moins).",
+        "VOUCHER_DAYS_LABEL": "Jours de ticket restaurant",
+        "VOUCHER_DAYS_HINT": "22 = mois complet (198 DT, 9 DT par jour). Avec moins de jours, le ticket retenu (AVANCE TR) vaut jours × 9, comme sur le bulletin Sage.",
+        "TAX_PERIOD_HINT": "Pour une embauche en cours d'année, l'IRPP est calculé sur le salaire des seuls mois payés dans l'année, comme sur le bulletin.",
         "FAMILY_FROM_HR": "Situation familiale reprise du dossier RH de l'employé — à modifier dans son dossier.",
         "FAMILY_LOADING": "Lecture du dossier RH de l'employé…",
         "FAMILY_UNKNOWN": "Dossier RH illisible : saisissez la situation familiale (le serveur utilisera le dossier RH s'il le lit)."
@@ -738,7 +755,10 @@
           "POURCENTAGE_CHARGES_NO_RATE": "Pourcentage de la base des charges",
           "POURCENTAGE_PLAFONNE": "{{rate}} du brut, plafonné à {{cap}}",
           "POURCENTAGE_PLAFONNE_NO_RATE": "Pourcentage du brut plafonné",
-          "FORMULE": "Formule"
+          "FORMULE": "Formule",
+          "ARRONDI": "Net avant arrondi {{net}} → net à payer {{toPay}} (au dinar, comme le bulletin Sage)",
+          "NET_GARANTI": "{{net}} net (versés en tickets, retenus du net à payer) · + IRPP {{irpp}} + CSS {{css}} · sans CNSS",
+          "NET_GARANTI_NO_DETAIL": "Net garanti, calculé vers le brut"
         }
       },
       "REFERENTIAL": {
@@ -2621,6 +2641,10 @@
         "FORMULE": {
           "LABEL": "Expression personnalisée",
           "DESC": "Formule libre : BRUT, CNSS_EE, CHARGES_ER, ou résultat d'une autre rubrique"
+        },
+        "NET_GARANTI": {
+          "LABEL": "Net garanti (calcul vers le brut)",
+          "DESC": "Ex. ticket restaurant : le net est versé en tickets, l'IRPP et la CSS qu'il coûte s'ajoutent au brut (pas de CNSS)"
         }
       },
       "CALC_MODE_SHORT": {
@@ -2629,9 +2653,13 @@
         "POURCENTAGE_BRUT": "% Brut",
         "POURCENTAGE_CHARGES": "% Charges",
         "POURCENTAGE_PLAFONNE": "% Plafonné",
-        "FORMULE": "Formule"
+        "FORMULE": "Formule",
+        "NET_GARANTI": "Net garanti"
       },
       "AMOUNT_LABEL": "Montant ({{period}})",
+      "NET_GARANTI_NET_LABEL": "Net garanti (par mois)",
+      "NET_GARANTI_HINT": "Brut ajouté au salaire = le montant qui laisse ce net après la hausse d'IRPP et de CSS qu'il provoque. Pas de CNSS sur ce brut. Le net est versé en tickets : il est retenu du net à payer, qui reste donc inchangé.",
+      "NET_GARANTI_VALUE": "{{net}} net garanti",
       "PER_DAY": "par jour",
       "PER_MONTH": "par mois",
       "RATE_LABEL": "Taux (%)",

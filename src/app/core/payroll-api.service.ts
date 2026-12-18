@@ -47,7 +47,7 @@ export interface PayrollRubriqueDto {
   labelFr: string;
   labelEn: string | null;
   nature: string;            // AVANTAGE | INDEMNITE | PRIME | RETENUE
-  calcMode: string;          // FIXE_MENSUEL | FIXE_JOURNALIER | POURCENTAGE_BRUT | POURCENTAGE_CHARGES | POURCENTAGE_PLAFONNE | FORMULE
+  calcMode: string;          // FIXE_MENSUEL | FIXE_JOURNALIER | POURCENTAGE_BRUT | POURCENTAGE_CHARGES | POURCENTAGE_PLAFONNE | FORMULE | NET_GARANTI
   amount: number | null;
   rate: number | null;       // decimal, e.g. 0.05 = 5%
   capAmount: number | null;  // used by POURCENTAGE_PLAFONNE: min(gross, capAmount) × rate
@@ -130,6 +130,20 @@ export interface SimulationRequest {
   selectedBenefitCodes?: string[];    // null = apply all; empty = none
   isMarried?: boolean;                // family IRPP-base deduction; omitted = not married
   children?: number;                  // dependent children count; omitted = 0
+  /** Months of the tax year paid (1–12) for the IRPP; omitted = 12 (full year). */
+  taxMonths?: number;
+  /** Month simulated (1–12). With priorTaxableYtd the IRPP projects the year like Sage. */
+  payMonth?: number;
+  /** Taxable already paid this year before payMonth (input currency). */
+  priorTaxableYtd?: number;
+  /** IRPP already withheld this year before payMonth (input currency): Sage regularisation of the IRPP. */
+  priorIrppYtd?: number;
+  /** CSS already withheld this year before payMonth (input currency). */
+  priorCssYtd?: number;
+  /** Meal voucher gross-up: 'EXACT' (default, net guaranteed) or 'SAGE' (one pass). */
+  voucherGrossUp?: 'SAGE' | 'EXACT';
+  /** Meal voucher days earned this month (0–31); omitted = 22 (full month, 198 net). */
+  voucherDays?: number;
   candidateLabel?: string;            // free-text for PDF
   poste?: string;
   grade?: string;
@@ -146,7 +160,19 @@ export interface RubriqueAppliedItem {
   nature:    string | null;
   calcMode:  string;
   direction: 'CREDIT' | 'DEBIT';
+  /** For NET_GARANTI (meal voucher): the gross added to the salary. */
   amount:    number;
+  /** NET_GARANTI only — gross ≈ net + irppPart + cssPart (no CNSS); the net is withheld from the cash net. */
+  net?:      number;
+  irppPart?: number;
+  cssPart?:  number;
+  /** Gain subject to social charges (PR PRES, PR TRANS…): included in `gross` on top of the gross typed in. */
+  subjectToSocialCharges?: boolean;
+  /** ARRONDI line only (dinars): code `ARRONDI`, amount = |net à payer − net avant arrondi|. */
+  labelFr?:  string;
+  labelEn?:  string;
+  netBeforeRounding?: number;
+  netToPay?: number;
 }
 
 /** Une ligne de la liste `/payroll/simulator` (`SimulationListItemDto` côté backend). */
@@ -209,6 +235,17 @@ export interface SimulationListQuery {
   partialOnly?: boolean;
   /** `colonne,asc|desc` */
   sort?: string | null;
+}
+
+/**
+ * The gross typed in (« salaire brut ») of a BRUT_TO_NET result: `gross` is the payslip BRUT, which also
+ * holds the gains the engine added itself — fixed primes subject to social charges and the meal voucher.
+ */
+export function typedGross(r: SimulationResultDto): number {
+  const added = parseRubriquesApplied(r.rubriquesApplied)
+    .filter(l => l.direction === 'CREDIT' && (l.calcMode === 'NET_GARANTI' || l.subjectToSocialCharges))
+    .reduce((s, l) => s + (l.amount ?? 0), 0);
+  return Math.round((r.gross - added) * 1000) / 1000;
 }
 
 /** Parse the JSON blob stored in {@link SimulationResultDto.rubriquesApplied}. */
