@@ -26,7 +26,7 @@ import {
 import { PaysNamesService } from '../../core/pays-names.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
-import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, batchCounts, periodKey } from './payslip-history';
+import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, batchAmounts, batchCounts, formatPayslipAmount, periodKey } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
@@ -285,6 +285,13 @@ export class PayslipListComponent {
     { key: 'filed',       label: this.t('PAYROLL.PAYSLIPS.SUMMARY.FILED'), type: 'number', align: 'right', sortable: true },
     // « À corriger », troisième chiffre des cartes : une colonne à part, triable comme nombre.
     { key: 'toFix',       label: this.t('PAYROLL.PAYSLIPS.SUMMARY.TO_FIX'), type: 'number', align: 'right', sortable: true },
+    // Montants lus sur les fiches, additionnés (doublons exclus) — texte formaté, trié sur le nombre.
+    { key: 'gross',         label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS'), align: 'right', sortable: true,
+      sortAccessor: row => row['_gross'] as number },
+    { key: 'contributions', label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS'), align: 'right', sortable: true,
+      sortAccessor: row => row['_contributions'] as number },
+    { key: 'net',           label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET'), align: 'right', sortable: true,
+      sortAccessor: row => row['_net'] as number },
     // Trié sur le nombre à corriger (complet = 0), pas sur le texte de la pastille.
     { key: 'status',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.STATUS'), type: 'badge', sortable: true,
       sortAccessor: row => row['toFix'] as number },
@@ -292,6 +299,7 @@ export class PayslipListComponent {
 
   private readonly rows = computed((): TableRow[] => this.filtered().map(h => {
     const c = batchCounts(h.result);
+    const a = this.amounts(h);
     return {
       id:          h.id,
       processedAt: h.processedAt,
@@ -302,6 +310,12 @@ export class PayslipListComponent {
       total:       c.total,
       filed:       c.filed,
       toFix:       c.toFix,
+      gross:          a.gross,
+      contributions:  a.contributions,
+      net:            a.net,
+      _gross:         a.raw.gross,
+      _contributions: a.raw.contributions,
+      _net:           a.raw.net,
       status:      this.statusBadge(h),
     };
   }));
@@ -334,6 +348,7 @@ export class PayslipListComponent {
     const dateFmt = new Intl.DateTimeFormat(this.numberLocale(), { dateStyle: 'short', timeStyle: 'short' });
     return this.filtered().filter(h => ids.has(h.id)).map(h => {
       const c = batchCounts(h.result);
+      const a = this.amounts(h);
       return {
         id: h.id,
         options: {
@@ -351,12 +366,26 @@ export class PayslipListComponent {
             { label: this.t('PAYROLL.PAYSLIPS.SUMMARY.TOTAL'), value: String(c.total) },
             { label: this.t('PAYROLL.PAYSLIPS.SUMMARY.FILED'), value: String(c.filed) },
             { label: this.t('PAYROLL.PAYSLIPS.SUMMARY.TO_FIX'), value: String(c.toFix) },
+            { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS'), value: a.gross },
+            { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS'), value: a.contributions },
+            { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET'), value: a.net },
           ],
           viewLabel: this.t('PAYROLL.PAYSLIPS.LIST.OPEN'),
         } satisfies EntityCardOptions,
       };
     });
   });
+
+  /** Totaux d'un lot, formatés ; « — » pour un lot traité avant la lecture des montants
+   *  (trié en dernier : -1). */
+  private amounts(h: PayslipHistoryEntry) {
+    const a = batchAmounts(h.result);
+    const fmt = (v: number) => a.read ? formatPayslipAmount(v, this.numberLocale()) : '—';
+    return {
+      gross: fmt(a.gross), contributions: fmt(a.contributions), net: fmt(a.net),
+      raw: { gross: a.read ? a.gross : -1, contributions: a.read ? a.contributions : -1, net: a.read ? a.net : -1 },
+    };
+  }
 
   // ── Actions ────────────────────────────────────────────────────────────────
   newBatch(): void {

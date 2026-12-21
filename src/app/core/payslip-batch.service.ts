@@ -16,6 +16,11 @@ export interface PayslipPageResult {
   status: PayslipPageStatus;
   sharePointUrl: string | null;
   errorMessage: string | null;
+  /** Montants imprimés sur la page (lus sur toutes les pages, quel que soit le statut) ;
+   *  null = non trouvé. Absents des lots traités avant leur lecture (journal du navigateur). */
+  grossSalary?: number | null;
+  totalContributions?: number | null;
+  netPay?: number | null;
 }
 
 /** Mirrors PayslipBatchResultDto (daf360-rh-service). */

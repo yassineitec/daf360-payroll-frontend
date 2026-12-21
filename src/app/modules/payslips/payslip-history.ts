@@ -56,6 +56,35 @@ export function batchCounts(r: PayslipBatchResult) {
 }
 
 /**
+ * Totaux d'un lot : brut, cotisations et net lus sur les fiches, additionnés. Les doublons
+ * (même matricule une 2ᵉ fois dans le PDF) ne comptent pas, pour ne pas compter deux fois la
+ * même fiche. Chaque total additionne les pages où son montant a été lu ; `missing` = pages
+ * comptées où au moins un des trois montants manque. `read` = au moins un montant lu dans le
+ * lot — faux pour les lots traités avant la lecture des montants (« — » à l'écran).
+ */
+export function batchAmounts(r: PayslipBatchResult) {
+  const pages = r.details.filter(d => d.status !== 'DUPLICATE');
+  const sum = (pick: (d: PayslipPageResult) => number | null | undefined) =>
+    pages.reduce((acc, d) => acc + (pick(d) ?? 0), 0);
+  const has = (d: PayslipPageResult) => [d.grossSalary, d.totalContributions, d.netPay];
+  return {
+    gross:         sum(d => d.grossSalary),
+    contributions: sum(d => d.totalContributions),
+    net:           sum(d => d.netPay),
+    pages:         pages.length,
+    missing:       pages.filter(d => has(d).some(v => v == null)).length,
+    read:          pages.some(d => has(d).some(v => v != null)),
+  };
+}
+
+/** Montant tel qu'imprimé sur une fiche : 2 à 3 décimales (TND en a 3), sans devise —
+ *  ce sont les chiffres de la fiche, dans la devise de la fiche. */
+export function formatPayslipAmount(value: number | null | undefined, locale: string): string {
+  if (value == null) return '—';
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(value);
+}
+
+/**
  * Journal des lots traités — partagé par la liste (`/payroll/payslips`) et l'écran
  * d'import / rapport (`/payroll/payslips/:id`).
  *

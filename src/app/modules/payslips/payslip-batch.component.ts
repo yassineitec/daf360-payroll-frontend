@@ -53,7 +53,7 @@ import { pickValue } from '../../shared/filter-utils';
 import { saveBlob } from '../../shared/blob-download';
 import { flagDataUri } from '../../shared/country-flags';
 import { PaysNamesService } from '../../core/pays-names.service';
-import { MONTH_KEYS, PayslipHistoryStore, batchCounts } from './payslip-history';
+import { MONTH_KEYS, PayslipHistoryStore, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -621,6 +621,30 @@ export class PayslipBatchComponent implements OnInit {
     ].map(k => ({ ...k, value: String(k.value) }));
   });
 
+  /** Trois tuiles de montants, sous les quatre de comptage : brut, cotisations et net lus
+   *  sur les fiches et additionnés (doublons exclus). La ligne dessous dit sur combien de
+   *  fiches, et combien n'ont pas livré tous leurs montants. Vide pour un lot traité avant
+   *  la lecture des montants. */
+  readonly amountKpis = computed(() => {
+    const r = this.result();
+    if (!r) return [];
+    const a = batchAmounts(r);
+    if (!a.read) return [];
+    const locale = this.numberLocale();
+    const sub = a.missing
+      ? this.t('PAYROLL.PAYSLIPS.AMOUNTS.SUB_MISSING', { count: a.pages - a.missing, total: a.pages, missing: a.missing })
+      : this.t('PAYROLL.PAYSLIPS.AMOUNTS.SUB_ALL', { count: a.pages });
+    const delta: MetricDelta = { value: sub, direction: 'neutral' };
+    return [
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS_TOTAL'), value: formatPayslipAmount(a.gross, locale), delta,
+        options: this.kpiOptions('payments', 'primary', 1, 'GROSS_HELP') },
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS_TOTAL'), value: formatPayslipAmount(a.contributions, locale), delta,
+        options: this.kpiOptions('account_balance', 'info', a.contributions, 'CONTRIBUTIONS_HELP') },
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET_TOTAL'), value: formatPayslipAmount(a.net, locale), delta,
+        options: this.kpiOptions('account_balance_wallet', 'secondary', 1, 'NET_HELP', true) },
+    ];
+  });
+
   private outcome(d: PayslipPageResult): PageOutcome {
     switch (d.status) {
       case 'SUCCESS':      return d.sharePointUrl ? 'FILED' : 'NOT_FILED';
@@ -702,6 +726,13 @@ export class PayslipBatchComponent implements OnInit {
       sortAccessor: row => `${(row['employee'] as AvatarCell).name} ${(row['employee'] as AvatarCell).subtitle ?? ''}` },
     { key: 'status',     label: this.t('PAYROLL.PAYSLIPS.TABLE.STATUS'), type: 'badge', sortable: true,
       sortAccessor: row => row['_rank'] as number },
+    // Montants lus sur la fiche — texte formaté (« — » si non lu), trié sur le nombre.
+    { key: 'gross',         label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS'), align: 'right', sortable: true,
+      sortAccessor: row => row['_gross'] as number },
+    { key: 'contributions', label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS'), align: 'right', sortable: true,
+      sortAccessor: row => row['_contributions'] as number },
+    { key: 'net',           label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET'), align: 'right', sortable: true,
+      sortAccessor: row => row['_net'] as number },
     { key: 'spName',     label: this.t('PAYROLL.PAYSLIPS.TABLE.SP_NAME'), sortable: true },
     { key: 'action',     label: this.t('PAYROLL.PAYSLIPS.TABLE.ACTION'), type: 'custom', sortable: true,
       sortAccessor: row => `${row['actionLabel'] ?? ''} ${row['actionDetail'] ?? ''}` },
@@ -750,6 +781,12 @@ export class PayslipBatchComponent implements OnInit {
               : this.t('PAYROLL.PAYSLIPS.TABLE.NO_MATRICULE'),
           } satisfies AvatarCell,
           status:       { label: this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`), options: { variant: this.outcomeVariant(o), size: 'sm' as const, dot: true } },
+          gross:          formatPayslipAmount(d.grossSalary, this.numberLocale()),
+          contributions:  formatPayslipAmount(d.totalContributions, this.numberLocale()),
+          net:            formatPayslipAmount(d.netPay, this.numberLocale()),
+          _gross:         d.grossSalary ?? -1,
+          _contributions: d.totalContributions ?? -1,
+          _net:           d.netPay ?? -1,
           spName:       sp.name
             ? (sp.planned ? this.t('PAYROLL.PAYSLIPS.TABLE.SP_PLANNED_NAME', { name: sp.name }) : sp.name)
             : '—',
@@ -841,15 +878,23 @@ export class PayslipBatchComponent implements OnInit {
   exportReport(): void {
     const e = this.entry();
     if (!e) return;
-    const header = ['PAGE', 'MATRICULE', 'EMPLOYEE', 'STATUS', 'SP_NAME', 'SHAREPOINT_URL', 'GUIDANCE']
-      .map(k => this.t(`PAYROLL.PAYSLIPS.TABLE.${k}`));
+    const header = ['TABLE.PAGE', 'TABLE.MATRICULE', 'TABLE.EMPLOYEE', 'TABLE.STATUS',
+      'AMOUNTS.GROSS', 'AMOUNTS.CONTRIBUTIONS', 'AMOUNTS.NET',
+      'TABLE.SP_NAME', 'TABLE.SHAREPOINT_URL', 'TABLE.GUIDANCE']
+      .map(k => this.t(`PAYROLL.PAYSLIPS.${k}`));
+    // Montants au format du poste (virgule décimale en français), sans séparateur de milliers :
+    // Excel les lit comme des nombres.
+    const amount = (v: number | null | undefined) => v == null ? ''
+      : new Intl.NumberFormat(this.numberLocale(), { useGrouping: false, maximumFractionDigits: 3 }).format(v);
     const lines = e.result.details.map(d => {
       const o = this.outcome(d);
       const what = o === 'FILED' ? this.guidance(d, o) : `${this.action(o)} : ${this.guidance(d, o)}`;
       const sp = this.spFileName(d, o);
       const spName = sp.name ? (sp.planned ? `${sp.name} (${this.t('PAYROLL.PAYSLIPS.TABLE.SP_PLANNED')})` : sp.name) : '';
       return [String(d.pageNumber), d.matricule ?? '', d.employeeFullName ?? '',
-        this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`), spName, d.sharePointUrl ?? '', what];
+        this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`),
+        amount(d.grossSalary), amount(d.totalContributions), amount(d.netPay),
+        spName, d.sharePointUrl ?? '', what];
     });
     const csv = [header, ...lines]
       .map(cols => cols.map(v => `"${v.replace(/"/g, '""')}"`).join(';'))

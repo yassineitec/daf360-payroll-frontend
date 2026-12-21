@@ -254,6 +254,15 @@
           }
         </div>
 
+        <!-- Montants lus sur les fiches, additionnés (absent pour un lot traité avant leur lecture). -->
+        @if (amountKpis().length) {
+          <div class="kpi-row" data-guide="ps-rep-amounts">
+            @for (k of amountKpis(); track k.label) {
+              <daf-metric-card class="kpi-cell" [label]="k.label" [value]="k.value" [delta]="k.delta" [options]="k.options" />
+            }
+          </div>
+        }
+
         <section class="section" data-guide="ps-rep-table">
           <daf-section-title [title]="'PAYROLL.PAYSLIPS.TABLE.TITLE' | translate" />
 

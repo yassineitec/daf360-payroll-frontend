@@ -1168,7 +1168,20 @@
         "NOT_FILED": "Non déposées dans SharePoint",
         "NOT_FILED_SUB": "collaborateur reconnu, dépôt impossible",
         "NOT_FILED_HELP": "Fiches reconnues mais non déposées dans SharePoint : chemin non configuré pour ce pays, dossier du collaborateur ambigu ou dépôt en échec. À corriger dans la configuration SharePoint, puis distribuer à nouveau ce mois.",
-        "NONE": "aucun"
+        "NONE": "aucun",
+        "GROSS_HELP": "Somme des « Total Brut » lus sur les fiches du lot (doublons exclus), dans la devise des fiches.",
+        "CONTRIBUTIONS_HELP": "Somme des « Total Cotisations » lus sur les fiches du lot (doublons exclus) : CNSS, impôt et autres retenues de la fiche.",
+        "NET_HELP": "Somme des « Net à payer » lus sur les fiches du lot (doublons exclus) : ce qui est versé aux collaborateurs. Brut − cotisations peut différer du net (tickets restaurant, arrondi)."
+      },
+      "AMOUNTS": {
+        "GROSS": "Salaire brut",
+        "CONTRIBUTIONS": "Total cotisations",
+        "NET": "Net à payer",
+        "GROSS_TOTAL": "Brut total",
+        "CONTRIBUTIONS_TOTAL": "Cotisations totales",
+        "NET_TOTAL": "Net total",
+        "SUB_ALL": "sur {{count}} fiche(s)",
+        "SUB_MISSING": "{{missing}} fiche(s) sans tous leurs montants"
       },
       "OUTCOME": {
         "FILED": "Distribuée",

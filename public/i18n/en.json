@@ -1168,7 +1168,20 @@
         "NOT_FILED": "Not filed to SharePoint",
         "NOT_FILED_SUB": "employee matched, filing impossible",
         "NOT_FILED_HELP": "Payslips matched but not filed to SharePoint: path not configured for this country, ambiguous employee folder or filing failed. Fix the SharePoint configuration, then distribute this month again.",
-        "NONE": "none"
+        "NONE": "none",
+        "GROSS_HELP": "Sum of the « Total gross » read on the batch's payslips (duplicates excluded), in the payslips' currency.",
+        "CONTRIBUTIONS_HELP": "Sum of the « Total contributions » read on the batch's payslips (duplicates excluded): social security, tax and other deductions of the payslip.",
+        "NET_HELP": "Sum of the « Net to pay » read on the batch's payslips (duplicates excluded): what is paid to employees. Gross − contributions may differ from net (meal vouchers, rounding)."
+      },
+      "AMOUNTS": {
+        "GROSS": "Gross salary",
+        "CONTRIBUTIONS": "Total contributions",
+        "NET": "Net to pay",
+        "GROSS_TOTAL": "Total gross",
+        "CONTRIBUTIONS_TOTAL": "Total contributions",
+        "NET_TOTAL": "Total net",
+        "SUB_ALL": "over {{count}} payslip(s)",
+        "SUB_MISSING": "{{missing}} payslip(s) missing some amounts"
       },
       "OUTCOME": {
         "FILED": "Distributed",
