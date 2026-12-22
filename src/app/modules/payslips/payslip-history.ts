@@ -1,13 +1,16 @@
-import { Injectable, signal } from '@angular/core';
-import { PayslipBatchResult, PayslipPageResult } from '../../core/payslip-batch.service';
+import { Injectable, inject, signal } from '@angular/core';
+import { EMPTY, Observable, catchError, concatMap, finalize, from, map, of, tap } from 'rxjs';
+import {
+  PayslipBatchResult, PayslipBatchService, PayslipPageResult, SavePayslipBatchRequest, SavedPayslipBatch,
+} from '../../core/payslip-batch.service';
 
 export const MONTH_KEYS = [
   'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
   'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
 ];
 
-/** localStorage key of the recent-imports log — same key as before the list/new split, so
- *  the batches already processed from this browser stay listed. */
+/** localStorage key of the former recent-imports log — now only a hand-over: its batches are
+ *  sent to the payroll database on the next load, then removed from the browser. */
 const HISTORY_KEY = 'daf360.payroll.payslips.history';
 const HISTORY_MAX = 20;
 
@@ -84,34 +87,131 @@ export function formatPayslipAmount(value: number | null | undefined, locale: st
   return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(value);
 }
 
+function fromSaved(b: SavedPayslipBatch): PayslipHistoryEntry {
+  return {
+    id:          String(b.id),
+    processedAt: b.processedAt,
+    paysId:      b.paysId,
+    paysLabel:   b.paysLabel ?? '',
+    paysIso:     b.paysIso ?? '',
+    periodYear:  b.periodYear,
+    periodMonth: b.periodMonth,
+    fileName:    b.fileName,
+    result:      b.result,
+    activityRef: b.activityRef ?? undefined,
+  };
+}
+
+function toRequest(e: Omit<PayslipHistoryEntry, 'id' | 'processedAt'> & { processedAt?: string }): SavePayslipBatchRequest {
+  return {
+    paysId:      e.paysId,
+    periodYear:  e.periodYear,
+    periodMonth: e.periodMonth,
+    fileName:    e.fileName,
+    activityRef: e.activityRef ?? null,
+    processedAt: e.processedAt ?? null,
+    result:      e.result,
+  };
+}
+
+const byNewest = (a: PayslipHistoryEntry, b: PayslipHistoryEntry) => b.processedAt.localeCompare(a.processedAt);
+
 /**
  * Journal des lots traités — partagé par la liste (`/payroll/payslips`) et l'écran
  * d'import / rapport (`/payroll/payslips/:id`).
  *
- * daf360-rh-service ne garde aucun historique des lots : le journal vit dans CE navigateur
- * (les {@link HISTORY_MAX} derniers lots, rapport page par page compris). Suffisant pour
- * rouvrir un rapport après un rechargement, pas une piste d'audit partagée.
+ * Les lots sont enregistrés dans la base payroll (tables payslip_batches / payslip_lines,
+ * GET / POST /api/payroll/payslip-batches). Le journal du navigateur d'avant ({@link HISTORY_KEY})
+ * ne sert plus que de reprise : ses lots sont envoyés à la base au premier chargement puis
+ * retirés du navigateur, et un lot dont l'enregistrement échoue y est gardé jusqu'au suivant.
  */
 @Injectable({ providedIn: 'root' })
 export class PayslipHistoryStore {
-  private readonly _entries = signal<PayslipHistoryEntry[]>(this.read());
+  private readonly svc = inject(PayslipBatchService);
+  private readonly _entries = signal<PayslipHistoryEntry[]>([]);
   readonly entries = this._entries.asReadonly();
+  readonly loading = signal(false);
+  /** Ancien id (journal du navigateur) → id en base, pour qu'un rapport ouvert reste trouvé. */
+  private readonly aliases = new Map<string, string>();
+  private migrating = false;
 
-  find(id: string | null): PayslipHistoryEntry | null {
-    return id ? this._entries().find(h => h.id === id) ?? null : null;
+  /** (Re)lit les lots en base, y ajoute ceux du navigateur pas encore repris, puis les reprend. */
+  load(): Observable<void> {
+    this.loading.set(true);
+    return this.svc.listSaved().pipe(
+      map(list => ({ saved: list.map(fromSaved), ok: true })),
+      catchError(() => of({ saved: this._entries().filter(h => !this.isLocal(h)), ok: false })),
+      tap(({ saved, ok }) => {
+        this._entries.set([...saved, ...this.read()].sort(byNewest));
+        this.loading.set(false);
+        if (ok) this.migrateLocal();
+      }),
+      map(() => undefined),
+    );
   }
 
-  /** Dernier lot déjà traité pour ce pays et ce mois, depuis ce navigateur. */
+  find(id: string | null): PayslipHistoryEntry | null {
+    if (!id) return null;
+    const key = this.aliases.get(id) ?? id;
+    return this._entries().find(h => h.id === key) ?? null;
+  }
+
+  /** Dernier lot déjà traité pour ce pays et ce mois. */
   findPeriod(paysId: number, year: number, month: number): PayslipHistoryEntry | null {
     return this._entries().find(h => h.paysId === paysId && h.periodYear === year && h.periodMonth === month) ?? null;
   }
 
-  add(entry: Omit<PayslipHistoryEntry, 'id' | 'processedAt'>): PayslipHistoryEntry {
+  /**
+   * Enregistre un lot en base. Si l'enregistrement échoue, le lot est gardé dans ce
+   * navigateur (`saved: false`) et repris au prochain chargement de la liste.
+   */
+  add(entry: Omit<PayslipHistoryEntry, 'id' | 'processedAt'>): Observable<{ entry: PayslipHistoryEntry; saved: boolean }> {
+    return this.svc.save(toRequest(entry)).pipe(
+      map(b => {
+        const saved = fromSaved(b);
+        this._entries.update(list => [saved, ...list.filter(h => h.id !== saved.id)]);
+        return { entry: saved, saved: true };
+      }),
+      catchError(() => of({ entry: this.addLocal(entry), saved: false })),
+    );
+  }
+
+  /** Lots du navigateur → base, un par un ; chacun n'est retiré du navigateur qu'une fois enregistré. */
+  private migrateLocal(): void {
+    const pending = this.read();
+    if (this.migrating || !pending.length) return;
+    this.migrating = true;
+    from(pending).pipe(
+      concatMap(local => this.svc.save(toRequest(local)).pipe(
+        tap(b => {
+          const saved = fromSaved(b);
+          this.aliases.set(local.id, saved.id);
+          this.write(this.read().filter(h => h.id !== local.id));
+          this._entries.update(list => [saved, ...list.filter(h => h.id !== local.id && h.id !== saved.id)].sort(byNewest));
+        }),
+        catchError(() => EMPTY),
+      )),
+      finalize(() => { this.migrating = false; }),
+    ).subscribe();
+  }
+
+  private addLocal(entry: Omit<PayslipHistoryEntry, 'id' | 'processedAt'>): PayslipHistoryEntry {
     const full: PayslipHistoryEntry = { ...entry, id: `${Date.now()}`, processedAt: new Date().toISOString() };
-    const next = [full, ...this._entries()].slice(0, HISTORY_MAX);
-    this._entries.set(next);
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* quota / private mode */ }
+    this.write([full, ...this.read()].slice(0, HISTORY_MAX));
+    this._entries.update(list => [full, ...list]);
     return full;
+  }
+
+  /** Lot encore gardé dans le navigateur (pas encore enregistré en base). */
+  private isLocal(h: PayslipHistoryEntry): boolean {
+    return this.read().some(l => l.id === h.id);
+  }
+
+  private write(list: PayslipHistoryEntry[]): void {
+    try {
+      if (list.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      else localStorage.removeItem(HISTORY_KEY);
+    } catch { /* quota / private mode */ }
   }
 
   private read(): PayslipHistoryEntry[] {

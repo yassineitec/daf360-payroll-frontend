@@ -1250,7 +1250,8 @@
       },
       "NOTIFY": {
         "DONE": "Traitement terminé : {{success}} / {{total}} fiches distribuées",
-        "ERROR": "Impossible de traiter le fichier — vérifiez le format et réessayez"
+        "ERROR": "Impossible de traiter le fichier — vérifiez le format et réessayez",
+        "SAVE_FAILED": "Lot gardé dans ce navigateur : l'enregistrement en base a échoué, il sera repris au prochain chargement de la liste"
       },
       "FILE": {
         "READY": "Prêt pour distribution",

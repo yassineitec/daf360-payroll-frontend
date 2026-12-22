@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 
 import {
   ButtonComponent,
@@ -207,17 +207,26 @@ export class PayslipBatchComponent implements OnInit {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
       this.routeId.set(p.get('id'));
       this.detailSearch.set('');
-      // Rapport avec des pages à corriger : on les montre seules d'office (case décochable).
-      const opened = this.store.find(p.get('id'));
-      this.toFixOnly.set(!!opened && batchCounts(opened.result).toFix > 0);
+      this.presetToFix();
       this.statusFilter.set(null);
       this.detailPage.set(0);
     });
     this.loading.set(true);
-    this.payrollApi.listPayrollPays().subscribe({
-      next: list => { this.paysList.set(list); this.loading.set(false); },
-      error: () => this.loading.set(false),
+    forkJoin({
+      pays:  this.payrollApi.listPayrollPays().pipe(catchError(() => of(null))),
+      saved: this.store.load(),
+    }).subscribe(({ pays }) => {
+      if (pays) this.paysList.set(pays);
+      // Rapport ouvert par son lien : le lot n'est connu qu'une fois les lots lus en base.
+      this.presetToFix();
+      this.loading.set(false);
     });
+  }
+
+  /** Rapport avec des pages à corriger : on les montre seules d'office (case décochable). */
+  private presetToFix(): void {
+    const opened = this.store.find(this.routeId());
+    this.toFixOnly.set(!!opened && batchCounts(opened.result).toFix > 0);
   }
 
   // First-load gate for `daf-page [loading]` — the pays dropdown is unusable until this
@@ -513,24 +522,31 @@ export class PayslipBatchComponent implements OnInit {
         this.notification.error(this.extractErrorMessage(err));
         return of(null);
       }),
-    ).subscribe(result => {
+    ).pipe(
+      // Résultat du service RH → enregistré dans la base payroll (payslip_batches / payslip_lines).
+      switchMap(result => {
+        if (!result) return of(null);
+        const pays = this.paysList().find(p => p.id === paysId);
+        return this.store.add({
+          paysId,
+          paysLabel:   pays?.frenchLabel ?? String(paysId),
+          paysIso:     pays?.isoCode ?? '',
+          periodYear:  year,
+          periodMonth: month,
+          fileName:    file.name,
+          result,
+          activityRef,
+        });
+      }),
+    ).subscribe(added => {
       this.processing.set(false);
       this.closeProcessingModal();
-      if (!result) return;
-      const pays = this.paysList().find(p => p.id === paysId);
-      const entry = this.store.add({
-        paysId,
-        paysLabel:   pays?.frenchLabel ?? String(paysId),
-        paysIso:     pays?.isoCode ?? '',
-        periodYear:  year,
-        periodMonth: month,
-        fileName:    file.name,
-        result,
-        activityRef,
-      });
+      if (!added) return;
+      const { entry, saved } = added;
       this.clearFile();
-      const c = batchCounts(result);
+      const c = batchCounts(entry.result);
       this.notification.success(this.t('PAYROLL.PAYSLIPS.NOTIFY.DONE', { success: c.filed, total: c.total }));
+      if (!saved) this.notification.warning(this.t('PAYROLL.PAYSLIPS.NOTIFY.SAVE_FAILED'));
       // L'import est remplacé par le rapport : « Précédent » ramène à la liste, pas au formulaire vidé.
       this.router.navigate(['/payroll/payslips', entry.id], { replaceUrl: true });
     });

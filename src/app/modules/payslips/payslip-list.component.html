@@ -5,7 +5,7 @@
   fiches de paie », 4 KPI en grille, barre de recherche + filtres + bascule cartes /
   tableau, puis les lots (cartes par défaut). Un clic ouvre le rapport du lot.
 -->
-<daf-page [kpis]="4" headerSize="md">
+<daf-page [loading]="loading()" [kpis]="4" headerSize="md">
 
   <daf-page-header data-guide="ps-list-header"
     [title]="'PAYROLL.PAYSLIPS.TITLE' | translate"

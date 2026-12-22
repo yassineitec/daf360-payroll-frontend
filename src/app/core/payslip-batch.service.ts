@@ -36,18 +36,58 @@ export interface PayslipBatchResult {
   details: PayslipPageResult[];
 }
 
+/** Lot enregistré dans la base payroll — miroir de PayslipBatchDtos.BatchDto (daf360-payroll-service). */
+export interface SavedPayslipBatch {
+  id: number;
+  processedAt: string;
+  paysId: number;
+  paysLabel: string | null;
+  paysIso: string | null;
+  periodYear: number;
+  periodMonth: number;
+  fileName: string;
+  activityRef: string | null;
+  grossTotal: number | null;
+  contributionsTotal: number | null;
+  netTotal: number | null;
+  createdBy: number | null;
+  result: PayslipBatchResult;
+}
+
+/** Corps de POST /api/payroll/payslip-batches. */
+export interface SavePayslipBatchRequest {
+  paysId: number;
+  periodYear: number;
+  periodMonth: number;
+  fileName: string;
+  activityRef?: string | null;
+  /** Seulement pour reprendre un lot du journal du navigateur ; absent = maintenant. */
+  processedAt?: string | null;
+  result: PayslipBatchResult;
+}
+
 /**
- * Calls **directly into the RH API** (`hrApiUrl`), same mounting as
- * {@link CandidateSimulationService}/{@link HrProfileService}: the employee data, the
- * "Matricule" matching and the SharePoint upload all belong to daf360-rh-service (it owns
- * employee_profiles and the HR SharePoint tree) — nothing about payslip processing is
- * replicated into the payroll database. This app only triggers the batch and reads the
- * report back.
+ * Le traitement appelle **directement l'API RH** (`hrApiUrl`), même montage que
+ * {@link CandidateSimulationService}/{@link HrProfileService} : les collaborateurs, la
+ * correspondance des matricules et le dépôt SharePoint appartiennent à daf360-rh-service.
+ * Le résultat reçu est ensuite enregistré dans la base payroll (`payrollApiUrl`,
+ * tables payslip_batches / payslip_lines), d'où la liste et le rapport le relisent.
  */
 @Injectable({ providedIn: 'root' })
 export class PayslipBatchService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.hrApiUrl}/api/hr`;
+  private readonly payrollBase = `${environment.payrollApiUrl}/api/payroll/payslip-batches`;
+
+  /** Lots enregistrés visibles par l'appelant, du plus récent au plus ancien. */
+  listSaved(): Observable<SavedPayslipBatch[]> {
+    return this.http.get<SavedPayslipBatch[]>(this.payrollBase);
+  }
+
+  /** Enregistre le résultat d'un traitement dans la base payroll. */
+  save(body: SavePayslipBatchRequest): Observable<SavedPayslipBatch> {
+    return this.http.post<SavedPayslipBatch>(this.payrollBase, body);
+  }
 
   processBatch(
     file: File,

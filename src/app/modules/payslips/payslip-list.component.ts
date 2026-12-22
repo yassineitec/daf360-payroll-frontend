@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { rememberPageState } from '../../core/page-state';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -52,8 +52,8 @@ type StatusFilter = 'ALL' | 'SUCCESS' | 'PARTIAL';
  * (teal), 4 KPI, barre de recherche + filtres + bascule cartes / tableau, puis les lots.
  * Un clic sur un lot rouvre son rapport (`/payroll/payslips/:id`).
  *
- * Le journal vient de {@link PayslipHistoryStore} (ce navigateur seulement) : tout est
- * filtré et trié localement, 20 lots au plus — pas de pagination.
+ * Les lots viennent de {@link PayslipHistoryStore} (base payroll, 500 derniers) : tout est
+ * filtré et trié localement — pas de pagination.
  */
 @Component({
   selector: 'app-payslip-list',
@@ -67,7 +67,7 @@ type StatusFilter = 'ALL' | 'SUCCESS' | 'PARTIAL';
   templateUrl: './payslip-list.component.html',
   styleUrl: './payslip-batch.component.scss',
 })
-export class PayslipListComponent {
+export class PayslipListComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
@@ -85,6 +85,12 @@ export class PayslipListComponent {
   }
 
   readonly history = this.store.entries;
+  /** Squelette seulement au premier chargement : un retour sur la liste garde les lots affichés. */
+  readonly loading = computed(() => this.store.loading() && !this.history().length);
+
+  ngOnInit(): void {
+    this.store.load().subscribe();
+  }
 
   private periodLabel(year: number, month: number): string {
     return `${this.t(`PAYROLL.PAYSLIPS.MONTHS.${MONTH_KEYS[month - 1]}`)} ${year}`;

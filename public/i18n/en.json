@@ -1250,7 +1250,8 @@
       },
       "NOTIFY": {
         "DONE": "Processing complete: {{success}} / {{total}} payslips distributed",
-        "ERROR": "Could not process the file — check the format and try again"
+        "ERROR": "Could not process the file — check the format and try again",
+        "SAVE_FAILED": "Batch kept in this browser: saving it to the database failed, it will be retried the next time the list loads"
       },
       "FILE": {
         "READY": "Ready for distribution",
