@@ -27,6 +27,14 @@ export interface PayslipHistoryEntry {
   result: PayslipBatchResult;
   /** Référence envoyée au serveur avec le traitement : clé de l'« Activité » du lot. */
   activityRef?: string;
+  /** Lot qui l'a remplacé (même pays, même mois) ; absent = lot en cours. */
+  replacedById?: string | null;
+  replacedAt?: string | null;
+}
+
+/** Lot remplacé par un envoi plus récent du même pays et du même mois. */
+export function isReplaced(h: PayslipHistoryEntry): boolean {
+  return !!h.replacedById;
 }
 
 /** Clé de période triable `YYYY-MM` — valeur des filtres « Période ». */
@@ -99,6 +107,8 @@ function fromSaved(b: SavedPayslipBatch): PayslipHistoryEntry {
     fileName:    b.fileName,
     result:      b.result,
     activityRef: b.activityRef ?? undefined,
+    replacedById: b.replacedById != null ? String(b.replacedById) : null,
+    replacedAt:   b.replacedAt,
   };
 }
 
@@ -156,9 +166,30 @@ export class PayslipHistoryStore {
     return this._entries().find(h => h.id === key) ?? null;
   }
 
-  /** Dernier lot déjà traité pour ce pays et ce mois. */
+  /** Lot en cours (non remplacé) pour ce pays et ce mois. */
   findPeriod(paysId: number, year: number, month: number): PayslipHistoryEntry | null {
-    return this._entries().find(h => h.paysId === paysId && h.periodYear === year && h.periodMonth === month) ?? null;
+    return this._entries().find(h => !isReplaced(h)
+      && h.paysId === paysId && h.periodYear === year && h.periodMonth === month) ?? null;
+  }
+
+  /** Remet un lot remplacé en cours (base seulement), puis relit les lots : le lot en cours
+   *  du même mois vient de passer en remplacé. */
+  restore(id: string): Observable<PayslipHistoryEntry> {
+    return this.svc.restore(id).pipe(
+      map(fromSaved),
+      concatMap(restored => this.load().pipe(map(() => restored))),
+    );
+  }
+
+  /** Le serveur marque l'ancien lot du mois comme remplacé : on reporte ce marquage ici,
+   *  sans tout relire. */
+  private applyReplacement(saved: PayslipHistoryEntry): void {
+    if (isReplaced(saved)) return;
+    this._entries.update(list => list.map(h =>
+      h.id !== saved.id && !isReplaced(h) && h.paysId === saved.paysId
+        && h.periodYear === saved.periodYear && h.periodMonth === saved.periodMonth
+        ? { ...h, replacedById: saved.id, replacedAt: saved.processedAt }
+        : h));
   }
 
   /**
@@ -170,6 +201,7 @@ export class PayslipHistoryStore {
       map(b => {
         const saved = fromSaved(b);
         this._entries.update(list => [saved, ...list.filter(h => h.id !== saved.id)]);
+        this.applyReplacement(saved);
         return { entry: saved, saved: true };
       }),
       catchError(() => of({ entry: this.addLocal(entry), saved: false })),
@@ -188,6 +220,7 @@ export class PayslipHistoryStore {
           this.aliases.set(local.id, saved.id);
           this.write(this.read().filter(h => h.id !== local.id));
           this._entries.update(list => [saved, ...list.filter(h => h.id !== local.id && h.id !== saved.id)].sort(byNewest));
+          this.applyReplacement(saved);
         }),
         catchError(() => EMPTY),
       )),

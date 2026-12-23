@@ -228,6 +228,14 @@
                 [options]="{ variant: 'primary', size: 'lg', fullWidth: true, iconStart: 'add',
                              label: ('PAYROLL.PAYSLIPS.LIST.NEW_BTN' | translate) }"
                 (onClick)="newBatch()" />
+              <!-- Lot remplacé : le remettre en cours pour son mois (base payroll seulement). -->
+              @if (isReplacedEntry()) {
+                <daf-button
+                  [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'restore',
+                               loading: restoring(), disabled: restoring(),
+                               label: ('PAYROLL.PAYSLIPS.RESTORE.BTN' | translate) }"
+                  (onClick)="confirmRestore()" />
+              }
               <div class="grid grid-cols-2 gap-2">
                 <daf-button
                   [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'download',

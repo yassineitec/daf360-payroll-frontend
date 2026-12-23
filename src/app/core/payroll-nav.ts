@@ -215,7 +215,7 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
         id:          'candidate-simulation',
         labelKey:    'PAYROLL.layout.NAV.CANDIDATE_SIMULATION',
         fullLabelKey: 'PAYROLL.layout.NAV.CANDIDATE_SIMULATION_FULL',
-        icon:        'person_search',
+        icon:        'history',
         route:       'candidate-simulation',
         permissions: ['PAYROLL_VIEW_RESULTS'],
       },
@@ -273,13 +273,16 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
   //   route:       'budget',
   //   permissions: PAYROLL_BUDGET_PERMISSIONS,
   // },
-  {
-    id:          'calibration',
-    labelKey:    'PAYROLL.layout.NAV.CALIBRATION',
-    icon:        'tune',
-    route:       'calibration',
-    permissions: ['PAYROLL_RUN_CALIBRATION'],
-  },
+  // « Calibration » masquée du menu pour le moment (2026-12-22, à la demande de l'utilisateur).
+  // La route `calibration` reste dans app.routes.ts : la page s'ouvre encore par son URL.
+  // Pour la remettre, décommenter ce bloc.
+  // {
+  //   id:          'calibration',
+  //   labelKey:    'PAYROLL.layout.NAV.CALIBRATION',
+  //   icon:        'tune',
+  //   route:       'calibration',
+  //   permissions: ['PAYROLL_RUN_CALIBRATION'],
+  // },
   /**
    * Administration — one entry, like Administration / Admin in RH and Finance, kept last. It
    * opens /payroll/admin, whose home is the card grid of every set-up section (parameter

@@ -53,7 +53,9 @@ import { pickValue } from '../../shared/filter-utils';
 import { saveBlob } from '../../shared/blob-download';
 import { flagDataUri } from '../../shared/country-flags';
 import { PaysNamesService } from '../../core/pays-names.service';
-import { MONTH_KEYS, PayslipHistoryStore, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
+import { monthKey } from '../../core/currency.service';
+import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, isReplaced, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -158,6 +160,33 @@ export class PayslipBatchComponent implements OnInit {
   readonly isNew   = computed(() => this.routeId() === 'new');
   readonly entry   = computed(() => this.isNew() ? null : this.store.find(this.routeId()));
   readonly result  = computed(() => this.entry()?.result ?? null);
+
+  // ── Devise d'affichage : sélecteur « Devise » du shell, comme les autres pages paie ──
+  // Les montants lus restent ceux de la fiche (devise du pays du lot) ; seul l'affichage est
+  // converti, au taux mensuel finance du MOIS DU LOT. Sans taux, le montant reste dans sa devise.
+  private readonly fx = inject(PayrollFxDisplayService);
+
+  /** Devise réelle des fiches du lot (Tunisie → TND, Égypte → EGP, sinon devise du pays). */
+  private readonly sourceCurrency = computed<string | null>(() => {
+    const e = this.entry();
+    if (!e) return null;
+    const devise = this.paysList().find(p => p.id === e.paysId)?.devise?.trim().toUpperCase();
+    return this.fx.realCurrency(e.paysId, devise && /^[A-Z]{3}$/.test(devise) ? devise : null);
+  });
+
+  private readonly amountMonth = computed<string | null>(() => {
+    const e = this.entry();
+    return e ? monthKey(e.periodYear, e.periodMonth) : null;
+  });
+
+  /** Montant d'une fiche dans la devise d'affichage (« ≈ » si taux provisoire), avec son code. */
+  private money(value: number | null | undefined): string {
+    if (value == null) return '—';
+    const from = this.sourceCurrency(), month = this.amountMonth();
+    const to = this.fx.target(from, month);
+    const text = formatPayslipAmount(this.fx.convert(value, from, month), this.numberLocale());
+    return to ? `${this.fx.approxPrefix(from, month)}${text} ${to}` : text;
+  }
 
   /** Panneau « Activité » du lot : son traitement et les exports de son rapport. */
   readonly activityRef     = computed<string | null>(() => this.entry()?.activityRef ?? null);
@@ -268,6 +297,8 @@ export class PayslipBatchComponent implements OnInit {
         { key: this.t(`${R}PERIOD`), value: this.periodLabel(e.periodYear, e.periodMonth) },
         { key: this.t(`${R}FILE`), value: e.fileName },
         { key: this.t(`${R}PROCESSED`), value: fmt(e.processedAt, 'short') },
+        ...(isReplaced(e) && e.replacedAt
+          ? [{ key: this.t(`${R}REPLACED_AT`), value: fmt(e.replacedAt, 'short') }] : []),
       ] },
       { id: 'result', title: this.t(`${R}BLOCK_RESULT`), rows: [
         { key: this.t(`${R}RATE`), value: `${pct} %` },
@@ -286,6 +317,11 @@ export class PayslipBatchComponent implements OnInit {
     if (this.isNew()) return this.formBadges();
     const r = this.result();
     if (!r) return [];
+    const e = this.entry();
+    if (e && isReplaced(e)) {
+      return [{ label: this.t('PAYROLL.PAYSLIPS.REPORT.REPLACED_BADGE', { date: this.formatDate(e.replacedAt) }),
+                variant: 'neutral', size: 'sm', dot: true }];
+    }
     const toFix = batchCounts(r).toFix;
     return [toFix
       ? { label: this.t('PAYROLL.PAYSLIPS.LIST.STATUS_TO_CHECK', { count: toFix }), variant: 'warning', size: 'sm', dot: true }
@@ -359,8 +395,8 @@ export class PayslipBatchComponent implements OnInit {
     return id ? this.paysNames.name(id, p?.frenchLabel ?? String(id)) : '';
   }
 
-  /** Lot déjà traité pour ce pays et ce mois (depuis ce navigateur) — bandeau d'alerte
-   *  et rappel dans la confirmation : le dépôt SharePoint REMPLACE les fiches existantes. */
+  /** Lot déjà traité pour ce pays et ce mois (base payroll) — bandeau d'alerte et pop-up
+   *  « Garder / Changer » à l'envoi : le dépôt SharePoint REMPLACE les fiches existantes. */
   readonly existingForPeriod = computed(() => {
     const id = this.paysId();
     return id ? this.store.findPeriod(id, this.periodYear(), this.periodMonth()) : null;
@@ -475,9 +511,12 @@ export class PayslipBatchComponent implements OnInit {
     return badges;
   });
 
-  /** Confirmation avant l'envoi : rien n'est réversible une fois les fiches déposées. */
+  /** Confirmation avant l'envoi : rien n'est réversible une fois les fiches déposées.
+   *  Mois déjà distribué pour ce pays → pop-up « Garder / Changer » à la place. */
   confirmSubmit(): void {
     if (!this.canSubmit()) return;
+    const existing = this.existingForPeriod();
+    if (existing) { this.confirmReplace(existing); return; }
     const params = {
       count:  this.detectedPages() ?? '',
       period: this.periodLabel(this.periodYear(), this.periodMonth()),
@@ -503,6 +542,92 @@ export class PayslipBatchComponent implements OnInit {
         { label: this.t('PAYROLL.PAYSLIPS.CONFIRM.OK'), variant: 'primary', icon: 'cloud_upload',
           action: ref => { ref.close(); this.submit(); } },
       ],
+    });
+  }
+
+  /**
+   * Ce pays + ce mois a déjà un lot (en base payroll) : « Changer » distribue le nouveau
+   * fichier (SharePoint remplace les fiches des mêmes collaborateurs, le lot précédent reste
+   * dans l'historique) ; « Garder » ferme la pop-up sans rien envoyer.
+   */
+  private confirmReplace(existing: PayslipHistoryEntry): void {
+    const C = 'PAYROLL.PAYSLIPS.CONFIRM.';
+    const body = [
+      this.t(`${C}EXISTING_BODY`, {
+        period: this.periodLabel(this.periodYear(), this.periodMonth()),
+        pays:   this.selectedPaysName(),
+        date:   this.existingDate(),
+        file:   existing.fileName,
+        count:  existing.result.totalPages,
+      }),
+      this.t(`${C}EXISTING_QUESTION`),
+    ].join(' ');
+    this.modalService.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      title: this.t(`${C}EXISTING_TITLE`),
+      icon: 'warning',
+      size: 'sm',
+      body,
+      buttons: [
+        { label: this.t(`${C}KEEP`), variant: 'secondary', action: ref => ref.close() },
+        { label: this.t(`${C}CHANGE`), variant: 'primary', icon: 'swap_horiz',
+          action: ref => { ref.close(); this.submit(); } },
+      ],
+    });
+  }
+
+  // ── Lot remplacé : restauration ──────────────────────────────────────────
+  readonly isReplacedEntry = computed(() => { const e = this.entry(); return !!e && isReplaced(e); });
+  readonly restoring = signal(false);
+
+  private formatDate(iso: string | null | undefined): string {
+    return iso
+      ? new Intl.DateTimeFormat(this.numberLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+      : '';
+  }
+
+  /**
+   * Remet ce lot en cours pour son pays et son mois ; le lot en cours passe en remplacé.
+   * Base payroll seulement : les fiches dans SharePoint restent celles du dernier envoi —
+   * la pop-up le dit, et conseille de redistribuer le PDF pour les remettre aussi.
+   */
+  confirmRestore(): void {
+    const e = this.entry();
+    if (!e || !isReplaced(e) || this.restoring()) return;
+    const R = 'PAYROLL.PAYSLIPS.RESTORE.';
+    const period = `${this.periodLabel(e.periodYear, e.periodMonth)} – ${this.paysNames.name(e.paysId, e.paysLabel || e.paysIso)}`;
+    this.modalService.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      title: this.t(`${R}TITLE`),
+      icon: 'restore',
+      size: 'sm',
+      body: [this.t(`${R}BODY`, { period, file: e.fileName, date: this.formatDate(e.processedAt) }),
+             this.t(`${R}SHAREPOINT`)].join(' '),
+      buttons: [
+        { label: this.t('PAYROLL.PAYSLIPS.CONFIRM.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: this.t(`${R}OK`), variant: 'primary', icon: 'restore',
+          action: ref => { ref.close(); this.restore(e.id); } },
+      ],
+    });
+  }
+
+  private restore(id: string): void {
+    this.restoring.set(true);
+    this.store.restore(id).subscribe({
+      next: () => {
+        this.restoring.set(false);
+        this.notification.success(this.t('PAYROLL.PAYSLIPS.RESTORE.DONE'));
+      },
+      error: err => {
+        this.restoring.set(false);
+        this.notification.error(this.extractErrorMessage(err));
+      },
     });
   }
 
@@ -646,17 +771,16 @@ export class PayslipBatchComponent implements OnInit {
     if (!r) return [];
     const a = batchAmounts(r);
     if (!a.read) return [];
-    const locale = this.numberLocale();
     const sub = a.missing
       ? this.t('PAYROLL.PAYSLIPS.AMOUNTS.SUB_MISSING', { count: a.pages - a.missing, total: a.pages, missing: a.missing })
       : this.t('PAYROLL.PAYSLIPS.AMOUNTS.SUB_ALL', { count: a.pages });
     const delta: MetricDelta = { value: sub, direction: 'neutral' };
     return [
-      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS_TOTAL'), value: formatPayslipAmount(a.gross, locale), delta,
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.GROSS_TOTAL'), value: this.money(a.gross), delta,
         options: this.kpiOptions('payments', 'primary', 1, 'GROSS_HELP') },
-      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS_TOTAL'), value: formatPayslipAmount(a.contributions, locale), delta,
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.CONTRIBUTIONS_TOTAL'), value: this.money(a.contributions), delta,
         options: this.kpiOptions('account_balance', 'info', a.contributions, 'CONTRIBUTIONS_HELP') },
-      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET_TOTAL'), value: formatPayslipAmount(a.net, locale), delta,
+      { label: this.t('PAYROLL.PAYSLIPS.AMOUNTS.NET_TOTAL'), value: this.money(a.net), delta,
         options: this.kpiOptions('account_balance_wallet', 'secondary', 1, 'NET_HELP', true) },
     ];
   });
@@ -797,9 +921,9 @@ export class PayslipBatchComponent implements OnInit {
               : this.t('PAYROLL.PAYSLIPS.TABLE.NO_MATRICULE'),
           } satisfies AvatarCell,
           status:       { label: this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`), options: { variant: this.outcomeVariant(o), size: 'sm' as const, dot: true } },
-          gross:          formatPayslipAmount(d.grossSalary, this.numberLocale()),
-          contributions:  formatPayslipAmount(d.totalContributions, this.numberLocale()),
-          net:            formatPayslipAmount(d.netPay, this.numberLocale()),
+          gross:          this.money(d.grossSalary),
+          contributions:  this.money(d.totalContributions),
+          net:            this.money(d.netPay),
           _gross:         d.grossSalary ?? -1,
           _contributions: d.totalContributions ?? -1,
           _net:           d.netPay ?? -1,

@@ -217,7 +217,7 @@
         "COHORT": "Cohort",
         "ENGINE_RUN": "Payroll run",
         "ENGINE_RESULTS": "Salary cost",
-        "CANDIDATE_SIMULATION": "Candidates",
+        "CANDIDATE_SIMULATION": "History",
         "CALIBRATION": "Calibration",
         "PARAMETER_SETS": "Parameters",
         "SETTINGS_GROUP": "Administration",
@@ -225,7 +225,7 @@
         "PAY_GROUP": "Pay & Compensation",
         "SIMULATOR_FULL": "Individual simulation",
         "COHORT_FULL": "Cohort simulation",
-        "CANDIDATE_SIMULATION_FULL": "Candidate simulation",
+        "CANDIDATE_SIMULATION_FULL": "History",
         "BUDGET": "Forecast budget"
       },
       "SECTION": "Payroll management"
@@ -1101,7 +1101,8 @@
           "TO_FIX_HELP": "Pages not distributed: missing, unknown or duplicate matricule, or SharePoint filing failed. To list only these batches: Filters › Status “To check”.",
           "LAST_PERIOD": "Latest month distributed",
           "LAST_PERIOD_HELP": "Most recent payroll month among the processed batches, with its country."
-        }
+        },
+        "STATUS_REPLACED": "Replaced"
       },
       "FORM": {
         "PAGE_TITLE": "Distribute payslips",
@@ -1118,7 +1119,7 @@
         "PROCESSING": "Processing…",
         "CANCEL": "Cancel",
         "SHAREPOINT_NOTE": "Each payslip matched by its matricule is filed to the employee's HR SharePoint folder",
-        "ALREADY_DONE": "This month was already distributed for this country on {{date}} (from this browser). The same employees’ payslips will be replaced in SharePoint.",
+        "ALREADY_DONE": "This month was already distributed for this country on {{date}}. The same employees’ payslips will be replaced in SharePoint.",
         "ALREADY_DONE_LINK": "View that report"
       },
       "CONFIRM": {
@@ -1127,6 +1128,11 @@
         "BODY_COUNT": "The {{count}} payslips of {{period}} – {{pays}} will be split and filed to the employees' SharePoint folders.",
         "REPLACE": "A payslip that already exists for this month will be replaced.",
         "REPLACE_KNOWN": "This month was already distributed on {{date}}: the existing payslips will be replaced.",
+        "EXISTING_TITLE": "This month was already distributed",
+        "EXISTING_BODY": "The {{period}} – {{pays}} payslips were already distributed on {{date}} (file {{file}}, {{count}} payslip(s)).",
+        "EXISTING_QUESTION": "Change: the new file is distributed and replaces the same employees’ payslips in SharePoint. Keep: the existing distribution stays as it is and nothing is sent.",
+        "KEEP": "Keep",
+        "CHANGE": "Change",
         "CANCEL": "Cancel",
         "OK": "Distribute"
       },
@@ -1246,7 +1252,9 @@
         "TO_FIX_ONLY": "Pages to fix only",
         "NOT_FOUND_TITLE": "Batch not found",
         "NOT_FOUND": "This batch is not in this browser's history (processed from another computer, or history cleared).",
-        "BACK": "Back to the list"
+        "BACK": "Back to the list",
+        "REPLACED_BADGE": "Replaced on {{date}}",
+        "DETAIL_REPLACED_AT": "Replaced on"
       },
       "NOTIFY": {
         "DONE": "Processing complete: {{success}} / {{total}} payslips distributed",
@@ -1278,7 +1286,11 @@
         "PERIOD": "Payroll month",
         "FILE": "File",
         "STATUS": "Status",
-        "EMPTY": "No distribution yet. Click “Distribute payslips” to import the month’s PDF."
+        "EMPTY": "No distribution yet. Click “Distribute payslips” to import the month’s PDF.",
+        "FILTER_VERSION": "Batches",
+        "FILTER_CURRENT": "Current batches",
+        "FILTER_REPLACED": "Replaced batches",
+        "FILTER_ALL_VERSIONS": "All batches"
       },
       "ACTIVITY": "Activity",
       "ACTIVITY_TITLE": "Batch activity",
@@ -1303,7 +1315,15 @@
           "errors": "Errors"
         }
       },
-      "ACTIVITY_NO_REF": "This batch was processed before the log existed: no activity is recorded for it. New batches and their exports will show here."
+      "ACTIVITY_NO_REF": "This batch was processed before the log existed: no activity is recorded for it. New batches and their exports will show here.",
+      "RESTORE": {
+        "BTN": "Restore this batch",
+        "TITLE": "Restore this batch?",
+        "BODY": "Batch {{file}} of {{date}} will become the current batch of {{period}} again; the current batch will become “Replaced” (it can be restored).",
+        "SHAREPOINT": "Only the database is restored: the payslips in SharePoint stay those of the latest upload. To restore them too, distribute this PDF again.",
+        "OK": "Restore",
+        "DONE": "Batch restored: it is again the current batch of its month"
+      }
     },
     "CALIBRATION": {
       "TITLE": "Monthly calibration",
@@ -1506,7 +1526,7 @@
       "SUBTITLE": "Simulate the impact of a salary review on a group of active employees. You see totals only, and no amount for a group of fewer than 5 people.",
       "SCOPE_TITLE": "Scope",
       "PAYS": "Country",
-      "FILTERS_HINT": "Leave a filter on “All” not to restrict.",
+      "FILTERS_HINT": "Tick one or more values per filter; tick nothing to keep “All”.",
       "GRADE_LABEL": "Grade",
       "DISCIPLINE_LABEL": "Discipline",
       "CONTRACT_TYPE_LABEL": "Contract type",
@@ -1827,7 +1847,6 @@
         "ARCHIVED": "Archived"
       }
     },
-
     "LEAVE_SETTINGS": {
       "HINT": "For each country of work: the period used for overtime, absences and autorisations, and the leave types deducted from the salary. Base salary, bonuses and advances stay on the paid month.",
       "PAYS": "Country",
@@ -1932,7 +1951,6 @@
       "SET_DEDUCTED": "Deduct from the salary",
       "SET_PAID": "Stop deducting (paid leave)"
     },
-
     "VARIABLE_INPUTS": {
       "TITLE": "Variable elements of the month",
       "PREVIEW_TITLE": "Month preview",
@@ -1988,7 +2006,6 @@
       "DAYS_UNIT": "d",
       "RATES": "Hourly rate {{hourly}} ({{hours}} h/week) · daily rate {{daily}} ({{days}} working days in the period) · weekend: {{weekend}}"
     },
-
     "ENGINE_RESULTS": {
       "TITLE": "Salary cost",
       "BREADCRUMB": "Salary cost",
@@ -2201,8 +2218,8 @@
       "CAND_KPI_APPROVAL_HELP": "Share of candidates whose latest proposal was approved by the CFO.",
       "CAND_KPI_PENDING_HELP": "Candidates whose latest proposal awaits the CFO’s decision. The line below tells since when the oldest one has been waiting. To list only them: Filters › Status.",
       "GAP_TEXT": "Asks {{sign}}{{pct}}%",
-      "TITLE": "Candidate simulations",
-      "BREADCRUMB": "Candidate simulations",
+      "TITLE": "History",
+      "BREADCRUMB": "History",
       "SUBTITLE": "Salary proposals made to candidates by recruitment, and the CFO’s decisions.",
       "SEARCHING": "Loading...",
       "SEARCH_BUTTON": "Search",
@@ -3295,7 +3312,7 @@
           },
           "SIMULATE": {
             "Q": "How do I simulate a salary?",
-            "A": "With « Manual simulator »: net to gross or gross to net, with the employer cost. For a group of employees, « Cohort simulation »; for a candidate, « Candidate simulations »."
+            "A": "With « Manual simulator »: net to gross or gross to net, with the employer cost. For a group of employees, « Cohort simulation »; for a candidate, « History »."
           },
           "PAYSLIP": {
             "Q": "Where are the payslips?",
@@ -3728,7 +3745,7 @@
       "MODULES_TITLE": "The payroll screens",
       "MODULES_TEXT": "Each card opens a screen, the same as in the sidebar. Only the screens your rights allow appear: two colleagues may therefore see different cards.",
       "SIMULATION_TITLE": "Simulate a salary",
-      "SIMULATION_TEXT": "The manual simulator computes a net salary from the gross, or the other way round, with its employer cost. « Cohort simulation » does the same for a group of employees and « Candidate simulations » finds those made for candidates. A simulation does not run the actual payroll.",
+      "SIMULATION_TEXT": "The manual simulator computes a net salary from the gross, or the other way round, with its employer cost. « Cohort simulation » does the same for a group of employees and « History » finds those made for candidates. A simulation does not run the actual payroll.",
       "RUN_TITLE": "The month's payroll",
       "RUN_TEXT": "« Salary cost » runs payroll (one employee or a whole country) and keeps the results. « Payslips » splits and files the monthly payslips; « Salary advances » pays approved advances and tracks their deductions.",
       "SETTINGS_TITLE": "Payroll administration",
@@ -3761,7 +3778,7 @@
       "HEADER_TITLE": "Summary of the entry",
       "HEADER_TEXT": "The title badges sum up what you entered — country, subject, contract, amount and calculation direction — and update as you go.",
       "STEP1_TITLE": "1 · Who?",
-      "STEP1_TEXT": "Pick the country: the simulation uses its approved payroll rules for the year (the badge on the right shows the year and currency). Then the subject: a candidate (name, position, grade, discipline to enter) or an employee already in the HR module, whose contract, grade and discipline come from their record.",
+      "STEP1_TEXT": "Pick the country: the simulation uses its approved payroll rules for the year (the badge on the right shows the year and currency). Then the candidate: name, position, grade and discipline.",
       "STEP2_TITLE": "2 · Salary",
       "STEP2_TEXT": "The calculation type: from the desired net to the gross, or from the gross to the net. Enter the amount, monthly or yearly (yearly is divided by 12), its currency if not the country's, the contract type, the working days, and the family situation that affects income tax (married, dependent children).",
       "STEP3_TITLE": "3 · Benefits",
@@ -3793,7 +3810,7 @@
       "IRPP_TEXT": "The income tax brackets used for this calculation."
     },
     "CANDIDATE_SIMULATION": {
-      "WELCOME_TITLE": "Candidate simulations",
+      "WELCOME_TITLE": "History",
       "WELCOME_TEXT": "The salary proposals made to candidates by recruitment (HR module), and the DAF's decision on each. This page tracks them; it does not create any.",
       "KPIS_TITLE": "The indicators",
       "KPIS_TEXT": "For the selected country: candidates awaiting a decision (and how long the oldest has waited), the share approved by the DAF, the average gap between the net asked by candidates and the net offered, and the number of candidates. Zero until a country is picked.",

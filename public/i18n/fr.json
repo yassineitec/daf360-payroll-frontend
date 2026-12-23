@@ -217,7 +217,7 @@
         "COHORT": "Cohorte",
         "ENGINE_RUN": "Calcul de paie",
         "ENGINE_RESULTS": "Charge salariale",
-        "CANDIDATE_SIMULATION": "Candidats",
+        "CANDIDATE_SIMULATION": "Historique",
         "CALIBRATION": "Calibration",
         "PARAMETER_SETS": "Paramètres",
         "SETTINGS_GROUP": "Administration",
@@ -225,7 +225,7 @@
         "PAY_GROUP": "Paie & Rémunération",
         "SIMULATOR_FULL": "Simulation individuelle",
         "COHORT_FULL": "Simulation cohorte",
-        "CANDIDATE_SIMULATION_FULL": "Simulation candidats",
+        "CANDIDATE_SIMULATION_FULL": "Historique",
         "BUDGET": "Budget prévisionnel"
       },
       "SECTION": "Gestion de la paie"
@@ -1101,7 +1101,8 @@
           "TO_FIX_HELP": "Pages non distribuées : matricule absent, inconnu ou en double, ou dépôt SharePoint impossible. Pour n'afficher que ces lots : Filtres › Statut « À vérifier ».",
           "LAST_PERIOD": "Dernier mois distribué",
           "LAST_PERIOD_HELP": "Mois de paie le plus récent parmi les lots traités, avec son pays."
-        }
+        },
+        "STATUS_REPLACED": "Remplacé"
       },
       "FORM": {
         "PAGE_TITLE": "Distribuer des fiches de paie",
@@ -1118,7 +1119,7 @@
         "PROCESSING": "Traitement en cours…",
         "CANCEL": "Annuler",
         "SHAREPOINT_NOTE": "Chaque fiche reconnue par son matricule est déposée dans le dossier SharePoint RH du collaborateur",
-        "ALREADY_DONE": "Ce mois a déjà été distribué pour ce pays le {{date}} (depuis ce navigateur). Les fiches des mêmes collaborateurs seront remplacées dans SharePoint.",
+        "ALREADY_DONE": "Ce mois a déjà été distribué pour ce pays le {{date}}. Les fiches des mêmes collaborateurs seront remplacées dans SharePoint.",
         "ALREADY_DONE_LINK": "Voir ce rapport"
       },
       "CONFIRM": {
@@ -1127,6 +1128,11 @@
         "BODY_COUNT": "Les {{count}} fiches de {{period}} – {{pays}} vont être découpées et déposées dans les dossiers SharePoint des collaborateurs.",
         "REPLACE": "Si une fiche existe déjà pour ce mois, elle sera remplacée.",
         "REPLACE_KNOWN": "Ce mois a déjà été distribué le {{date}} : les fiches existantes seront remplacées.",
+        "EXISTING_TITLE": "Ce mois a déjà été distribué",
+        "EXISTING_BODY": "Les fiches de {{period}} – {{pays}} ont déjà été distribuées le {{date}} (fichier {{file}}, {{count}} fiche(s)).",
+        "EXISTING_QUESTION": "Changer : le nouveau fichier est distribué et remplace les fiches des mêmes collaborateurs dans SharePoint. Garder : la distribution existante reste telle quelle et rien n’est envoyé.",
+        "KEEP": "Garder",
+        "CHANGE": "Changer",
         "CANCEL": "Annuler",
         "OK": "Distribuer"
       },
@@ -1246,7 +1252,9 @@
         "TO_FIX_ONLY": "Pages à corriger seulement",
         "NOT_FOUND_TITLE": "Lot introuvable",
         "NOT_FOUND": "Ce lot n'est pas dans l'historique de ce navigateur (traité depuis un autre poste, ou historique effacé).",
-        "BACK": "Retour à la liste"
+        "BACK": "Retour à la liste",
+        "REPLACED_BADGE": "Remplacé le {{date}}",
+        "DETAIL_REPLACED_AT": "Remplacé le"
       },
       "NOTIFY": {
         "DONE": "Traitement terminé : {{success}} / {{total}} fiches distribuées",
@@ -1278,7 +1286,11 @@
         "PERIOD": "Mois de paie",
         "FILE": "Fichier",
         "STATUS": "Statut",
-        "EMPTY": "Aucune distribution pour le moment. Cliquez sur « Distribuer des fiches de paie » pour importer le PDF du mois."
+        "EMPTY": "Aucune distribution pour le moment. Cliquez sur « Distribuer des fiches de paie » pour importer le PDF du mois.",
+        "FILTER_VERSION": "Lots",
+        "FILTER_CURRENT": "Lots en cours",
+        "FILTER_REPLACED": "Lots remplacés",
+        "FILTER_ALL_VERSIONS": "Tous les lots"
       },
       "ACTIVITY": "Activité",
       "ACTIVITY_TITLE": "Activité du lot",
@@ -1303,7 +1315,15 @@
           "errors": "Erreurs"
         }
       },
-      "ACTIVITY_NO_REF": "Ce lot a été traité avant la mise en place du journal : aucune activité n'est enregistrée pour lui. Les prochains lots et leurs exports apparaîtront ici."
+      "ACTIVITY_NO_REF": "Ce lot a été traité avant la mise en place du journal : aucune activité n'est enregistrée pour lui. Les prochains lots et leurs exports apparaîtront ici.",
+      "RESTORE": {
+        "BTN": "Restaurer ce lot",
+        "TITLE": "Restaurer ce lot ?",
+        "BODY": "Le lot {{file}} du {{date}} redeviendra le lot en cours de {{period}} ; le lot en cours passera en « Remplacé » (il reste restaurable).",
+        "SHAREPOINT": "Seule la base est restaurée : les fiches dans SharePoint restent celles du dernier envoi. Pour les remettre aussi, redistribuez ce PDF.",
+        "OK": "Restaurer",
+        "DONE": "Lot restauré : il est de nouveau le lot en cours de son mois"
+      }
     },
     "CALIBRATION": {
       "TITLE": "Calibration mensuelle",
@@ -1506,7 +1526,7 @@
       "SUBTITLE": "Simulez l'impact d'une révision salariale sur un groupe d'employés actifs. Vous voyez des totaux uniquement, et aucun montant pour un groupe de moins de 5 personnes.",
       "SCOPE_TITLE": "Périmètre",
       "PAYS": "Pays",
-      "FILTERS_HINT": "Laissez un filtre sur « Tous » pour ne pas restreindre.",
+      "FILTERS_HINT": "Cochez une ou plusieurs valeurs par filtre ; ne cochez rien pour garder « Tous ».",
       "GRADE_LABEL": "Grade",
       "DISCIPLINE_LABEL": "Discipline",
       "CONTRACT_TYPE_LABEL": "Type de contrat",
@@ -1827,7 +1847,6 @@
         "ARCHIVED": "Archivé"
       }
     },
-
     "LEAVE_SETTINGS": {
       "HINT": "Pour chaque pays de travail : la période prise en compte pour les heures supplémentaires, les absences et les autorisations, et les types d'absence retenus sur le salaire. Le salaire de base, les primes et les avances restent sur le mois payé.",
       "PAYS": "Pays",
@@ -1932,7 +1951,6 @@
       "SET_DEDUCTED": "Retenir sur le salaire",
       "SET_PAID": "Ne plus retenir (absence payée)"
     },
-
     "VARIABLE_INPUTS": {
       "TITLE": "Éléments variables du mois",
       "PREVIEW_TITLE": "Aperçu du mois",
@@ -1988,7 +2006,6 @@
       "DAYS_UNIT": "j",
       "RATES": "Taux horaire {{hourly}} ({{hours}} h/semaine) · taux journalier {{daily}} ({{days}} j ouvrés dans la période) · week-end : {{weekend}}"
     },
-
     "ENGINE_RESULTS": {
       "TITLE": "Charge salariale",
       "BREADCRUMB": "Charge salariale",
@@ -2201,8 +2218,8 @@
       "CAND_KPI_APPROVAL_HELP": "Part des candidats dont la dernière proposition a été approuvée par la DAF.",
       "CAND_KPI_PENDING_HELP": "Candidats dont la dernière proposition attend la décision de la DAF. La ligne dessous indique depuis quand attend la plus ancienne. Pour n'afficher qu'eux : Filtres › Statut.",
       "GAP_TEXT": "Demande {{sign}}{{pct}} %",
-      "TITLE": "Simulations candidats",
-      "BREADCRUMB": "Simulations candidats",
+      "TITLE": "Historique",
+      "BREADCRUMB": "Historique",
       "SUBTITLE": "Propositions de salaire faites aux candidats par le recrutement, et décisions de la DAF.",
       "SEARCHING": "Chargement...",
       "SEARCH_BUTTON": "Rechercher",
@@ -3295,7 +3312,7 @@
           },
           "SIMULATE": {
             "Q": "Comment simuler un salaire ?",
-            "A": "Avec « Simulation individuelle » : net vers brut ou brut vers net, avec le coût employeur. Pour un groupe d'employés, « Simulation cohorte » ; pour un candidat, « Simulation candidats »."
+            "A": "Avec « Simulation individuelle » : net vers brut ou brut vers net, avec le coût employeur. Pour un groupe d'employés, « Simulation cohorte » ; pour un candidat, « Historique »."
           },
           "PAYSLIP": {
             "Q": "Où trouver les fiches de paie ?",
@@ -3728,7 +3745,7 @@
       "MODULES_TITLE": "Les écrans de paie",
       "MODULES_TEXT": "Chaque carte ouvre un écran, le même que dans la barre latérale. Seuls les écrans autorisés par vos droits apparaissent : deux collègues peuvent donc voir des cartes différentes.",
       "SIMULATION_TITLE": "Simuler un salaire",
-      "SIMULATION_TEXT": "La simulation individuelle calcule un salaire net à partir du brut, ou l'inverse, avec son coût employeur. « Simulation cohorte » fait de même pour un groupe d'employés et « Simulation candidats » retrouve celles faites pour des candidats. Une simulation ne lance pas la paie réelle.",
+      "SIMULATION_TEXT": "La simulation individuelle calcule un salaire net à partir du brut, ou l'inverse, avec son coût employeur. « Simulation cohorte » fait de même pour un groupe d'employés et « Historique » retrouve celles faites pour des candidats. Une simulation ne lance pas la paie réelle.",
       "RUN_TITLE": "La paie du mois",
       "RUN_TEXT": "« Charge salariale » lance le calcul de la paie (un collaborateur ou tout un pays) et en garde les résultats. « Fiches de paie » découpe et classe les fiches mensuelles ; « Avances sur salaire » verse les avances approuvées et suit leurs retenues.",
       "SETTINGS_TITLE": "L'administration de la paie",
@@ -3761,7 +3778,7 @@
       "HEADER_TITLE": "Le résumé de la saisie",
       "HEADER_TEXT": "Les pastilles du titre résument ce que vous avez saisi — pays, sujet, contrat, montant et sens du calcul — et se mettent à jour à mesure que vous avancez.",
       "STEP1_TITLE": "1 · Qui ?",
-      "STEP1_TEXT": "Choisissez le pays : la simulation utilise ses règles de paie validées de l'année (la pastille à droite indique l'année et la devise). Puis le sujet : un candidat (nom, poste, grade, discipline à saisir) ou un collaborateur déjà dans le module RH, dont le contrat, le grade et la discipline sont repris de sa fiche.",
+      "STEP1_TEXT": "Choisissez le pays : la simulation utilise ses règles de paie validées de l'année (la pastille à droite indique l'année et la devise). Puis le candidat : son nom, son poste, son grade et sa discipline.",
       "STEP2_TITLE": "2 · Salaire",
       "STEP2_TEXT": "Le type de calcul : du net souhaité vers le brut, ou du brut vers le net. Saisissez le montant, mensuel ou annuel (l'annuel est divisé par 12), sa devise si ce n'est pas celle du pays, le type de contrat, les jours travaillés, et la situation familiale qui joue sur l'impôt (marié, enfants à charge).",
       "STEP3_TITLE": "3 · Avantages",
@@ -3793,7 +3810,7 @@
       "IRPP_TEXT": "Les tranches de l'impôt sur le revenu utilisées pour ce calcul."
     },
     "CANDIDATE_SIMULATION": {
-      "WELCOME_TITLE": "Les simulations candidats",
+      "WELCOME_TITLE": "L'historique",
       "WELCOME_TEXT": "Les propositions de salaire faites aux candidats par le recrutement (module RH), et la décision de la DAF sur chacune. Cette page les suit ; elle n'en crée pas.",
       "KPIS_TITLE": "Les indicateurs",
       "KPIS_TEXT": "Pour le pays choisi : les candidats en attente de décision (et depuis quand attend le plus ancien), la part acceptée par la DAF, l'écart moyen entre le net demandé par les candidats et le net proposé, et le nombre de candidats. À zéro tant qu'aucun pays n'est choisi.",

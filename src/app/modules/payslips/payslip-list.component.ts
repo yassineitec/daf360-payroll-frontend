@@ -24,9 +24,12 @@ import {
   type ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PaysNamesService } from '../../core/pays-names.service';
+import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
+import { monthKey } from '../../core/currency.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
-import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, batchAmounts, batchCounts, formatPayslipAmount, periodKey } from './payslip-history';
+import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, isReplaced, batchAmounts, batchCounts, formatPayslipAmount, periodKey } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
@@ -45,6 +48,7 @@ const GUIDE_STEPS: GuideStep[] = [
 ];
 
 type StatusFilter = 'ALL' | 'SUCCESS' | 'PARTIAL';
+type VersionFilter = 'CURRENT' | 'REPLACED' | 'ALL';
 
 /**
  * `/payroll/payslips` — historique des lots de fiches de paie distribués, même squelette
@@ -85,11 +89,27 @@ export class PayslipListComponent implements OnInit {
   }
 
   readonly history = this.store.entries;
+  /** Lots en cours : un par pays et par mois (les lots remplacés n'entrent pas dans les KPI). */
+  private readonly current = computed(() => this.history().filter(h => !isReplaced(h)));
   /** Squelette seulement au premier chargement : un retour sur la liste garde les lots affichés. */
   readonly loading = computed(() => this.store.loading() && !this.history().length);
 
   ngOnInit(): void {
     this.store.load().subscribe();
+    this.payrollApi.listPays().subscribe({ next: list => this.paysList.set(list), error: () => {} });
+  }
+
+  // ── Devise d'affichage : sélecteur « Devise » du shell, comme le détail d'un lot ──
+  // Chaque lot est converti au taux mensuel finance de SON mois de paie ; sans taux, ses
+  // montants restent dans la devise de ses fiches.
+  private readonly payrollApi = inject(PayrollApiService);
+  private readonly fx         = inject(PayrollFxDisplayService);
+  private readonly paysList   = signal<PaysDto[]>([]);
+
+  /** Devise réelle des fiches d'un lot (Tunisie → TND, Égypte → EGP, sinon devise du pays). */
+  private sourceCurrency(h: PayslipHistoryEntry): string | null {
+    const devise = this.paysList().find(p => p.id === h.paysId)?.devise?.trim().toUpperCase();
+    return this.fx.realCurrency(h.paysId, devise && /^[A-Z]{3}$/.test(devise) ? devise : null);
   }
 
   private periodLabel(year: number, month: number): string {
@@ -105,7 +125,7 @@ export class PayslipListComponent implements OnInit {
    *  doit pas laisser traîner les anomalies du lot précédent. */
   private readonly latestPerPeriod = computed(() => {
     const seen = new Set<string>();
-    return this.history().filter(h => {
+    return this.current().filter(h => {
       const key = `${h.paysId}|${periodKey(h.periodYear, h.periodMonth)}`;
       if (seen.has(key)) return false;
       seen.add(key);
@@ -114,7 +134,7 @@ export class PayslipListComponent implements OnInit {
   });
 
   // ── KPI ────────────────────────────────────────────────────────────────────
-  readonly kpiBatches = computed(() => String(this.history().length));
+  readonly kpiBatches = computed(() => String(this.current().length));
   readonly kpiBatchesOptions = computed((): MetricCardOptions => ({
     icon: 'inventory_2', iconBg: 'bg-primary/10', iconColor: 'text-primary',
     help: this.t('PAYROLL.PAYSLIPS.LIST.KPI.BATCHES_HELP'),
@@ -156,7 +176,7 @@ export class PayslipListComponent implements OnInit {
   });
 
   private readonly lastPeriod = computed(() => {
-    const sorted = [...this.history()].sort((a, b) =>
+    const sorted = [...this.current()].sort((a, b) =>
       periodKey(b.periodYear, b.periodMonth).localeCompare(periodKey(a.periodYear, a.periodMonth)));
     return sorted[0] ?? null;
   });
@@ -185,6 +205,8 @@ export class PayslipListComponent implements OnInit {
   readonly periodFilter    = signal<string | null>(null);
   /** Plage « Date de traitement » telle qu'émise par le panneau (`Date[]`). */
   readonly processedFilter = signal<Date[] | null>(null);
+  /** CURRENT (par défaut) = lots en cours ; REPLACED = lots remplacés (restaurables) ; ALL. */
+  readonly versionFilter   = signal<VersionFilter>('CURRENT');
 
   /** Cartes (par défaut, comme le simulateur) ou tableau. */
   readonly viewMode = signal<'list' | 'grid'>('grid');
@@ -193,6 +215,7 @@ export class PayslipListComponent implements OnInit {
   private readonly memory = rememberPageState('payslips.list', {
     search: this.search, statusFilter: this.statusFilter, periodFilter: this.periodFilter,
     processedFilter: this.processedFilter, viewMode: this.viewMode,
+    versionFilter: this.versionFilter,
   });
   readonly viewOptions = computed((): ToolbarToggleOption[] => [
     { id: 'grid', icon: 'grid_view',  tooltip: this.t('PAYROLL.SIMULATOR.LIST.VIEW_GRID') },
@@ -224,6 +247,15 @@ export class PayslipListComponent implements OnInit {
         return { value: p, label: this.periodLabel(y, m) };
       }),
     }, {
+      name: 'version',
+      label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_VERSION'),
+      type: 'select',
+      placeholder: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_CURRENT'),
+      options: [
+        { value: 'REPLACED', label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_REPLACED') },
+        { value: 'ALL',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL_VERSIONS') },
+      ],
+    }, {
       name: 'processedAt',
       label: this.t('PAYROLL.PAYSLIPS.HISTORY.DATE'),
       type: 'daterange',
@@ -241,6 +273,7 @@ export class PayslipListComponent implements OnInit {
       status:      this.statusFilter() === 'ALL' ? [] : [this.statusFilter()],
       period:      this.periodFilter() ? [this.periodFilter()!] : [],
       processedAt: this.processedFilter(),
+      version:     this.versionFilter() === 'CURRENT' ? [] : [this.versionFilter()],
     },
   }));
 
@@ -248,12 +281,14 @@ export class PayslipListComponent implements OnInit {
     this.statusFilter.set(((result['status'] as string | null) || 'ALL') as StatusFilter);
     this.periodFilter.set(pickValue(result, 'period'));
     this.processedFilter.set(rangeSeed(result['processedAt']));
+    this.versionFilter.set(((result['version'] as string | null) || 'CURRENT') as VersionFilter);
   }
 
   resetFilters(): void {
     this.statusFilter.set('ALL');
     this.periodFilter.set(null);
     this.processedFilter.set(null);
+    this.versionFilter.set('CURRENT');
   }
 
   /** Lots retenus par les filtres et la recherche — même liste pour les cartes et le tableau. */
@@ -262,7 +297,9 @@ export class PayslipListComponent implements OnInit {
     const pays = this.paysFilter();
     const period = this.periodFilter();
     const processed = dayRange(this.processedFilter());
+    const version = this.versionFilter();
     return this.history().filter(h => {
+      if (version !== 'ALL' && (version === 'REPLACED') !== isReplaced(h)) return false;
       const ok = batchCounts(h.result).toFix === 0;
       return (status === 'ALL' || (status === 'SUCCESS') === ok)
         && inHeaderPays(pays, h.paysId)
@@ -272,6 +309,7 @@ export class PayslipListComponent implements OnInit {
   });
 
   private statusBadge(h: PayslipHistoryEntry): BadgeCell {
+    if (isReplaced(h)) return { label: this.t('PAYROLL.PAYSLIPS.LIST.STATUS_REPLACED'), options: { variant: 'neutral', size: 'sm', dot: true } };
     const c = batchCounts(h.result);
     return c.toFix === 0
       ? { label: this.t('PAYROLL.PAYSLIPS.LIST.STATUS_COMPLETE'), options: { variant: 'success', size: 'sm', dot: true } }
@@ -363,9 +401,10 @@ export class PayslipListComponent implements OnInit {
           metadata: {
             title: `${this.periodLabel(h.periodYear, h.periodMonth)} · ${this.paysName(h)}`,
             subtitle: `${h.fileName} · ${dateFmt.format(new Date(h.processedAt))}`,
-            status: c.toFix === 0 ? 'active' : 'pending',
+            status: isReplaced(h) ? 'inactive' : c.toFix === 0 ? 'active' : 'pending',
             // Sans nombre : la métrique « À corriger » de la carte le donne déjà.
-            statusLabel: this.t(c.toFix === 0 ? 'PAYROLL.PAYSLIPS.LIST.STATUS_COMPLETE' : 'PAYROLL.PAYSLIPS.LIST.STATUS_TO_CHECK_SHORT'),
+            statusLabel: this.t(isReplaced(h) ? 'PAYROLL.PAYSLIPS.LIST.STATUS_REPLACED'
+              : c.toFix === 0 ? 'PAYROLL.PAYSLIPS.LIST.STATUS_COMPLETE' : 'PAYROLL.PAYSLIPS.LIST.STATUS_TO_CHECK_SHORT'),
           },
           metricsColumns: 3,
           metrics: [
@@ -382,14 +421,22 @@ export class PayslipListComponent implements OnInit {
     });
   });
 
-  /** Totaux d'un lot, formatés ; « — » pour un lot traité avant la lecture des montants
-   *  (trié en dernier : -1). */
+  /** Totaux d'un lot dans la devise d'affichage (taux mensuel du mois du lot, « ≈ » si
+   *  provisoire), avec leur code ; « — » pour un lot traité avant la lecture des montants
+   *  (trié en dernier : -1). Le tri suit les montants convertis. */
   private amounts(h: PayslipHistoryEntry) {
     const a = batchAmounts(h.result);
-    const fmt = (v: number) => a.read ? formatPayslipAmount(v, this.numberLocale()) : '—';
+    const from = this.sourceCurrency(h), month = monthKey(h.periodYear, h.periodMonth);
+    const to = this.fx.target(from, month), approx = this.fx.approxPrefix(from, month);
+    const conv = (v: number) => this.fx.convert(v, from, month);
+    const fmt = (v: number) => {
+      if (!a.read) return '—';
+      const text = formatPayslipAmount(conv(v), this.numberLocale());
+      return to ? `${approx}${text} ${to}` : text;
+    };
     return {
       gross: fmt(a.gross), contributions: fmt(a.contributions), net: fmt(a.net),
-      raw: { gross: a.read ? a.gross : -1, contributions: a.read ? a.contributions : -1, net: a.read ? a.net : -1 },
+      raw: { gross: a.read ? conv(a.gross) : -1, contributions: a.read ? conv(a.contributions) : -1, net: a.read ? conv(a.net) : -1 },
     };
   }
 

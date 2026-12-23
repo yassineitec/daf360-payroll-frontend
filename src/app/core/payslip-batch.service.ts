@@ -51,6 +51,9 @@ export interface SavedPayslipBatch {
   contributionsTotal: number | null;
   netTotal: number | null;
   createdBy: number | null;
+  /** Lot qui l'a remplacé (même pays, même mois) ; null = lot en cours. */
+  replacedById: number | null;
+  replacedAt: string | null;
   result: PayslipBatchResult;
 }
 
@@ -87,6 +90,11 @@ export class PayslipBatchService {
   /** Enregistre le résultat d'un traitement dans la base payroll. */
   save(body: SavePayslipBatchRequest): Observable<SavedPayslipBatch> {
     return this.http.post<SavedPayslipBatch>(this.payrollBase, body);
+  }
+
+  /** Remet un lot remplacé en cours pour son pays et son mois (base payroll seulement). */
+  restore(id: number | string): Observable<SavedPayslipBatch> {
+    return this.http.post<SavedPayslipBatch>(`${this.payrollBase}/${id}/restore`, null);
   }
 
   processBatch(

@@ -72,25 +72,25 @@
               @if (scopeMode() === 'GROUP') {
                 <div class="flex flex-col sm:flex-row gap-6">
                   <div class="flex-1 min-w-0">
-                    <daf-select
+                    <daf-select dropDown
                       [options]="gradeOptions()"
-                      [selected]="[grade()]"
-                      [config]="{ label: 'PAYROLL.COHORT.GRADE_LABEL' | translate, searchable: true, fullWidth: true, disabled: !paysId() }"
-                      (selectedChange)="grade.set($event[0] || '')" />
+                      [selected]="codesOf(grade())"
+                      [config]="{ label: 'PAYROLL.COHORT.GRADE_LABEL' | translate, placeholder: 'PAYROLL.COHORT.ALL' | translate, multiple: true, searchable: true, fullWidth: true, disabled: !paysId() }"
+                      (selectedChange)="grade.set(joinCodes($event))" />
                   </div>
                   <div class="flex-1 min-w-0">
-                    <daf-select
+                    <daf-select dropDown
                       [options]="disciplineOptions()"
-                      [selected]="[discipline()]"
-                      [config]="{ label: 'PAYROLL.COHORT.DISCIPLINE_LABEL' | translate, searchable: true, fullWidth: true, disabled: !paysId() }"
-                      (selectedChange)="discipline.set($event[0] || '')" />
+                      [selected]="codesOf(discipline())"
+                      [config]="{ label: 'PAYROLL.COHORT.DISCIPLINE_LABEL' | translate, placeholder: 'PAYROLL.COHORT.ALL' | translate, multiple: true, searchable: true, fullWidth: true, disabled: !paysId() }"
+                      (selectedChange)="discipline.set(joinCodes($event))" />
                   </div>
                 </div>
-                <daf-select
+                <daf-select dropDown
                   [options]="contractTypeOptions()"
-                  [selected]="[contractType()]"
-                  [config]="{ label: 'PAYROLL.COHORT.CONTRACT_TYPE_LABEL' | translate, fullWidth: true, disabled: !paysId(), hint: 'PAYROLL.COHORT.FILTERS_HINT' | translate }"
-                  (selectedChange)="contractType.set($event[0] || '')" />
+                  [selected]="codesOf(contractType())"
+                  [config]="{ label: 'PAYROLL.COHORT.CONTRACT_TYPE_LABEL' | translate, placeholder: 'PAYROLL.COHORT.ALL' | translate, multiple: true, fullWidth: true, disabled: !paysId(), hint: 'PAYROLL.COHORT.FILTERS_HINT' | translate }"
+                  (selectedChange)="contractType.set(joinCodes($event))" />
               } @else {
                 <daf-select
                   [options]="employeeOptions()"
@@ -129,7 +129,7 @@
               </div>
 
               <div class="change-cell">
-                <daf-form-field
+                <daf-form-field class="no-spinner"
                   [options]="{ label: (changeType() === 'PERCENT' ? 'PAYROLL.COHORT.VALUE_PCT_LABEL' : 'PAYROLL.COHORT.VALUE_AMOUNT_LABEL') | translate, type: 'number', fullWidth: true, placeholder: 'PAYROLL.COHORT.MODIFIER_VALUE_PLACEHOLDER' | translate }"
                   [value]="changeValue().toString()"
                   (valueChange)="changeValue.set(+($event ?? 0))" />

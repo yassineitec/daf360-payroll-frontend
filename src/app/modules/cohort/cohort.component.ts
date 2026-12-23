@@ -1,4 +1,5 @@
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
+import { SelectDropDownDirective } from '../../shared/select-drop-down.directive';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
 import { EMPTY, Observable } from 'rxjs';
@@ -133,7 +134,7 @@ interface StratumLine { key: string; label: string; current: number; projected: 
   imports: [
     CommonModule, TranslatePipe, ExcelExportButtonComponent,
     BarChartComponent, ButtonComponent, CardComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent, MetricCardComponent,
-    PageComponent, PageHeaderComponent, RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SelectComponent,
+    PageComponent, PageHeaderComponent, RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SelectComponent, SelectDropDownDirective,
     StatusBadgeComponent, StepperComponent, TabsComponent,
     FilterComponent, FilterChipsComponent, HelpPopoverComponent,
     DrawerComponent, BodyPortalDirective, HistoryTableComponent,
@@ -143,6 +144,12 @@ interface StratumLine { key: string; label: string; current: number; projected: 
   // barre d'actions flottante, fiche en deux colonnes. En styles de composant pour la même
   // raison : une classe Tailwind inédite n'existe pas tant que le remote n'est pas reconstruit.
   styles: [`
+    /* Valeur de la modification sans flèches (ascenseur), demande du 2026-12-23 ; ::ng-deep : l'input
+       est celui de daf-form-field (lib). Les valeurs négatives restent permises (baisse de salaire). */
+    :host ::ng-deep .no-spinner input[type='number']::-webkit-outer-spin-button,
+    :host ::ng-deep .no-spinner input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    :host ::ng-deep .no-spinner input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+
     /* Pill Pourcentage / Montant en vert, comme .wip-mode-tabs de la facturation. */
     .change-mode-tabs {
       --color-tertiary: #006b58;
@@ -462,11 +469,10 @@ export class CohortComponent implements OnInit {
       const id = this.employeeId();
       return id != null ? this.employeeName(id) : this.t('PAYROLL.COHORT.SCOPE_EMPLOYEE');
     }
-    const label = (opts: SelectOption[], v: string) => opts.find(o => o.value === v)?.label ?? v;
     const parts = [
-      this.grade() ? this.grade() : null,
-      this.discipline() ? label(this.disciplineOptions(), this.discipline()) : null,
-      this.contractType() ? this.contractType() : null,
+      this.grade() ? this.codesOf(this.grade()).join(', ') : null,
+      this.discipline() ? this.disciplineLabels(this.discipline()) : null,
+      this.contractType() ? this.codesOf(this.contractType()).join(', ') : null,
     ].filter(Boolean);
     return parts.length ? parts.join(' · ') : this.t('PAYROLL.COHORT.GROUP_ALL');
   });
@@ -770,10 +776,12 @@ export class CohortComponent implements OnInit {
             { key: this.t('PAYROLL.COHORT.EMPLOYEE_LABEL'), value: this.employeeName(er.employee.profileUserId) },
             { key: this.t('PAYROLL.COHORT.TABLE.CONTRACT'), value: er.employee.contractType ? this.contractLabel(er.employee.contractType) : null },
           ] : [
-            { key: this.t('PAYROLL.COHORT.GRADE_LABEL'), value: s.grade || this.t('PAYROLL.COHORT.ALL') },
+            { key: this.t('PAYROLL.COHORT.GRADE_LABEL'),
+              value: s.grade ? this.codesOf(s.grade).join(', ') : this.t('PAYROLL.COHORT.ALL') },
             { key: this.t('PAYROLL.COHORT.DISCIPLINE_LABEL'),
-              value: s.discipline ? this.disciplineOptions().find(o => o.value === s.discipline)?.label ?? s.discipline : this.t('PAYROLL.COHORT.ALL') },
-            { key: this.t('PAYROLL.COHORT.CONTRACT_TYPE_LABEL'), value: s.contractType || this.t('PAYROLL.COHORT.ALL') },
+              value: s.discipline ? this.disciplineLabels(s.discipline) : this.t('PAYROLL.COHORT.ALL') },
+            { key: this.t('PAYROLL.COHORT.CONTRACT_TYPE_LABEL'),
+              value: s.contractType ? this.codesOf(s.contractType).join(', ') : this.t('PAYROLL.COHORT.ALL') },
           ]),
         ]),
       },
@@ -1348,6 +1356,23 @@ export class CohortComponent implements OnInit {
     { value: 'EMPLOYEE', label: this.t('PAYROLL.COHORT.SCOPE_EMPLOYEE'), hint: this.t('PAYROLL.COHORT.SCOPE_EMPLOYEE_HINT') },
   ]);
 
+  /**
+   * Grade, discipline et type de contrat sont à choix multiple (2026-12-23) : chaque signal
+   * garde les codes choisis, triés et séparés par des virgules (« '' » = Tous). C'est ce
+   * format qui part à l'API (le back-end découpe sur la virgule) et qui est rangé dans
+   * l'historique : deux sélections identiques donnent donc la même clé de périmètre.
+   */
+  codesOf(v: string | null | undefined): string[] {
+    return (v ?? '').split(',').map(c => c.trim()).filter(Boolean);
+  }
+  joinCodes(codes: string[]): string {
+    return [...new Set(codes.map(c => c.trim()).filter(Boolean))].sort().join(',');
+  }
+  private disciplineLabels(v: string): string {
+    return this.codesOf(v)
+      .map(c => this.disciplineOptions().find(o => o.value === c)?.label ?? c).join(', ');
+  }
+
   readonly grade         = signal('');
   readonly discipline    = signal('');
   readonly contractType  = signal('');
@@ -1363,16 +1388,14 @@ export class CohortComponent implements OnInit {
     return (this.isEn() && i.labelEn) || i.labelFr || i.code;
   }
 
+  // Pas de ligne « Tous » : rien de coché = tous (le placeholder l'affiche).
   readonly gradeOptions = computed<SelectOption[]>(() => [
-    { value: '', label: this.t('PAYROLL.COHORT.ALL') },
     ...this.grades().map(g => ({ value: g.code, label: `${this.refLabel(g)} (${g.code})` })),
   ]);
   readonly disciplineOptions = computed<SelectOption[]>(() => [
-    { value: '', label: this.t('PAYROLL.COHORT.ALL') },
     ...this.disciplines().map(d => ({ value: d.code, label: this.refLabel(d) })),
   ]);
   readonly contractTypeOptions = computed<SelectOption[]>(() => [
-    { value: '', label: this.t('PAYROLL.COHORT.ALL') },
     ...this.contractTypes().map(c => ({
       value: c.code,
       label: (this.isEn() ? c.labelEn : c.labelFr) || this.contractLabel(c.code),

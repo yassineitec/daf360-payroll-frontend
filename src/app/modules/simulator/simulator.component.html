@@ -331,7 +331,7 @@
                 <div class="flex flex-col sm:flex-row gap-6">
                   <div class="flex-1 min-w-0">
                     @if (mode() === "NET_TO_BRUT") {
-                      <daf-form-field
+                      <daf-form-field class="no-spinner" (keydown)="blockSign($event)"
                         [options]="{
                           label:
                             'PAYROLL.SIMULATOR.STEP2.NET_LABEL'
@@ -352,7 +352,7 @@
                         (valueChange)="setFieldValue('inputNet', $event)"
                       />
                     } @else {
-                      <daf-form-field
+                      <daf-form-field class="no-spinner" (keydown)="blockSign($event)"
                         [options]="{
                           label:
                             'PAYROLL.SIMULATOR.STEP2.GROSS_LABEL'
@@ -386,7 +386,7 @@
                     />
                   </div>
                   <div class="flex-1 min-w-0">
-                    <daf-form-field
+                    <daf-form-field class="no-spinner" (keydown)="blockSign($event)"
                       [options]="{
                         label:
                           'PAYROLL.SIMULATOR.STEP2.WORKING_DAYS' | translate,
@@ -443,7 +443,7 @@
                     />
                   </div>
                   <div class="flex-1 min-w-0">
-                    <daf-form-field
+                    <daf-form-field class="no-spinner" (keydown)="blockSign($event)"
                       [options]="{
                         label: 'PAYROLL.SIMULATOR.STEP2.CHILDREN_COUNT' | translate,
                         type: 'number',
@@ -465,7 +465,7 @@
 
                 <!-- Ticket restaurant : règle Sage (aucun réglage) — le brut du TR ramène le net à payer au
                      net contractuel ; seuls les jours de TR du mois peuvent varier. -->
-                <daf-form-field
+                <daf-form-field class="no-spinner" (keydown)="blockSign($event)"
                   [options]="{
                     label: 'PAYROLL.SIMULATOR.STEP2.VOUCHER_DAYS_LABEL' | translate,
                     fullWidth: true,

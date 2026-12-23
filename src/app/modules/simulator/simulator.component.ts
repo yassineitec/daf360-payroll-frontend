@@ -154,6 +154,12 @@ interface IrppBracketRow {
   // remote n'est pas reconstruit, et la fiche retomberait en une colonne. Le reste (couleurs,
   // typo, espacements internes) reste en classes de la lib.
   styles: [`
+    /* Champs numériques sans flèches (ascenseur), demande du 2026-12-23 ; ::ng-deep : l'input est
+       celui de daf-form-field (lib). */
+    :host ::ng-deep .no-spinner input[type='number']::-webkit-outer-spin-button,
+    :host ::ng-deep .no-spinner input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    :host ::ng-deep .no-spinner input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+
     /* ── Les deux colonnes ─────────────────────────────────────────────── */
     .detail-split { display: flex; flex-wrap: wrap; gap: 2rem; align-items: flex-start; }
     .detail-aside { flex: 0 1 30%; min-width: 320px; max-width: 420px; }
@@ -1179,11 +1185,8 @@ export class SimulatorComponent implements OnDestroy {
       label: this.t('PAYROLL.SIMULATOR.STEP1.SUBJECT_CANDIDATE'),
       hint:  this.t('PAYROLL.SIMULATOR.STEP1.SUBJECT_CANDIDATE_HINT'),
     },
-    {
-      value: 'EMPLOYEE',
-      label: this.t('PAYROLL.SIMULATOR.STEP1.SUBJECT_EMPLOYEE'),
-      hint:  this.t('PAYROLL.SIMULATOR.STEP1.SUBJECT_EMPLOYEE_HINT'),
-    },
+    // Option « Un collaborateur » retirée (2026-12-23, à la demande de l'utilisateur) :
+    // /payroll/simulator/new ne simule plus que des candidats.
   ]);
 
   readonly modeOptions = computed((): RadioOption[] => [
@@ -1867,7 +1870,8 @@ export class SimulatorComponent implements OnDestroy {
    */
   private prefill(r: SimulationResultDto): void {
     this.prefilledFrom = r.id;
-    const isEmployee = r.profileUserId != null;
+    // Plus d'option « Un collaborateur » : une simulation dupliquée repart toujours en candidat.
+    const isEmployee = false;
     const mode: SimulationMode = r.mode === 'BRUT_TO_NET' ? 'BRUT_TO_NET' : 'NET_TO_BRUT';
 
     this.pendingPrefill = {
@@ -2145,8 +2149,16 @@ export class SimulatorComponent implements OnDestroy {
     return this.form.get(name)?.value ?? null;
   }
 
+  /** Champs numériques du formulaire (net, brut, jours, enfants, jours de TR) : jamais négatifs —
+   *  une valeur négative (collée) est écartée. */
   setFieldValue(name: string, value: string | number | null): void {
-    this.form.get(name)?.setValue(value === '' ? null : value);
+    const negative = value != null && value !== '' && Number(value) < 0;
+    this.form.get(name)?.setValue(value === '' || negative ? null : value);
+  }
+
+  /** Touches qui donneraient un nombre négatif ou en notation scientifique : ignorées. */
+  blockSign(e: KeyboardEvent): void {
+    if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') e.preventDefault();
   }
 
   /** Current value of a boolean control, for `daf-checkbox [checked]`. */
