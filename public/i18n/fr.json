@@ -678,6 +678,7 @@
         "VOUCHER_DAYS_LABEL": "Jours de ticket restaurant",
         "VOUCHER_DAYS_HINT": "22 = mois complet (198 DT, 9 DT par jour). Avec moins de jours, le ticket retenu (AVANCE TR) vaut jours × 9, comme sur le bulletin Sage.",
         "TAX_PERIOD_HINT": "Pour une embauche en cours d'année, l'IRPP est calculé sur le salaire des seuls mois payés dans l'année, comme sur le bulletin.",
+        "TAX_PERIOD_FROM_HIRE": "Reprise de la date d'embauche du dossier RH ({{date}}). Modifiable.",
         "FAMILY_FROM_HR": "Situation familiale reprise du dossier RH de l'employé — à modifier dans son dossier.",
         "FAMILY_LOADING": "Lecture du dossier RH de l'employé…",
         "FAMILY_UNKNOWN": "Dossier RH illisible : saisissez la situation familiale (le serveur utilisera le dossier RH s'il le lit)."
@@ -825,6 +826,7 @@
       "OT_ERR": "Le plafond doit être compris entre 0 et 24 heures.",
       "REASON_REQUIRED": "Indiquez le motif du changement pour enregistrer.",
       "NET_AUTO_HINT": "Saisissez le brut ou le net : l’autre est calculé automatiquement par le moteur de paie (net du bulletin). Le brut est le salaire de base mensuel.",
+      "NET_TAX_PERIOD_FROM_HIRE": "IRPP calculé sur {{months}} mois cette année (embauche le {{date}}, dossier RH).",
       "NET_AFTER_SAVE": "Pays, contrat ou avantages modifiés : le net sera recalculé à l’enregistrement.",
       "NET_NEEDS_PAYS": "Choisissez le pays du collaborateur : le brut et le net seront ensuite calculés automatiquement.",
       "NET_CALCULATING": "Calcul du net…",

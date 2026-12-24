@@ -673,11 +673,21 @@ export class EmployeeConfigComponent implements OnInit {
   /** Le moteur n'a pas atteint exactement le net saisi : brut approché. */
   readonly grossApproximate = signal(false);
 
+  /** Période d'imposition du dernier calcul (embauche de l'année → moins de 12 mois). */
+  readonly taxPeriod = signal<{ taxMonths?: number | null; hireDate?: string | null } | null>(null);
+
   /** Aide sous le net : comment il est obtenu. */
   readonly netHint = computed(() => {
     // Le calcul suit le formulaire : seul un pays non choisi l'empêche.
     if (this.config()?.paysId == null) return this.t('PAYROLL.EMPLOYEE_CONFIG.NET_NEEDS_PAYS');
     if (this.grossApproximate()) return this.t('PAYROLL.EMPLOYEE_CONFIG.GROSS_NOT_CONVERGED');
+    const tp = this.taxPeriod();
+    const hire = /^(\d{4})-(\d{2})-(\d{2})/.exec(tp?.hireDate ?? '');
+    if (tp?.taxMonths != null && tp.taxMonths < 12 && hire) {
+      return this.t('PAYROLL.EMPLOYEE_CONFIG.NET_AUTO_HINT') + ' '
+        + this.translate.instant('PAYROLL.EMPLOYEE_CONFIG.NET_TAX_PERIOD_FROM_HIRE',
+            { months: tp.taxMonths, date: `${hire[3]}/${hire[2]}/${hire[1]}` });
+    }
     return this.t('PAYROLL.EMPLOYEE_CONFIG.NET_AUTO_HINT');
   });
 
@@ -1058,6 +1068,7 @@ export class EmployeeConfigComponent implements OnInit {
         if (!current || this.netTyped !== net || this.formKey(current) !== key) return;
         this.config.set({ ...current, currentGrossSalary: res.grossSalary, currentNetSalary: res.netInHand });
         this.grossApproximate.set(!res.convergenceOk);
+        this.taxPeriod.set(res);
       },
       error: () => {
         this.calculatingGross.set(false);
@@ -1082,6 +1093,7 @@ export class EmployeeConfigComponent implements OnInit {
         const current = this.config();
         if (current && current.currentGrossSalary === gross && this.formKey(current) === key) {
           this.config.set({ ...current, currentNetSalary: res.netInHand });
+          this.taxPeriod.set(res);
         }
       },
       error: err => {

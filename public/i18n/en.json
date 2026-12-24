@@ -678,6 +678,7 @@
         "VOUCHER_DAYS_LABEL": "Meal voucher days",
         "VOUCHER_DAYS_HINT": "22 = full month (198 DT, 9 DT a day). With fewer days, the voucher withheld (AVANCE TR) is days × 9, as on the Sage payslip.",
         "TAX_PERIOD_HINT": "For a mid-year hire, the IRPP is computed on the salary of the months paid in the year only, as on the payslip.",
+        "TAX_PERIOD_FROM_HIRE": "Taken from the hire date in the HR file ({{date}}). Can be changed.",
         "FAMILY_FROM_HR": "Family situation taken from the employee's HR file — change it in their file.",
         "FAMILY_LOADING": "Reading the employee's HR file…",
         "FAMILY_UNKNOWN": "HR file unreadable: enter the family situation (the server uses the HR file if it can read it)."
@@ -825,6 +826,7 @@
       "OT_ERR": "The cap must be between 0 and 24 hours.",
       "REASON_REQUIRED": "Enter the reason for the change to save.",
       "NET_AUTO_HINT": "Enter the gross or the net: the other is calculated automatically by the payroll engine (payslip net). The gross is the monthly base salary.",
+      "NET_TAX_PERIOD_FROM_HIRE": "IRPP computed on {{months}} months this year (hired on {{date}}, HR file).",
       "NET_AFTER_SAVE": "Country, contract or benefits changed: the net will be recalculated on save.",
       "NET_NEEDS_PAYS": "Choose the employee's country: the gross and net will then be calculated automatically.",
       "NET_CALCULATING": "Calculating the net…",

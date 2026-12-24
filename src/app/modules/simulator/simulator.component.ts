@@ -1027,7 +1027,13 @@ export class SimulatorComponent implements OnDestroy {
   private refreshEmployeeFamily(): void {
     const seq = ++this.familySeq;
     const userId = this.form.get('profileUserId')!.value as number | null;
-    if (userId == null) { this.employeeFamily.set(null); return; }
+    if (userId == null) {
+      this.employeeFamily.set(null);
+      // Plus d'employé : la période reprise de son embauche ne vaut plus (retour à l'année complète).
+      if (this.hirePeriodFrom() != null) this.form.patchValue({ taxMonths: '12' });
+      this.hirePeriodFrom.set(null);
+      return;
+    }
     const profileId = this.employeesOfPays().find(e => e.userId === userId)?.profileId ?? null;
     if (profileId == null) {
       // Liste pas encore chargée : rappelé à son arrivée (loadEmployees).
@@ -1045,7 +1051,25 @@ export class SimulatorComponent implements OnDestroy {
           children: Math.max(p.numberOfChildren ?? 0, 0),
         });
         this.employeeFamily.set('hr');
+        this.applyHirePeriod(p.hireDate);
       });
+  }
+
+  /** Date d'embauche RH qui a fixé la période d'imposition (null = choix manuel / candidat). */
+  readonly hirePeriodFrom = signal<string | null>(null);
+
+  /**
+   * Période d'imposition d'un employé, reprise de sa date d'embauche RH : embauché cette année au
+   * mois m (février…décembre) → 13 − m mois payés ; embauché avant (ou en janvier) → année complète.
+   * Reste modifiable dans la liste.
+   */
+  private applyHirePeriod(hireDate: string | null | undefined): void {
+    const m = /^(\d{4})-(\d{2})-\d{2}/.exec(hireDate ?? '');
+    if (!m) { this.hirePeriodFrom.set(null); return; }
+    const year = Number(m[1]), month = Number(m[2]);
+    const months = year === new Date().getFullYear() && month >= 2 ? 13 - month : 12;
+    this.form.patchValue({ taxMonths: String(months) });
+    this.hirePeriodFrom.set(`${m[0].slice(8, 10)}/${m[2]}/${m[1]}`);
   }
 
   /** Code MARRIED de la liste RH, ou anciennes saisies libres (« Marié », « Mariée »). */
@@ -2287,7 +2311,9 @@ export class SimulatorComponent implements OnDestroy {
       joursTravailes: v.joursTravailes ?? 22,
       isMarried:      v.isMarried ?? false,
       children:       v.children ?? 0,
-      // Sage rule, no setting: full-year tax, the meal voucher balances the net to pay (engine default).
+      // Tax period: a mid-year hire is taxed on the months paid this year (13 − hire month); 12 = full year.
+      taxMonths:      Number(v.taxMonths) || 12,
+      // Sage rule, no setting: the meal voucher balances the net to pay (engine default).
       voucherDays:    v.voucherDays != null && String(v.voucherDays) !== '' && Number(v.voucherDays) !== 22
                         ? Number(v.voucherDays) : undefined,
       // The engine treats `null` as "all benefits"; an explicit list is always sent so
