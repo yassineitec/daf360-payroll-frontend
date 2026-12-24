@@ -640,6 +640,37 @@ export interface LeaveSettingsDto {
   /** False = RH unreachable: only the saved rules are listed. */
   catalogueRead: boolean;
   leaveTypes: LeaveTypeRuleDto[];
+  /** Jour de clôture objectif (V46) ; null = pas de date. */
+  closingDay: number | null;
+  /** Jours après l'objectif avant la clôture automatique ; null = jamais. */
+  autoCloseDelayDays: number | null;
+}
+
+/** Un mois de la page « Clôture de paie » (PeriodClosureService.MonthView). */
+export type PeriodClosureState = 'CLOSED' | 'OVERDUE_NOT_CALCULATED' | 'OVERDUE' | 'DUE_SOON' | 'OPEN';
+export interface PeriodClosureMonthDto {
+  month: number;
+  targetDate: string | null;
+  targetDateSource: 'OVERRIDE' | 'RULE' | 'NONE';
+  autoCloseDate: string | null;
+  status: 'OPEN' | 'CLOSED';
+  state: PeriodClosureState;
+  closedAt: string | null;
+  closedBy: number | null;
+  closedByName: string | null;
+  closedAuto: boolean;
+  autoCloseSuspended: boolean;
+  resultCount: number;
+}
+export interface PeriodClosureEventDto {
+  id: number;
+  eventType: 'CLOSED' | 'AUTO_CLOSED' | 'REOPENED' | 'DATE_CHANGED';
+  reason: string | null;
+  oldDate: string | null;
+  newDate: string | null;
+  actorId: number | null;
+  actorName: string | null;
+  createdAt: string;
 }
 
 /** Weekend-overtime settings of one country (V43, OvertimeSettingsService.AdminView). */
@@ -731,6 +762,34 @@ export class PayrollApiService {
   saveLeaveRule(paysId: number, code: string, deductsSalary: boolean): Observable<LeaveSettingsDto> {
     return this.http.put<LeaveSettingsDto>(
       `${this.base}/admin/leave-settings/${paysId}/leave-types/${encodeURIComponent(code)}`, { deductsSalary });
+  }
+
+  saveLeaveClosing(paysId: number, closingDay: number | null, autoCloseDelayDays: number | null): Observable<LeaveSettingsDto> {
+    return this.http.put<LeaveSettingsDto>(`${this.base}/admin/leave-settings/${paysId}/closing`,
+      { closingDay, autoCloseDelayDays });
+  }
+
+  getPeriodClosures(paysId: number, year: number): Observable<PeriodClosureMonthDto[]> {
+    return this.http.get<PeriodClosureMonthDto[]>(`${this.base}/period-closures`, { params: { paysId, year } });
+  }
+
+  closePeriod(paysId: number, year: number, month: number, confirmNoResults: boolean): Observable<PeriodClosureMonthDto> {
+    return this.http.post<PeriodClosureMonthDto>(`${this.base}/period-closures/${paysId}/${year}/${month}/close`,
+      { confirmNoResults });
+  }
+
+  reopenPeriod(paysId: number, year: number, month: number, reason: string): Observable<PeriodClosureMonthDto> {
+    return this.http.post<PeriodClosureMonthDto>(`${this.base}/period-closures/${paysId}/${year}/${month}/reopen`,
+      { reason });
+  }
+
+  setPeriodClosingDate(paysId: number, year: number, month: number, date: string | null): Observable<PeriodClosureMonthDto> {
+    return this.http.put<PeriodClosureMonthDto>(`${this.base}/period-closures/${paysId}/${year}/${month}/closing-date`,
+      { date });
+  }
+
+  getPeriodClosureEvents(paysId: number, year: number, month: number): Observable<PeriodClosureEventDto[]> {
+    return this.http.get<PeriodClosureEventDto[]>(`${this.base}/period-closures/${paysId}/${year}/${month}/events`);
   }
 
   /** One user by id, unfiltered -- resolves a raw `*_by` reference found inside a GENERIC audit
