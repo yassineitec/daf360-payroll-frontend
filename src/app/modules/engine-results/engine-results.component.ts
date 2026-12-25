@@ -13,7 +13,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-engine.service';
-import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
+import { PayrollApiService, PaysDto, type PeriodClosureMonthDto } from '../../core/payroll-api.service';
 import { CurrencyService, monthKey } from '../../core/currency.service';
 import { EmployeeProfileDetail, HrProfileService, contractTypeLabel } from '../../core/hr-profile.service';
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
@@ -862,17 +862,27 @@ export class EngineResultsComponent {
 
   private readonly closureLookup = inject(PeriodClosureLookupService);
   /** Le mois choisi dans la pop-up est clôturé (V46) : texte du bandeau, sinon null. */
-  readonly calcClosedText = signal<string | null>(null);
+  private readonly calcClosedMonth = signal<PeriodClosureMonthDto | null>(null);
+  /** Dérivé : suit un changement de langue. */
+  readonly calcClosedText = computed<string | null>(() => {
+    const m = this.calcClosedMonth();
+    return m ? closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()) : null;
+  });
   private closedSeq = 0;
+  /** Clés (pays-année) déjà relues pour cette ouverture de la pop-up : une lecture fraîche par ouverture. */
+  private readonly freshKeys = new Set<string>();
   private readonly watchClosed = effect(() => {
     const open = this.calcOpen(), paysId = this.calcPaysId(), year = this.calcYear(), month = this.calcMonth();
     untracked(() => {
       const seq = ++this.closedSeq;
-      this.calcClosedText.set(null);
-      if (!open || !paysId) return;
+      this.calcClosedMonth.set(null);
+      if (!open) { this.freshKeys.clear(); return; }
+      if (!paysId) return;
+      const key = `${paysId}-${year}`;
+      if (!this.freshKeys.has(key)) { this.freshKeys.add(key); this.closureLookup.forget(paysId, year); }
       this.closureLookup.month(paysId, year, month).subscribe(m => {
         if (seq !== this.closedSeq || !m || m.status !== 'CLOSED') return;
-        this.calcClosedText.set(closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()));
+        this.calcClosedMonth.set(m);
       });
     });
   });
@@ -962,6 +972,7 @@ export class EngineResultsComponent {
     if (!this.canRunEngine()) return;
     this.calcError.set(null);
     this.calcRunning.set(false);
+    this.freshKeys.clear();
     this.calcMonth.set(new Date().getMonth() + 1);
     this.calcYear.set(new Date().getFullYear());
     this.calcJours.set(22);
@@ -1036,6 +1047,18 @@ export class EngineResultsComponent {
     });
   }
 
+  /** 409 du serveur : le mois est clôturé alors que le cache disait le contraire — relire. */
+  private refreshClosedAfter409(): void {
+    const paysId = this.calcPaysId(), year = this.calcYear(), month = this.calcMonth();
+    if (!paysId) return;
+    this.closureLookup.forget(paysId, year);
+    this.closureLookup.month(paysId, year, month).subscribe(m => {
+      if (paysId === this.calcPaysId() && year === this.calcYear() && month === this.calcMonth()) {
+        this.calcClosedMonth.set(m && m.status === 'CLOSED' ? m : null);
+      }
+    });
+  }
+
   /** Bouton « Lancer le calcul » de la pop-up — gardé ici aussi : un ModalButton n'a pas de
    *  `disabled` réactif. Succès : pop-up fermée, historique rechargé, bulletin ouvert. */
   private submitCalc(): void {
@@ -1066,6 +1089,7 @@ export class EngineResultsComponent {
       },
       error: e => {
         this.calcRunning.set(false);
+        if (e?.status === 409) this.refreshClosedAfter409();
         this.calcError.set(e?.error?.detail ?? e?.error?.message ?? this.t('PAYROLL.ENGINE_RUN.ERROR'));
       },
     });

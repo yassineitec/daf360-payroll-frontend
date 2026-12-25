@@ -20,5 +20,10 @@ describe('period-closure util', () => {
     expect(autoCloseExample(25, 5, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: '2026-11-30' });
     expect(autoCloseExample(31, null, 2026, 11)).toEqual({ target: '2026-11-30', autoClose: null });
     expect(autoCloseExample(null, null, 2026, 11)).toBeNull();
+    expect(autoCloseExample(0, 5, 2026, 11)).toBeNull();
+    expect(autoCloseExample(32, 5, 2026, 11)).toBeNull();
+    expect(autoCloseExample(25, -1, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: null });
+    expect(autoCloseExample(25, 61, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: null });
+    expect(autoCloseExample(25, 60, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: '2027-01-24' });
   });
 });

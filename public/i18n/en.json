@@ -255,6 +255,7 @@
     "PERIOD_CLOSURE": {
       "TITLE": "Payroll closing",
       "SUBTITLE": "A closed month can no longer be recalculated. Reopening requires a reason.",
+      "SUBTITLE_PAYS": "{{pays}} — A closed month can no longer be recalculated. Reopening requires a reason.",
       "YEAR": "Year",
       "NO_PAYS": "Pick a country in the top bar.",
       "COL_MONTH": "Month",

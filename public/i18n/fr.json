@@ -255,6 +255,7 @@
     "PERIOD_CLOSURE": {
       "TITLE": "Clôture de paie",
       "SUBTITLE": "Un mois clôturé ne peut plus être recalculé. La réouverture demande un motif.",
+      "SUBTITLE_PAYS": "{{pays}} — Un mois clôturé ne peut plus être recalculé. La réouverture demande un motif.",
       "YEAR": "Année",
       "NO_PAYS": "Choisissez un pays dans la barre du haut.",
       "COL_MONTH": "Mois",

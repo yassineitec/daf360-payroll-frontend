@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, DataTableComponent, ModalService, PageComponent, PageHeaderComponent, SelectComponent,
   type BadgeCell, type ModalRef, type SelectOption, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import {
-  PayrollApiService, type PeriodClosureEventDto, type PeriodClosureMonthDto,
+  PayrollApiService, type PaysDto, type PeriodClosureEventDto, type PeriodClosureMonthDto,
 } from '../../core/payroll-api.service';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
 import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_REOPEN_PERIOD_PERMISSIONS } from '../../core/payroll-nav';
+import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
 import { reasonError, stateVariant } from './period-closure.util';
 
@@ -28,7 +30,7 @@ import { reasonError, stateVariant } from './period-closure.util';
     <daf-page>
       <daf-page-header
         [title]="'PAYROLL.PERIOD_CLOSURE.TITLE' | translate"
-        [subtitle]="'PAYROLL.PERIOD_CLOSURE.SUBTITLE' | translate">
+        [subtitle]="subtitle()">
         <daf-select pageActions [options]="yearOptions()" [selected]="['' + year()]"
           [config]="{ label: ('PAYROLL.PERIOD_CLOSURE.YEAR' | translate) }"
           (selectedChange)="year.set(+$event[0])" />
@@ -141,10 +143,22 @@ export class PeriodClosureComponent {
   private readonly userStore = inject(UserStore);
   private readonly modal = inject(ModalService);
   private readonly headerPays = injectHeaderPays();
+  private readonly paysNames = inject(PaysNamesService);
+  private readonly paysList = signal<PaysDto[]>([]);
 
   /** Un seul pays à la fois : celui du drapeau coché, sinon le pays de l'utilisateur. */
   readonly paysId = computed<number | null>(() =>
     flagEntity(this.headerPays(), this.userStore.currentUser()?.paysId ?? null));
+  /** Nom du pays affiché (langue de l'interface) ; null tant que la liste n'est pas chargée. */
+  readonly paysLabel = computed<string | null>(() => {
+    const id = this.paysId();
+    const p = id == null ? undefined : this.paysList().find(x => x.id === id);
+    return p ? this.paysNames.name(p.id, p.frenchLabel) : null;
+  });
+  readonly subtitle = computed(() => {
+    const pays = this.paysLabel();
+    return pays ? this.t('PAYROLL.PERIOD_CLOSURE.SUBTITLE_PAYS', { pays }) : this.t('PAYROLL.PERIOD_CLOSURE.SUBTITLE');
+  });
   readonly year = signal(new Date().getFullYear());
   readonly months = signal<PeriodClosureMonthDto[]>([]);
   readonly loadError = signal<string | null>(null);
@@ -170,6 +184,9 @@ export class PeriodClosureComponent {
     const now = new Date().getFullYear();
     return [now - 2, now - 1, now, now + 1].map(y => ({ value: '' + y, label: '' + y }));
   });
+
+  private readonly loadPays = this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[])))
+    .subscribe(list => this.paysList.set(list));
 
   private readonly reload = effect(() => {
     const id = this.paysId(), y = this.year();
@@ -220,18 +237,27 @@ export class PeriodClosureComponent {
     rowId: row => (row['_source'] as PeriodClosureMonthDto).month,
     actions: [
       { id: 'close', icon: 'lock', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_CLOSE'),
-        hidden: (row: TableRow) => !this.canClose() || (row['_source'] as PeriodClosureMonthDto).status !== 'OPEN',
+        hidden: (row: TableRow) => !this.canClose() || (row['_source'] as PeriodClosureMonthDto).status !== 'OPEN'
+          || this.isFuture((row['_source'] as PeriodClosureMonthDto).month),
         onClick: (row: TableRow) => this.openClose(row['_source'] as PeriodClosureMonthDto) },
       { id: 'reopen', icon: 'lock_open', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_REOPEN'),
         hidden: (row: TableRow) => !this.canReopen() || (row['_source'] as PeriodClosureMonthDto).status !== 'CLOSED',
         onClick: (row: TableRow) => this.openReopen(row['_source'] as PeriodClosureMonthDto) },
       { id: 'date', icon: 'edit_calendar', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_DATE'),
-        hidden: (row: TableRow) => !this.canClose() || (row['_source'] as PeriodClosureMonthDto).status !== 'OPEN',
+        hidden: (row: TableRow) => !this.canClose() || (row['_source'] as PeriodClosureMonthDto).status !== 'OPEN'
+          || this.isFuture((row['_source'] as PeriodClosureMonthDto).month),
         onClick: (row: TableRow) => this.openDate(row['_source'] as PeriodClosureMonthDto) },
       { id: 'history', icon: 'history', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_HISTORY'),
         onClick: (row: TableRow) => this.openHistory(row['_source'] as PeriodClosureMonthDto) },
     ],
   }));
+
+  /** Mois postérieur au mois courant : ni clôture ni changement de date. */
+  private isFuture(month: number): boolean {
+    const now = new Date();
+    const y = this.year();
+    return y > now.getFullYear() || (y === now.getFullYear() && month > now.getMonth() + 1);
+  }
 
   private seq = 0;
   private load(id: number | null, year: number): void {
@@ -245,10 +271,11 @@ export class PeriodClosureComponent {
     });
   }
 
-  private replace(m: PeriodClosureMonthDto): void {
+  /** Réponse d'une action lancée pour (paysId, year) : ignorée si la page affiche autre chose. */
+  private replace(paysId: number, year: number, m: PeriodClosureMonthDto): void {
+    this.lookup.forget(paysId, year);
+    if (paysId !== this.paysId() || year !== this.year()) return;
     this.months.update(list => list.map(x => (x.month === m.month ? m : x)));
-    const id = this.paysId();
-    if (id != null) this.lookup.forget(id, this.year());
   }
 
   private open(tpl: TemplateRef<unknown>, title: string, icon: string): void {
@@ -272,13 +299,15 @@ export class PeriodClosureComponent {
     this.dateDraft.set(m.targetDateSource === 'OVERRIDE' ? m.targetDate : null);
     this.open(this.dateTpl(), this.t('PAYROLL.PERIOD_CLOSURE.DATE_TITLE', { month: this.monthLabel(m.month) }), 'edit_calendar');
   }
+  private historySeq = 0;
   openHistory(m: PeriodClosureMonthDto): void {
     const id = this.paysId();
     if (id == null) return;
+    const s = ++this.historySeq;
     this.history.set([]);
     this.api.getPeriodClosureEvents(id, this.year(), m.month).subscribe({
-      next: list => this.history.set(list),
-      error: err => this.actionError.set(errorText(err) ?? this.t('PAYROLL.PERIOD_CLOSURE.LOAD_ERROR')),
+      next: list => { if (s === this.historySeq) this.history.set(list); },
+      error: err => { if (s === this.historySeq) this.modalError.set(errorText(err) ?? this.t('PAYROLL.PERIOD_CLOSURE.LOAD_ERROR')); },
     });
     this.open(this.historyTpl(), this.t('PAYROLL.PERIOD_CLOSURE.HISTORY_TITLE', { month: this.monthLabel(m.month) }), 'history');
   }
@@ -286,9 +315,10 @@ export class PeriodClosureComponent {
   confirmClose(): void {
     const id = this.paysId(), m = this.selected();
     if (id == null || !m || this.busy()) return;
+    const year = this.year();
     this.busy.set(true);
-    this.api.closePeriod(id, this.year(), m.month, this.confirmNoResults()).subscribe({
-      next: v => { this.busy.set(false); this.replace(v); this.modalRef?.close(); },
+    this.api.closePeriod(id, year, m.month, this.confirmNoResults()).subscribe({
+      next: v => { this.busy.set(false); this.replace(id, year, v); this.modalRef?.close(); },
       error: err => { this.busy.set(false); this.modalError.set(errorText(err) ?? this.t('PAYROLL.PERIOD_CLOSURE.LOAD_ERROR')); },
     });
   }
@@ -297,18 +327,20 @@ export class PeriodClosureComponent {
     if (id == null || !m || this.busy()) return;
     const err = reasonError(this.reason());
     if (err) { this.modalError.set(this.t('PAYROLL.PERIOD_CLOSURE.REASON_' + err)); return; }
+    const year = this.year();
     this.busy.set(true);
-    this.api.reopenPeriod(id, this.year(), m.month, this.reason().trim()).subscribe({
-      next: v => { this.busy.set(false); this.replace(v); this.modalRef?.close(); },
+    this.api.reopenPeriod(id, year, m.month, this.reason().trim()).subscribe({
+      next: v => { this.busy.set(false); this.replace(id, year, v); this.modalRef?.close(); },
       error: e => { this.busy.set(false); this.modalError.set(errorText(e) ?? this.t('PAYROLL.PERIOD_CLOSURE.LOAD_ERROR')); },
     });
   }
   confirmDate(): void {
     const id = this.paysId(), m = this.selected();
     if (id == null || !m || this.busy()) return;
+    const year = this.year();
     this.busy.set(true);
-    this.api.setPeriodClosingDate(id, this.year(), m.month, this.dateDraft()).subscribe({
-      next: v => { this.busy.set(false); this.replace(v); this.modalRef?.close(); },
+    this.api.setPeriodClosingDate(id, year, m.month, this.dateDraft()).subscribe({
+      next: v => { this.busy.set(false); this.replace(id, year, v); this.modalRef?.close(); },
       error: e => { this.busy.set(false); this.modalError.set(errorText(e) ?? this.t('PAYROLL.PERIOD_CLOSURE.LOAD_ERROR')); },
     });
   }

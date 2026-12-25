@@ -40,7 +40,7 @@ import {
   type TableRow,
   type ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
-import { PayrollApiService, type PaysDto } from '../../core/payroll-api.service';
+import { PayrollApiService, type PaysDto, type PeriodClosureMonthDto } from '../../core/payroll-api.service';
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
 import { closedText } from '../period-closure/closed-text';
 import { rememberEmployee } from './engine-results-employee';
@@ -900,17 +900,26 @@ export class EngineResultsListComponent implements OnInit {
 
   private readonly closureLookup = inject(PeriodClosureLookupService);
   /** Le mois choisi dans la pop-up est clôturé (V46) : texte du bandeau, sinon null. */
-  readonly batchClosedText = signal<string | null>(null);
+  private readonly batchClosedMonth = signal<PeriodClosureMonthDto | null>(null);
+  /** Dérivé : suit un changement de langue. */
+  readonly batchClosedText = computed<string | null>(() => {
+    const m = this.batchClosedMonth();
+    return m ? closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()) : null;
+  });
   private batchClosedSeq = 0;
+  /** Clés (pays-année) déjà relues pour cette ouverture du formulaire. */
+  private readonly freshKeys = new Set<string>();
   private readonly watchBatchClosed = effect(() => {
     const paysId = this.batchPaysId(), year = this.batchYear(), month = this.batchMonth();
     untracked(() => {
       const seq = ++this.batchClosedSeq;
-      this.batchClosedText.set(null);
+      this.batchClosedMonth.set(null);
       if (!paysId) return;
+      const key = `${paysId}-${year}`;
+      if (!this.freshKeys.has(key)) { this.freshKeys.add(key); this.closureLookup.forget(paysId, year); }
       this.closureLookup.month(paysId, year, month).subscribe(m => {
         if (seq !== this.batchClosedSeq || !m || m.status !== 'CLOSED') return;
-        this.batchClosedText.set(closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()));
+        this.batchClosedMonth.set(m);
       });
     });
   });
@@ -991,6 +1000,9 @@ export class EngineResultsListComponent implements OnInit {
 
   openBatch(): void {
     if (this.batchRunning()) { this.batchRef = this.openBatchModal(); return; }
+    this.freshKeys.clear();
+    const prevPays = this.batchPaysId(), prevYear = this.batchYear();
+    if (prevPays) this.closureLookup.forget(prevPays, prevYear);
     this.batchFinished.set(false);
     this.batchFailures.set([]);
     this.batchProgress.set({ done: 0, total: 0, ok: 0, failed: 0 });
@@ -1112,7 +1124,10 @@ export class EngineResultsListComponent implements OnInit {
         employeeId: e.userId, paysId, periodYear, periodMonth, contractTypeCode: contract, joursOuvresMois: jours,
       }).pipe(
         map(() => ({ e, error: null as string | null })),
-        catchError(err => of({ e, error: (err?.error?.detail as string) ?? (err?.error?.message as string) ?? this.t('PAYROLL.ENGINE_RUN.ERROR') })),
+        catchError(err => {
+          if (err?.status === 409) this.refreshBatchClosedAfter409(paysId, periodYear, periodMonth);
+          return of({ e, error: (err?.error?.detail as string) ?? (err?.error?.message as string) ?? this.t('PAYROLL.ENGINE_RUN.ERROR') });
+        }),
       ), EngineResultsListComponent.BATCH_CONCURRENCY),
     ).subscribe({
       next: r => {
@@ -1122,6 +1137,16 @@ export class EngineResultsListComponent implements OnInit {
         if (r.error) this.batchFailures.update(list => [...list, { name: r.e.fullName, reason: r.error! }]);
       },
       complete: () => this.finishBatch(),
+    });
+  }
+
+  /** 409 du serveur : le mois est clôturé alors que le cache disait le contraire — relire. */
+  private refreshBatchClosedAfter409(paysId: number, year: number, month: number): void {
+    this.closureLookup.forget(paysId, year);
+    this.closureLookup.month(paysId, year, month).subscribe(m => {
+      if (paysId === this.batchPaysId() && year === this.batchYear() && month === this.batchMonth()) {
+        this.batchClosedMonth.set(m && m.status === 'CLOSED' ? m : null);
+      }
     });
   }
 

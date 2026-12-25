@@ -4,9 +4,10 @@ import { PayrollApiService, type PeriodClosureMonthDto } from './payroll-api.ser
 
 /**
  * « Ce mois est-il clôturé ? » pour les pop-up « Calculer la paie » (V46). Une lecture par
- * (pays, année), gardée le temps de la page ; `forget` après une clôture/réouverture. Une
- * erreur (droit manquant, service injoignable) répond « inconnu » (null) : le serveur reste
- * l'autorité et renverra 409 si le mois est clôturé.
+ * (pays, année), gardée pour la session de l'application ; invalidée (`forget`) à chaque
+ * ouverture d'une pop-up « Calculer la paie », sur un 409 et après une clôture/réouverture.
+ * Une erreur (droit manquant, service injoignable) répond « inconnu » (null) et n'est pas
+ * mise en cache : le serveur reste l'autorité et renverra 409 si le mois est clôturé.
  */
 @Injectable({ providedIn: 'root' })
 export class PeriodClosureLookupService {
@@ -18,7 +19,7 @@ export class PeriodClosureLookupService {
     let year$ = this.cache.get(key);
     if (!year$) {
       year$ = this.api.getPeriodClosures(paysId, year).pipe(
-        catchError(() => of(null)),
+        catchError(() => { this.cache.delete(key); return of(null); }),
         shareReplay(1),
       );
       this.cache.set(key, year$);

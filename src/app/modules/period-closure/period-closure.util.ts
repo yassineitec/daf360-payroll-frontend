@@ -31,9 +31,10 @@ function iso(d: Date): string {
 /** Target (clamped to the month's last day) and auto-close date — same rule as ClosureCalendar. */
 export function autoCloseExample(closingDay: number | null, delay: number | null, year: number, month: number):
     { target: string; autoClose: string | null } | null {
-  if (closingDay == null) return null;
+  if (closingDay == null || !Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) return null;
+  const d = delay != null && Number.isInteger(delay) && delay >= 0 && delay <= 60 ? delay : null;
   const last = new Date(year, month, 0).getDate();
   const target = new Date(year, month - 1, Math.min(closingDay, last));
-  const auto = delay == null ? null : new Date(target.getFullYear(), target.getMonth(), target.getDate() + delay);
+  const auto = d == null ? null : new Date(target.getFullYear(), target.getMonth(), target.getDate() + d);
   return { target: iso(target), autoClose: auto ? iso(auto) : null };
 }
