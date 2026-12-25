@@ -250,6 +250,12 @@
         [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_YEAR' | translate, required: true, fullWidth: true }"
         (selectedChange)="$event[0] && calcYear.set(+$event[0])" />
     </div>
+    @if (calcClosedText()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-[18px]">lock</span>
+        {{ calcClosedText() }}
+      </div>
+    }
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <daf-select

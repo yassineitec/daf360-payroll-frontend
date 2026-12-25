@@ -15,8 +15,9 @@ import {
 import { PaysNamesService } from '../../../core/pays-names.service';
 import { flagDataUri } from '../../../shared/country-flags';
 import { AdminPaysPickerComponent } from './admin-pays-picker.component';
-import { PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS } from '../../../core/payroll-nav';
+import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS } from '../../../core/payroll-nav';
 import { UserStore } from '../../../core/user.store';
+import { autoCloseExample, inputDeadlineDate } from '../../period-closure/period-closure.util';
 import { pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
@@ -133,6 +134,53 @@ const DEFAULT_PAGE_SIZE = 20;
                 [currentStep]="1"
                 [config]="{ chrome: 'header-only', labelDensity: 'quiet',
                             stepperLabel: ('PAYROLL.LEAVE_SETTINGS.TIMELINE_LABEL' | translate) }" />
+            </div>
+          </daf-section-card>
+
+          <daf-section-card
+            [title]="'PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE' | translate"
+            [hint]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HINT' | translate"
+            [help]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HELP' | translate">
+            <div class="ls-card">
+              <dl class="ls-facts">
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.CLOSING_DAY' | translate }}</dt>
+                  <dd>{{ s.closingDay ?? ('PAYROLL.LEAVE_SETTINGS.CLOSING_NONE' | translate) }}</dd>
+                </div>
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY' | translate }}</dt>
+                  <dd>{{ s.autoCloseDelayDays == null
+                        ? ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_OFF' | translate)
+                        : ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DAYS' | translate: { days: s.autoCloseDelayDays }) }}</dd>
+                </div>
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate }}</dt>
+                  <dd>{{ s.inputDeadlineDay == null
+                        ? ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_NONE' | translate)
+                        : ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_VALUE' | translate: { day: s.inputDeadlineDay }) }}</dd>
+                </div>
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FACT' | translate }}</dt>
+                  <dd>{{ (s.plRequiresPayrollClosure !== false
+                        ? 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_AFTER_PAYROLL'
+                        : 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FREE') | translate }}</dd>
+                </div>
+                @if (closingExampleText(s.closingDay ?? null, s.autoCloseDelayDays ?? null, s.inputDeadlineDay ?? null); as ex) {
+                  <div class="ls-fact">
+                    <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_CURRENT' | translate }}</dt>
+                    <dd class="ls-fact__strong">{{ ex }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (canEditClosing()) {
+                <div class="ls-card__actions">
+                  <daf-button
+                    [label]="'PAYROLL.LEAVE_SETTINGS.EDIT_CLOSING' | translate"
+                    variant="teal"
+                    [options]="{ iconStart: 'edit', size: 'sm' }"
+                    (onClick)="openClosing()" />
+                </div>
+              }
             </div>
           </daf-section-card>
         </div>
@@ -354,6 +402,54 @@ const DEFAULT_PAGE_SIZE = 20;
       </div>
     </ng-template>
 
+    <!-- Pop-up : clôture mensuelle (jour objectif, délai de clôture automatique) -->
+    <ng-template #closingTpl>
+      <div class="ls-modal">
+        <div class="ls-days">
+          <daf-form-field
+            [value]="closingDayDraft() ?? ''"
+            [options]="{ type: 'number', align: 'end', fullWidth: true,
+                         label: ('PAYROLL.LEAVE_SETTINGS.CLOSING_DAY' | translate),
+                         hint: ('PAYROLL.LEAVE_SETTINGS.CLOSING_DAY_HINT' | translate) }"
+            (valueChange)="closingDayDraft.set(toNumber($event)); closingError.set(null)" />
+          <daf-form-field
+            [value]="autoDelayDraft() ?? ''"
+            [options]="{ type: 'number', align: 'end', fullWidth: true,
+                         label: ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY' | translate),
+                         hint: ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY_HINT' | translate) }"
+            (valueChange)="autoDelayDraft.set(toNumber($event)); closingError.set(null)" />
+          <daf-form-field
+            [value]="inputDeadlineDraft() ?? ''"
+            [options]="{ type: 'number', align: 'end', fullWidth: true,
+                         label: ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate),
+                         hint: ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_HINT' | translate) }"
+            (valueChange)="inputDeadlineDraft.set(toNumber($event)); closingError.set(null)" />
+        </div>
+        <!-- V48 : la clôture du P&L (Facturation) attend-elle la clôture de paie de ce pays ? -->
+        <div class="ls-pl-switch">
+          <daf-toggle
+            [checked]="plRequiresDraft()"
+            [options]="{ label: ('PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE' | translate), disabled: saving() }"
+            (checkedChange)="plRequiresDraft.set($event); closingError.set(null)" />
+          <p class="ls-pl-switch__hint">{{ (plRequiresDraft()
+              ? 'PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE_ON_HINT'
+              : 'PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE_OFF_HINT') | translate }}</p>
+        </div>
+        @if (closingExampleText(closingDayDraft(), autoDelayDraft(), inputDeadlineDraft()); as ex) {
+          <p class="ls-example">{{ ex }}</p>
+        }
+        @if (closingError()) {
+          <div class="admin-error-banner" role="alert">{{ closingError() }}</div>
+        }
+        <app-admin-modal-footer
+          [saveLabel]="'PAYROLL.LEAVE_SETTINGS.SAVE_CLOSING' | translate"
+          [cancelLabel]="'PAYROLL.LEAVE_SETTINGS.RESET_PERIOD' | translate"
+          [saving]="saving()"
+          (save)="saveClosing()"
+          (cancel)="closingModal?.close()" />
+      </div>
+    </ng-template>
+
     <!-- Pop-up : majoration par jour de week-end -->
     <ng-template #daysTpl>
       <div class="ls-modal">
@@ -429,6 +525,9 @@ const DEFAULT_PAGE_SIZE = 20;
     .ls-hint--muted { font-size: 0.75rem; opacity: 0.85; }
     .ls-hint--strong { font-weight: 600; color: var(--color-on-surface); }
     .ls-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 280px)); gap: 16px; }
+    .ls-example { margin: 0; color: var(--daf-text-muted, #5b6b73); }
+    .ls-pl-switch { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+    .ls-pl-switch__hint { margin: 0; font-size: 12px; color: var(--daf-text-muted, #5b6b73); max-width: 46ch; }
     .ls-modal { display: flex; flex-direction: column; gap: 16px; }
     .ls-type { display: flex; flex-direction: column; gap: 2px; }
     .ls-type__label { font-weight: 600; color: var(--color-on-surface); }
@@ -901,6 +1000,63 @@ export class LeaveSettingsAdminComponent {
     this.api.saveLeavePeriod(id, start, start > 1 ? start - 1 : null).subscribe({
       next: s => { this.saving.set(false); this.apply(s); this.periodModal?.close(); },
       error: err => { this.saving.set(false); this.periodError.set(errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR')); },
+    });
+  }
+
+  // ── Clôture mensuelle (V46) ──────────────────────────────────────────────
+
+  readonly canEditClosing = computed(() =>
+    PAYROLL_CLOSE_PERIOD_PERMISSIONS.some(code => this.userStore.hasPermission(code)));
+  readonly closingDayDraft = signal<number | null>(null);
+  readonly autoDelayDraft = signal<number | null>(null);
+  readonly inputDeadlineDraft = signal<number | null>(null);
+  readonly plRequiresDraft = signal(true);
+  readonly closingError = signal<string | null>(null);
+  private readonly closingTpl = viewChild.required<TemplateRef<unknown>>('closingTpl');
+  closingModal: ModalRef | null = null;
+
+  /** « Novembre 2026 : objectif le 25/11/2026, clôture automatique dans la nuit suivant le 30/11/2026 ». */
+  closingExampleText(day: number | null, delay: number | null, inputDeadlineDay: number | null = null): string | null {
+    const now = new Date();
+    const ex = autoCloseExample(day, delay, now.getFullYear(), now.getMonth() + 1);
+    const lock = inputDeadlineDate(inputDeadlineDay, now.getFullYear(), now.getMonth() + 1);
+    if (!ex && !lock) return null;
+    const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(this.locale());
+    const month = now.toLocaleDateString(this.locale(), { month: 'long', year: 'numeric' });
+    const label = month.charAt(0).toUpperCase() + month.slice(1);
+    const lockText = lock ? this.t('PAYROLL.LEAVE_SETTINGS.INPUT_LOCK_AFTER', { date: fmt(lock) }) : null;
+    if (!ex) return `${label}${this.translate.currentLang() === 'en' ? ': ' : ' : '}${lockText}`;
+    const base = ex.autoClose
+      ? this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_EXAMPLE_AUTO', { month: label, target: fmt(ex.target), auto: fmt(ex.autoClose) })
+      : this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_EXAMPLE', { month: label, target: fmt(ex.target) });
+    return lockText ? `${base}, ${lockText}` : base;
+  }
+
+  openClosing(): void {
+    const s = this.settings();
+    this.closingDayDraft.set(s?.closingDay ?? null);
+    this.autoDelayDraft.set(s?.autoCloseDelayDays ?? null);
+    this.inputDeadlineDraft.set(s?.inputDeadlineDay ?? null);
+    this.plRequiresDraft.set(s?.plRequiresPayrollClosure !== false);
+    this.closingError.set(null);
+    this.closingModal = this.modal.open({
+      title: this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE'),
+      icon: 'event_available',
+      body: this.closingTpl(),
+      size: 'md',
+      closeOnBackdrop: false,
+    });
+  }
+
+  saveClosing(): void {
+    const id = this.paysId();
+    if (id == null || this.saving()) return;
+    this.saving.set(true);
+    this.closingError.set(null);
+    this.api.saveLeaveClosing(id, this.closingDayDraft(), this.autoDelayDraft(), this.inputDeadlineDraft(),
+        this.plRequiresDraft()).subscribe({
+      next: s => { this.saving.set(false); this.apply(s); this.closingModal?.close(); },
+      error: err => { this.saving.set(false); this.closingError.set(errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR')); },
     });
   }
 
