@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inje
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DataTableComponent, FormFieldComponent, ModalService, SearchToolbarComponent, SelectComponent,
-  type BadgeCell, type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
+  ActionMenuComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, ModalService, SearchToolbarComponent, SelectComponent,
+  type ActionMenuItem, type BadgeCell, type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
   type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type PaysDto } from '../../../core/payroll-api.service';
@@ -35,7 +35,7 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
-    AdminTableFooterComponent, ButtonComponent, DataTableComponent, FormFieldComponent, SearchToolbarComponent,
+    AdminTableFooterComponent, ActionMenuComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, SearchToolbarComponent,
     SelectComponent, ConfigHistoryComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, bouton vert « Ajouter » à
@@ -88,7 +88,16 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
       } @else {
         <div class="admin-table-scroll">
           <daf-data-table [columns]="columns()" [rows]="pager.rows()" [config]="tableConfig()"
-            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)" />
+            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)">
+            <!-- Actions de la ligne regroupées dans un menu (⋮) : Modifier, Activité, Fermer / Rouvrir. -->
+            <ng-template dafCell="actions" let-row>
+              <div class="flex justify-end">
+                <daf-action-menu [items]="row['_menu']"
+                  [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.ACTIONS' | translate) }"
+                  (itemClick)="onRowMenu(row['_source'], $event.id)" />
+              </div>
+            </ng-template>
+          </daf-data-table>
         </div>
         <app-admin-table-footer
           [total]="pager.total()" [page]="pager.current()" [totalPages]="pager.totalPages()"
@@ -98,12 +107,13 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
     </div>
 
     <ng-template #policyTpl>
-      <div class="policy-form">
+      <!-- Aucune valeur négative : « - », « + » et l'exposant « e » ne se tapent pas. -->
+      <div class="policy-form" (keydown)="blockSignKeys($event)">
         <div class="policy-form__grid">
           @if (isNew()) {
             <daf-select
               [options]="freePaysOptions()"
-              [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.PAYS' | translate), required: true, searchable: true, disabled: flagPaysId() != null, error: fieldError('paysId') }"
+              [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.PAYS' | translate), required: true, searchable: true, disabled: singlePaysId() != null, error: fieldError('paysId') }"
               [selected]="form().paysId ? ['' + form().paysId] : []"
               (selectedChange)="selectPays($event[0])" />
           }
@@ -150,6 +160,16 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
             [config]="{ label: ('PAYROLL.SALARY_ADVANCES.RULES.CONTRACT' | translate), required: true }"
             [selected]="[form().requireSignedContract ? 'required' : 'optional']"
             (selectedChange)="patch({ requireSignedContract: $event[0] !== 'optional' })" />
+          <daf-form-field
+            [value]="form().maxDeductionPct"
+            (valueChange)="patch({ maxDeductionPct: toNumber($event) })"
+            [options]="{
+              type: 'number', fullWidth: true, align: 'end',
+              suffixText: '%',
+              label: ('PAYROLL.SALARY_ADVANCES.RULES.MAX_DEDUCTION' | translate),
+              hint: ('PAYROLL.SALARY_ADVANCES.RULES.MAX_DEDUCTION_HINT' | translate),
+              error: fieldError('maxDeductionPct')
+            }" />
         </div>
         @if (error()) {
           <div class="admin-error-banner" role="alert">{{ error() }}</div>
@@ -173,6 +193,10 @@ const CURRENCIES = ['TND', 'EGP', 'EUR', 'USD'];
   styles: [ADMIN_SECTION_STYLES, `
     .policy-form { display: flex; flex-direction: column; gap: 20px; }
     .policy-form__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    /* Pas de flèches +/- sur les champs numériques de la pop-up. */
+    .policy-form ::ng-deep input[type='number']::-webkit-outer-spin-button,
+    .policy-form ::ng-deep input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .policy-form ::ng-deep input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
   `],
 })
 export class AdvanceRulesAdminComponent implements OnInit {
@@ -252,22 +276,30 @@ export class AdvanceRulesAdminComponent implements OnInit {
   }
 
   /**
-   * Pays des drapeaux de la barre latérale, passé par la page (`flagPaysId`) : le tableau ne
-   * montre que la règle de ce pays, et l'ajout se fait pour lui. `null` = tous les pays.
+   * Pays affichés, passés par la page (`listPaysIds`, même règle que « Jeux de paramètres ») :
+   * un ou plusieurs drapeaux → ces pays ; aucun (« Tous les pays ») → tous les pays du
+   * sélecteur ; sans droit de changer d'entité → la sienne. Vide = tous les pays.
    */
-  readonly flagPaysId = input<number | null>(null);
+  readonly paysIds = input<number[]>([]);
 
-  /** Règles du pays de la barre (toutes si aucun). */
-  readonly scopedPolicies = computed(() => {
-    const wanted = this.flagPaysId();
-    return wanted == null ? this.policies() : this.policies().filter(p => p.paysId === wanted);
+  /** Un seul pays affiché : l'ajout se fait pour lui (champ verrouillé). */
+  readonly singlePaysId = computed<number | null>(() => {
+    const ids = this.paysIds();
+    return ids.length === 1 ? ids[0] : null;
   });
 
-  /** Pays de paie actifs sans règle encore — les seuls proposés à l'ajout (celui de la barre). */
+  private inScope(paysId: number): boolean {
+    const ids = this.paysIds();
+    return !ids.length || ids.includes(paysId);
+  }
+
+  /** Règles des pays affichés (toutes si aucun). */
+  readonly scopedPolicies = computed(() => this.policies().filter(p => this.inScope(p.paysId)));
+
+  /** Pays de paie actifs affichés et sans règle encore — les seuls proposés à l'ajout. */
   readonly freePaysOptions = computed<SelectOption[]>(() => {
     const taken = new Set(this.policies().map(p => p.paysId));
-    const wanted = this.flagPaysId();
-    return this.payrollPays().filter(p => !taken.has(p.id) && (wanted == null || p.id === wanted)).map(p => ({ value: String(p.id), label: this.paysNames.name(p.id, p.frenchLabel), imageUrl: flagDataUri(p.isoCode) }));
+    return this.payrollPays().filter(p => !taken.has(p.id) && this.inScope(p.id)).map(p => ({ value: String(p.id), label: this.paysNames.name(p.id, p.frenchLabel), imageUrl: flagDataUri(p.isoCode) }));
   });
 
   readonly stateOptions = computed<SelectOption[]>(() => [
@@ -314,7 +346,10 @@ export class AdvanceRulesAdminComponent implements OnInit {
       sortAccessor: row => (row['_source'] as AdvancePolicy).minSeniorityMonths },
     { key: 'threshold', label: this.t('PAYROLL.SALARY_ADVANCES.RULES.THRESHOLD'), align: 'right', sortable: true,
       sortAccessor: row => (row['_source'] as AdvancePolicy).directorThreshold ?? Number.MAX_SAFE_INTEGER },
-    { key: 'state',     label: this.t('PAYROLL.SALARY_ADVANCES.RULES.STATE'), type: 'badge', sortable: true },
+    { key: 'maxDeduction', label: this.t('PAYROLL.SALARY_ADVANCES.RULES.MAX_DEDUCTION_COL'), align: 'right', sortable: true,
+      sortAccessor: row => (row['_source'] as AdvancePolicy).maxDeductionPct ?? Number.MAX_SAFE_INTEGER },
+    { key: 'state',    label: this.t('PAYROLL.SALARY_ADVANCES.RULES.STATE'), type: 'badge', sortable: true },
+    { key: 'actions',  label: '', type: 'custom', width: '4rem' },
   ]);
 
   readonly rows = computed<TableRow[]>(() => {
@@ -334,10 +369,14 @@ export class AdvanceRulesAdminComponent implements OnInit {
         threshold: p.directorThreshold != null
           ? `${new Intl.NumberFormat(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 3 }).format(p.directorThreshold)} ${p.currency}`
           : this.t('PAYROLL.SALARY_ADVANCES.RULES.NO_THRESHOLD'),
+        maxDeduction: p.maxDeductionPct != null
+          ? `${new Intl.NumberFormat(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2 }).format(p.maxDeductionPct)} %`
+          : this.t('PAYROLL.SALARY_ADVANCES.RULES.NO_LIMIT'),
         state: {
           label: this.t(p.isActive ? 'PAYROLL.SALARY_ADVANCES.RULES.OPEN' : 'PAYROLL.SALARY_ADVANCES.RULES.CLOSED'),
           options: { variant: p.isActive ? 'success' : 'neutral', size: 'sm', dot: true },
         } satisfies BadgeCell,
+        _menu: this.rowMenu(p),
         _source: p,
       }));
   });
@@ -357,35 +396,35 @@ export class AdvanceRulesAdminComponent implements OnInit {
     ...delegatedSort(untracked(this.pager.sort)),
     rowId: row => (row['_source'] as AdvancePolicy).paysId,
     emptyMessage: this.t('PAYROLL.SALARY_ADVANCES.EMPTY.RULES'),
-    actions: [
-      {
-        id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.SALARY_ADVANCES.RULES.EDIT'),
-        onClick: row => this.openPolicy(row['_source'] as AdvancePolicy),
-      },
-      {
-        id: 'history', icon: 'history', tooltip: this.t('PAYROLL.CONFIG_HISTORY.OPEN'),
-        onClick: row => this.openHistory(row['_source'] as AdvancePolicy),
-      },
-      // Fermer / rouvrir les avances en un clic (le « Désactiver » des sections RH).
-      {
-        id: 'close', icon: 'block', tooltip: this.t('PAYROLL.ADMIN_HOME.ADVANCE_CLOSE'),
-        hidden: row => !(row['_source'] as AdvancePolicy).isActive,
-        onClick: row => this.toggle(row['_source'] as AdvancePolicy),
-      },
-      {
-        id: 'reopen', icon: 'check_circle', tooltip: this.t('PAYROLL.ADMIN_HOME.ADVANCE_OPEN'),
-        hidden: row => (row['_source'] as AdvancePolicy).isActive,
-        onClick: row => this.toggle(row['_source'] as AdvancePolicy),
-      },
-    ],
   }));
+
+  /** Entrées du menu ⋮ d'une règle — Fermer (en rouge) ou Rouvrir selon l'état. */
+  private rowMenu(p: AdvancePolicy): ActionMenuItem[] {
+    return [
+      { id: 'edit', icon: 'edit', label: this.t('PAYROLL.SALARY_ADVANCES.RULES.EDIT') },
+      { id: 'history', icon: 'history', label: this.t('PAYROLL.CONFIG_HISTORY.OPEN') },
+      p.isActive
+        ? { id: 'close', icon: 'block', label: this.t('PAYROLL.ADMIN_HOME.ADVANCE_CLOSE'), variant: 'danger' }
+        : { id: 'reopen', icon: 'check_circle', label: this.t('PAYROLL.ADMIN_HOME.ADVANCE_OPEN') },
+    ];
+  }
+
+  onRowMenu(p: AdvancePolicy, id: string): void {
+    if (id === 'edit') this.openPolicy(p);
+    else if (id === 'history') this.openHistory(p);
+    else if (id === 'close' || id === 'reopen') this.toggle(p);
+  }
 
   openPolicy(p: AdvancePolicy | null): void {
     this.isNew.set(!p);
     this.form.set(p ? { ...p } : blankPolicy());
-    // Ajout : le pays est celui des drapeaux de la barre (champ verrouillé).
-    const wanted = this.flagPaysId();
-    if (!p && wanted != null) this.selectPays(String(wanted));
+    // Ajout : un seul pays affiché → ce pays (champ verrouillé) ; plusieurs → le seul pays
+    // encore libre s'il n'y en a qu'un, sinon au choix parmi les pays affichés sans règle.
+    if (!p) {
+      const free = this.freePaysOptions();
+      const preset = this.singlePaysId() ?? (free.length === 1 ? Number(free[0].value) : null);
+      if (preset != null) this.selectPays(String(preset));
+    }
     this.error.set(null);
     this.submitted.set(false);
     this.modalRef = this.modal.open({
@@ -412,11 +451,18 @@ export class AdvanceRulesAdminComponent implements OnInit {
     this.patch({ paysId: id, ...(devise ? { currency: devise } : {}) });
   }
 
-  /** Champ vide → null (erreur « obligatoire ») au lieu d'un 0 silencieux. */
+  /** Champ vide → null (erreur « obligatoire ») au lieu d'un 0 silencieux. Jamais négatif :
+   *  une valeur collée avec un « - » est remise en positif. */
   toNumber(value: unknown): number | null {
     if (value === '' || value == null) return null;
     const n = Number(value);
-    return isNaN(n) ? null : n;
+    return isNaN(n) ? null : Math.abs(n);
+  }
+
+  /** Champs numériques de la pop-up : bloque le signe et l'exposant à la frappe. */
+  blockSignKeys(event: KeyboardEvent): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target?.type === 'number' && ['-', '+', 'e', 'E'].includes(event.key)) event.preventDefault();
   }
 
   /** Mêmes bornes que le serveur (PolicyDto) : durée 1 à 24 mois, ancienneté ≥ 0. */
@@ -438,6 +484,11 @@ export class AdvanceRulesAdminComponent implements OnInit {
     // Optional: empty = no director step. When set, strictly positive (as the server's check).
     if (f.directorThreshold != null && !(f.directorThreshold > 0)) {
       e.directorThreshold = this.t('PAYROLL.ADMIN.ERR.MIN', { min: 0.001 });
+    }
+    // Facultatif : vide = pas de limite ; sinon 1 à 100 (comme le CHECK de V46).
+    if (f.maxDeductionPct != null) {
+      if (f.maxDeductionPct < 1) e.maxDeductionPct = this.t('PAYROLL.ADMIN.ERR.MIN', { min: 1 });
+      else if (f.maxDeductionPct > 100) e.maxDeductionPct = this.t('PAYROLL.ADMIN.ERR.MAX', { max: 100 });
     }
     return e;
   }
@@ -502,6 +553,6 @@ function seedSelect(applied: FilterResult, name: string): string[] {
 function blankPolicy(): PolicyForm {
   return {
     paysId: 0, currency: 'TND', maxInstallments: 3, minSeniorityMonths: 3, isActive: true,
-    directorThreshold: null, requireSignedContract: true,
+    directorThreshold: null, requireSignedContract: true, maxDeductionPct: 40,
   };
 }

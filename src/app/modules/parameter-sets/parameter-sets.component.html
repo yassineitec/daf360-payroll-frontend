@@ -95,12 +95,12 @@
 
     <!-- ══════════ Sections d'administration (composants autonomes, dossier admin/) ══════════ -->
     @case ('countries')     { <app-payroll-countries-admin /> }
-    @case ('engine-params') { <app-engine-params-admin [flagPaysId]="flagPaysId()" /> }
-    @case ('rubriques')     { <app-engine-rubriques-admin [flagPaysId]="flagPaysId()" /> }
-    @case ('benefits')      { <app-benefits-catalogue-admin [flagPaysId]="flagPaysId()" /> }
-    @case ('advance-rules') { <app-advance-rules-admin [flagPaysId]="flagPaysId()" /> }
-    @case ('leave-settings') { <app-leave-settings-admin [paysId]="listPaysId()" [paysLabel]="currentPays()" /> }
-    @case ('audit')         { <app-payroll-audit-admin [flagPaysId]="flagPaysId()" /> }
+    @case ('engine-params') { <app-engine-params-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
+    @case ('rubriques')     { <app-engine-rubriques-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
+    @case ('benefits')      { <app-benefits-catalogue-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
+    @case ('advance-rules') { <app-advance-rules-admin [paysIds]="advanceRulesPaysIds()" /> }
+    @case ('leave-settings') { <app-leave-settings-admin [paysId]="listPaysId()" [paysLabel]="currentPays()" [paysIds]="listPaysIds()" /> }
+    @case ('audit')         { <app-payroll-audit-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
     @case ('help-faq')      { <app-help-faq-admin /> }
 
     <!-- ══════════════════════════ Onglet "Nouveau jeu" ══════════════════════════ -->
@@ -120,7 +120,7 @@
             <daf-select
               [options]="payrollPaysOptions()"
               [selected]="newSetForm.get('paysId')!.value ? ['' + newSetForm.get('paysId')!.value] : []"
-              [config]="{ label: 'PAYROLL.ADMIN.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, searchable: true, fullWidth: true, required: true, disabled: !!flagPaysId(), error: newSetFieldError('paysId') }"
+              [config]="{ label: 'PAYROLL.ADMIN.PAYS' | translate, placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate, searchable: true, fullWidth: true, required: true, disabled: !canSwitchPays(), error: newSetFieldError('paysId') }"
               (selectedChange)="setNewSetValue('paysId', $event[0] ? +$event[0] : null)">
             </daf-select>
             <daf-form-field

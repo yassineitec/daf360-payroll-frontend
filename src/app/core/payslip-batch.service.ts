@@ -54,6 +54,8 @@ export interface SavedPayslipBatch {
   /** Lot qui l'a remplacé (même pays, même mois) ; null = lot en cours. */
   replacedById: number | null;
   replacedAt: string | null;
+  /** Date de la suppression logique ; null = lot non supprimé. */
+  deletedAt: string | null;
   result: PayslipBatchResult;
 }
 
@@ -92,9 +94,15 @@ export class PayslipBatchService {
     return this.http.post<SavedPayslipBatch>(this.payrollBase, body);
   }
 
-  /** Remet un lot remplacé en cours pour son pays et son mois (base payroll seulement). */
+  /** Lot remplacé : le remet en cours pour son pays et son mois. Lot supprimé : le remet là
+   *  où il était (en cours si le mois n'en a pas, sinon parmi les remplacés). Base payroll seulement. */
   restore(id: number | string): Observable<SavedPayslipBatch> {
     return this.http.post<SavedPayslipBatch>(`${this.payrollBase}/${id}/restore`, null);
+  }
+
+  /** Suppression logique d'un lot (gardé dans l'audit payroll, restaurable). SharePoint ne bouge pas. */
+  delete(id: number | string): Observable<SavedPayslipBatch> {
+    return this.http.delete<SavedPayslipBatch>(`${this.payrollBase}/${id}`);
   }
 
   processBatch(

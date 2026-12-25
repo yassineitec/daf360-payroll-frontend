@@ -17,6 +17,7 @@ import { PAYROLL_MANAGE_RUBRIQUES_PERMISSIONS } from '../../../core/payroll-nav'
 import { distinctSorted, pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
+import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import {
   AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent,
 } from './admin-section-kit';
@@ -55,6 +56,7 @@ const NONE = '__none__';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdminPaysPickerComponent,
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
@@ -68,6 +70,7 @@ const NONE = '__none__';
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.RUBRIQUES' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.RUBRIQUES.HINT' | translate">
+        <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="selectPays($event)" />
         <app-config-activity-button section="rubriques" [paysId]="paysId()" />
         @if (canManage() && paysId()) {
           <daf-button class="admin-desktop-only"
@@ -367,6 +370,8 @@ export class EngineRubriquesAdminComponent implements OnInit {
    * celui de l'utilisateur, sinon le seul pays proposé.
    */
   readonly flagPaysId = input<number | null>(null);
+  /** Pays affichés par la barre (`listPaysIds`) : plusieurs → sélecteur de pays dans l'en-tête. */
+  readonly paysIds = input<number[]>([]);
 
   private pickPays(list: PaysDto[]): PaysDto | null {
     const wanted = this.flagPaysId();

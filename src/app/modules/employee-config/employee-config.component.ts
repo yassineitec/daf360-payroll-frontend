@@ -41,6 +41,7 @@ import { NotificationService } from '../../core/notification.service';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { monthKey } from '../../core/currency.service';
+import { PayrollEngineService, type RunPayrollResponse } from '../../core/payroll-engine.service';
 import {
   PAYROLL_AUDIT_PERMISSIONS,
 } from '../../core/payroll-nav';
@@ -104,6 +105,7 @@ const GUIDE_STEPS: GuideStep[] = [
 export class EmployeeConfigComponent implements OnInit {
   private svc = inject(EmployeeConfigService);
   private payrollApi = inject(PayrollApiService);
+  private engine = inject(PayrollEngineService);
   private hrService = inject(HrProfileService);
   private translate = inject(TranslateService);
   /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
@@ -280,6 +282,7 @@ export class EmployeeConfigComponent implements OnInit {
           : null,
         options: { icon: 'account_balance_wallet', help: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_GROSS_HELP') },
       },
+      this.lastGrossTile(),
       {
         label: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_NET'),
         value: never ? empty : (this.moneyWhole(saved!.currentNetSalary, cur) ?? empty),
@@ -758,6 +761,9 @@ export class EmployeeConfigComponent implements OnInit {
 
   // ── Primes ─────────────────────────────────────────────────────────────
   readonly bonuses = signal<EmployeePayrollBonusDto[]>([]);
+  /** Dernier calcul de paie ENREGISTRÉ (GET /results/{id}, du plus récent au plus ancien) :
+   *  son brut = salaire de base + primes, indemnités, heures sup. − absences du mois. */
+  readonly lastResult = signal<RunPayrollResponse | null>(null);
   readonly bonusesLoading = signal(false);
   readonly addingBonus = signal(false);
   readonly newBonusAmount = signal<number | null>(null);
@@ -898,6 +904,19 @@ export class EmployeeConfigComponent implements OnInit {
     return Number.isFinite(n) ? n : null;
   }
 
+  /** Montants positifs uniquement : bloque « - », « + » et la notation « e » au clavier. */
+  blockNegativeKey(e: KeyboardEvent): void {
+    const el = e.target as HTMLInputElement | null;
+    if (el?.tagName !== 'INPUT' || el.type !== 'number') return;
+    if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+  }
+
+  /** Comme toNumber, mais un montant négatif (collé) est ramené à sa valeur absolue. */
+  toAmount(v: string | number | null | undefined): number | null {
+    const n = this.toNumber(v);
+    return n == null ? null : Math.abs(n);
+  }
+
   // ── Chargement ─────────────────────────────────────────────────────────
   ngOnInit(): void {
     this.payrollApi.listPays().subscribe(pays => this.paysList.set(pays));
@@ -939,6 +958,32 @@ export class EmployeeConfigComponent implements OnInit {
     });
     this.loadBonuses(userId);
     this.loadHistory(userId);
+    this.loadLastResult(userId);
+  }
+
+  /** Sans droit de lecture des résultats ou en erreur : la carte reste à « — ». */
+  private loadLastResult(userId: number): void {
+    this.engine.getResults(userId).subscribe({
+      next: list => this.lastResult.set(list[0] ?? null),
+      error: () => this.lastResult.set(null),
+    });
+  }
+
+  /** Carte « Salaire brut » : brut du dernier bulletin calculé, au taux de son mois. */
+  private lastGrossTile(): { label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions } {
+    const r = this.lastResult();
+    const gross = r ? (r.aggregateGross ?? r.strate1) : null;
+    const paysId = r?.paysId ?? this.savedConfig()?.paysId;
+    const cur = EmployeeConfigComponent.realCurrencyFor(paysId, this.paysList().find(p => p.id === paysId)?.devise ?? '');
+    const value = r && gross != null ? this.money(gross, cur, monthKey(r.periodYear, r.periodMonth)) : null;
+    return {
+      label: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS'),
+      value: value ?? '—',
+      delta: r && value
+        ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_SUB', { month: `${this.monthLabel(r.periodMonth)} ${r.periodYear}` }), direction: 'neutral' }
+        : null,
+      options: { icon: 'receipt_long', help: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_HELP') },
+    };
   }
 
   private loadBonuses(userId: number): void {

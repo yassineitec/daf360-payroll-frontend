@@ -302,17 +302,17 @@
   
               <!-- 2. Salaire — brut ou net se saisit, l'autre est calculé automatiquement par le
                    serveur : plus de brut et de net qui ne correspondent pas. -->
-              <div class="ec-block" data-guide="ec-detail-salary">
+              <div class="ec-block" data-guide="ec-detail-salary" (keydown)="blockNegativeKey($event)">
                 <daf-section-title [title]="'PAYROLL.EMPLOYEE_CONFIG.SALARY_SECTION' | translate" />
                 <div class="field-row">
                   <div class="flex-1 min-w-0">
                     <daf-form-field
                       [options]="{
-                        label: 'PAYROLL.EMPLOYEE_CONFIG.GROSS_SALARY' | translate, type: 'number', align: 'end', suffixText: currentCurrency(), placeholder: '0.00', fullWidth: true,
+                        label: 'PAYROLL.EMPLOYEE_CONFIG.GROSS_SALARY_FORM' | translate, type: 'number', align: 'end', suffixText: currentCurrency(), placeholder: '0.00', fullWidth: true,
                         hint: calculatingGross() ? ('PAYROLL.EMPLOYEE_CONFIG.GROSS_CALCULATING' | translate) : ''
                       }"
                       [value]="cfg.currentGrossSalary"
-                      (valueChange)="onGrossSalaryChange(toNumber($event))">
+                      (valueChange)="onGrossSalaryChange(toAmount($event))">
                     </daf-form-field>
                     <daf-select
                       class="mt-2 block"
@@ -332,7 +332,7 @@
                       hint: calculatingNet() ? ('PAYROLL.EMPLOYEE_CONFIG.NET_CALCULATING' | translate) : netHint()
                     }"
                     [value]="netInCurrentCurrency()"
-                    (valueChange)="onNetSalaryChange(toNumber($event))">
+                    (valueChange)="onNetSalaryChange(toAmount($event))">
                   </daf-form-field>
                 </div>
                 @if (cfg.inputCurrency && cfg.inputAmountOriginal != null) {
@@ -432,10 +432,10 @@
       </daf-form-field>
     </div>
     <div class="field-row">
-      <daf-form-field
+      <daf-form-field (keydown)="blockNegativeKey($event)"
         [options]="{ label: 'PAYROLL.EMPLOYEE_CONFIG.BONUS_AMOUNT' | translate, type: 'number', align: 'end', required: true, fullWidth: true, placeholder: '0.00', suffixText: newBonusCurrency(), error: bonusErrors().amount }"
         [value]="newBonusAmount()"
-        (valueChange)="newBonusAmount.set(toNumber($event))">
+        (valueChange)="newBonusAmount.set(toAmount($event))">
       </daf-form-field>
       <daf-select
         [options]="currencyOptions()"

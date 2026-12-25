@@ -45,14 +45,24 @@
 
       <!-- ── À verser ─────────────────────────────────────────────────────── -->
       @case ('payout') {
-        <p class="text-body-sm text-on-surface-variant">{{ 'PAYROLL.SALARY_ADVANCES.PAYOUT.HINT' | translate }}</p>
+        <p class="text-body-sm text-on-surface-variant m-0">{{ 'PAYROLL.SALARY_ADVANCES.PAYOUT.HINT' | translate }}</p>
         <daf-search-toolbar
           [placeholder]="'PAYROLL.SALARY_ADVANCES.SEARCH' | translate"
           [value]="search()" [debounce]="200" (valueChange)="search.set($event)"
           [filterFields]="filterFields().payout"
           [filterConfig]="filterConfigs().payout"
           (filterApply)="onFilter('payout', $event)"
-          [table]="payoutTable" />
+          [table]="payoutTable">
+          <!-- Bouton Excel des pages finance, à gauche de « Filtres ». Exporte la période du filtre
+               « Période de remboursement » (sinon le mois en cours) : collaborateur, matricule,
+               remboursements de la période, lignes affichées seulement. -->
+          <app-excel-export-button
+            appearance="office"
+            [title]="(payoutExportIds().length ? 'PAYROLL.SALARY_ADVANCES.PAYOUT.EXPORT_HINT' : 'PAYROLL.SALARY_ADVANCES.PAYOUT.EXPORT_EMPTY') | translate:{ month: payoutPeriodLabel() }"
+            [disabled]="!payoutExportIds().length"
+            [loading]="exportingPayout()"
+            (pressed)="exportPayout()" />
+        </daf-search-toolbar>
         <daf-data-table #payoutTable [columns]="payoutColumns()" [rows]="payoutRows()" [config]="payoutConfig()">
           <ng-template dafCell="_actions" let-row>
             <div class="flex items-center justify-end gap-2">
@@ -151,7 +161,15 @@
           [filterFields]="filterFields().deductions"
           [filterConfig]="filterConfigs().deductions"
           (filterApply)="onFilter('deductions', $event)"
-          [table]="deductionTable" />
+          [table]="deductionTable">
+          <!-- Excel des retenues affichées du mois (recherche + filtres), comme en finance. -->
+          <app-excel-export-button
+            appearance="office"
+            [title]="(deductionRows().length ? 'PAYROLL.SALARY_ADVANCES.XLSX.DEDUCTIONS_HINT' : 'PAYROLL.SALARY_ADVANCES.XLSX.EMPTY') | translate:{ month: monthName(month()) }"
+            [disabled]="!deductionRows().length"
+            [loading]="exportingXlsx() === 'deductions'"
+            (pressed)="exportDeductionsXlsx()" />
+        </daf-search-toolbar>
         <daf-data-table #deductionTable [columns]="deductionColumns()" [rows]="deductionRows()" [config]="deductionConfig()">
           <ng-template dafCell="_actions" let-row>
             @if (row['_source'].status === 'PLANNED') {
@@ -179,7 +197,15 @@
           [filterFields]="filterFields().followup"
           [filterConfig]="filterConfigs().followup"
           (filterApply)="onFilter('followup', $event)"
-          [table]="followupTable" />
+          [table]="followupTable">
+          <!-- Excel des avances affichées (recherche + filtres), comme en finance. -->
+          <app-excel-export-button
+            appearance="office"
+            [title]="(followupRows().length ? 'PAYROLL.SALARY_ADVANCES.XLSX.FOLLOWUP_HINT' : 'PAYROLL.SALARY_ADVANCES.XLSX.EMPTY') | translate"
+            [disabled]="!followupRows().length"
+            [loading]="exportingXlsx() === 'followup'"
+            (pressed)="exportFollowupXlsx()" />
+        </daf-search-toolbar>
         <daf-data-table #followupTable [columns]="followupColumns()" [rows]="followupRows()" [config]="followupConfig()">
           <ng-template dafCell="_actions" let-row>
             <div class="flex items-center justify-end">
@@ -213,48 +239,64 @@
       [tabsLabel]="'PAYROLL.SALARY_ADVANCES.HISTORY.TABS_LABEL' | translate" />
 
     @if (detailTab() === 'detail') {
-    <div class="mt-4 flex flex-col gap-4 text-sm">
-      <div class="flex flex-col gap-1.5">
-        <div class="flex justify-between gap-4">
-          <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.STATUS' | translate }}</span>
-          <span class="font-medium text-on-surface">{{ ('PAYROLL.SALARY_ADVANCES.STATUS.' + a.status) | translate }}</span>
+    <div class="mt-5 flex flex-col gap-5 text-sm">
+
+      <!-- En-tête : statut + 3 chiffres clés. -->
+      <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/60 bg-surface-container-low p-4">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold uppercase tracking-wide text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.SUMMARY' | translate }}</span>
+          <daf-badge [label]="('PAYROLL.SALARY_ADVANCES.STATUS.' + a.status) | translate"
+                     [options]="{ variant: advanceVariant(a.status), size: 'sm', dot: true, pill: true }" />
         </div>
-        <div class="flex justify-between gap-4">
-          <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.TERMS' | translate }}</span>
-          <span class="text-right font-medium text-on-surface">
-            {{ 'PAYROLL.SALARY_ADVANCES.TERMS' | translate:{ monthly: money(a.monthlyAmount, a.currency, a.firstDeductionMonth), count: a.installments, month: monthName(a.firstDeductionMonth) } }}
-          </span>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-xs text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.GRANTED' | translate }}</span>
+            <span class="text-lg font-semibold text-on-surface">{{ money(a.amount, a.currency, advanceMonth(a)) }}</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="text-xs text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.MONTHLY' | translate }}</span>
+            <span class="text-lg font-semibold text-on-surface">{{ money(a.monthlyAmount, a.currency, a.firstDeductionMonth) }}</span>
+            <span class="text-xs text-on-surface-variant">
+              {{ 'PAYROLL.SALARY_ADVANCES.N_MONTHS' | translate:{ count: a.installments } }}
+              @if (a.firstDeductionMonth) { · {{ 'PAYROLL.SALARY_ADVANCES.DETAIL.FROM' | translate:{ month: monthName(a.firstDeductionMonth) } }} }
+            </span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="text-xs text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.OUTSTANDING' | translate }}</span>
+            <span class="text-lg font-semibold text-primary">{{ a.outstandingAmount !== null ? outstandingMoney(a) : money(a.amount, a.currency, advanceMonth(a)) }}</span>
+          </div>
         </div>
-        <div class="flex justify-between gap-4">
-          <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.REQUESTED' | translate }}</span>
-          <span class="text-right font-medium text-on-surface">
+      </div>
+
+      <!-- Demande et décision. -->
+      <section class="flex flex-col gap-2">
+        <h4 class="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-outline">
+          <span class="material-symbols-outlined text-[18px] text-primary">fact_check</span>
+          {{ 'PAYROLL.SALARY_ADVANCES.DETAIL.SECTION_DECISION' | translate }}
+        </h4>
+        <dl class="m-0 grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-2 rounded-xl border border-outline-variant/60 px-4 py-3">
+          <dt class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.REQUESTED' | translate }}</dt>
+          <dd class="m-0 text-right font-medium text-on-surface">
             {{ money(a.requestedAmount, a.currency, advanceMonth(a)) }} · {{ 'PAYROLL.SALARY_ADVANCES.N_MONTHS' | translate:{ count: a.requestedInstallments } }}
             @if (a.requestedAvailabilityDate) { · {{ a.requestedAvailabilityDate }} }
-          </span>
-        </div>
-        @if (a.effectiveDate) {
-          <div class="flex justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.EFFECTIVE_DATE' | translate }}</span>
-            <span class="font-medium text-on-surface">{{ a.effectiveDate }}</span>
-          </div>
-        }
-        @if (a.directorDecidedByName) {
-          <div class="flex justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.DIRECTOR' | translate }}</span>
-            <span class="font-medium text-on-surface">{{ a.directorDecidedByName }}</span>
-          </div>
-        }
-        @if (a.financeDecidedByName) {
-          <div class="flex justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.DECIDED_BY' | translate }}</span>
-            <span class="font-medium text-on-surface">{{ a.financeDecidedByName }}</span>
-          </div>
-        }
-        @if (a.contractStatus) {
-          <div class="flex items-center justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.CONTRACT' | translate }}</span>
-            <span class="flex flex-wrap items-center justify-end gap-2">
-              <span class="font-medium text-on-surface">{{ ('PAYROLL.SALARY_ADVANCES.CONTRACT.' + a.contractStatus) | translate }}</span>
+          </dd>
+          @if (a.effectiveDate) {
+            <dt class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.EFFECTIVE_DATE' | translate }}</dt>
+            <dd class="m-0 text-right font-medium text-on-surface">{{ a.effectiveDate }}</dd>
+          }
+          @if (a.directorDecidedByName) {
+            <dt class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.DIRECTOR' | translate }}</dt>
+            <dd class="m-0 text-right font-medium text-on-surface">{{ a.directorDecidedByName }}</dd>
+          }
+          @if (a.financeDecidedByName) {
+            <dt class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.DECIDED_BY' | translate }}</dt>
+            <dd class="m-0 text-right font-medium text-on-surface">{{ a.financeDecidedByName }}</dd>
+          }
+          @if (a.contractStatus) {
+            <dt class="self-center text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.CONTRACT' | translate }}</dt>
+            <dd class="m-0 flex flex-wrap items-center justify-end gap-2">
+              <daf-badge [label]="('PAYROLL.SALARY_ADVANCES.CONTRACT.' + a.contractStatus) | translate"
+                         [options]="{ variant: a.contractStatus === 'SIGNED' ? 'success' : 'warning', size: 'sm', dot: true }" />
               @if (a.contractAvailable) {
                 <daf-button
                   [options]="{ variant: 'ghost', size: 'sm', iconStart: 'description', label: ('PAYROLL.SALARY_ADVANCES.CONTRACT.GENERATED' | translate) }"
@@ -265,41 +307,59 @@
                   [options]="{ variant: 'ghost', size: 'sm', iconStart: 'verified', label: ('PAYROLL.SALARY_ADVANCES.CONTRACT.SIGNED_COPY' | translate) }"
                   (onClick)="openContract(a, true)" />
               }
-            </span>
-          </div>
-        }
-        @if (a.disbursedOn) {
-          <div class="flex justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.PAID' | translate }}</span>
-            <span class="text-right font-medium text-on-surface">
+            </dd>
+          }
+          @if (a.disbursedOn) {
+            <dt class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.PAID' | translate }}</dt>
+            <dd class="m-0 text-right font-medium text-on-surface">
               {{ a.disbursedOn }} · {{ ('PAYROLL.SALARY_ADVANCES.METHOD.' + a.disbursementMethod) | translate }}
               @if (a.disbursementReference) { · {{ a.disbursementReference }} }
-            </span>
-          </div>
-        }
-        @if (a.outstandingAmount !== null) {
-          <div class="flex justify-between gap-4">
-            <span class="text-outline">{{ 'PAYROLL.SALARY_ADVANCES.COL.OUTSTANDING' | translate }}</span>
-            <span class="font-semibold text-on-surface">{{ outstandingMoney(a) }}</span>
-          </div>
-        }
-      </div>
-      @if (a.reason) {
-        <p class="whitespace-pre-line rounded-lg bg-surface-container-low px-3 py-2 text-on-surface">{{ a.reason }}</p>
-      }
-      @if (a.schedule.length) {
-        <ul class="flex flex-col gap-1 rounded-lg bg-surface-container-low px-3 py-2 text-xs">
-          @for (line of a.schedule; track line.id) {
-            <li class="flex justify-between gap-3">
-              <span class="text-on-surface">{{ monthName(line.dueMonth) }}</span>
-              <span class="text-on-surface-variant">
-                {{ money(line.amount, a.currency, line.dueMonth) }} · {{ ('PAYROLL.SALARY_ADVANCES.INSTALLMENT.' + line.status) | translate }}
-              </span>
-            </li>
+            </dd>
           }
-        </ul>
+        </dl>
+      </section>
+
+      <!-- Motif de la demande. -->
+      @if (a.reason) {
+        <section class="flex flex-col gap-2">
+          <h4 class="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-outline">
+            <span class="material-symbols-outlined text-[18px] text-primary">notes</span>
+            {{ 'PAYROLL.SALARY_ADVANCES.DETAIL.REASON' | translate }}
+          </h4>
+          <p class="m-0 whitespace-pre-line rounded-xl border-l-4 border-primary/60 bg-surface-container-low px-4 py-3 text-on-surface">{{ a.reason }}</p>
+        </section>
       }
 
+      <!-- Échéancier : progression + une ligne par mois. -->
+      @if (a.schedule.length) {
+        <section class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-3">
+            <h4 class="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-outline">
+              <span class="material-symbols-outlined text-[18px] text-primary">event_repeat</span>
+              {{ 'PAYROLL.SALARY_ADVANCES.DETAIL.SCHEDULE' | translate }}
+            </h4>
+            @if (scheduleProgress(a); as p) {
+              <span class="text-xs text-on-surface-variant">{{ 'PAYROLL.SALARY_ADVANCES.DETAIL.PROGRESS' | translate:{ done: p.done, total: p.total } }}</span>
+            }
+          </div>
+          @if (scheduleProgress(a); as p) {
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+              <div class="h-full rounded-full bg-primary transition-all" [style.width.%]="p.pct"></div>
+            </div>
+          }
+          <ul class="m-0 flex list-none flex-col overflow-hidden rounded-xl border border-outline-variant/60 p-0">
+            @for (line of a.schedule; track line.id; let last = $last) {
+              <li class="flex items-center gap-3 px-4 py-2.5" [class.border-b]="!last" [class.border-outline-variant]="!last">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{{ line.seq }}</span>
+                <span class="flex-1 capitalize text-on-surface">{{ monthName(line.dueMonth) }}</span>
+                <span class="font-medium text-on-surface">{{ money(line.amount, a.currency, line.dueMonth) }}</span>
+                <daf-badge [label]="('PAYROLL.SALARY_ADVANCES.INSTALLMENT.' + line.status) | translate"
+                           [options]="{ variant: installmentVariant(line.status), size: 'sm', dot: true }" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
     </div>
     }
 

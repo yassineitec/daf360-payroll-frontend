@@ -55,7 +55,7 @@ import { flagDataUri } from '../../shared/country-flags';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { monthKey } from '../../core/currency.service';
-import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, isReplaced, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
+import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, canDeleteBatch, isDeleted, isReplaced, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 
@@ -299,6 +299,8 @@ export class PayslipBatchComponent implements OnInit {
         { key: this.t(`${R}PROCESSED`), value: fmt(e.processedAt, 'short') },
         ...(isReplaced(e) && e.replacedAt
           ? [{ key: this.t(`${R}REPLACED_AT`), value: fmt(e.replacedAt, 'short') }] : []),
+        ...(isDeleted(e) && e.deletedAt
+          ? [{ key: this.t(`${R}DELETED_AT`), value: fmt(e.deletedAt, 'short') }] : []),
       ] },
       { id: 'result', title: this.t(`${R}BLOCK_RESULT`), rows: [
         { key: this.t(`${R}RATE`), value: `${pct} %` },
@@ -318,6 +320,10 @@ export class PayslipBatchComponent implements OnInit {
     const r = this.result();
     if (!r) return [];
     const e = this.entry();
+    if (e && isDeleted(e)) {
+      return [{ label: this.t('PAYROLL.PAYSLIPS.REPORT.DELETED_BADGE', { date: this.formatDate(e.deletedAt) }),
+                variant: 'danger', size: 'sm', dot: true }];
+    }
     if (e && isReplaced(e)) {
       return [{ label: this.t('PAYROLL.PAYSLIPS.REPORT.REPLACED_BADGE', { date: this.formatDate(e.replacedAt) }),
                 variant: 'neutral', size: 'sm', dot: true }];
@@ -579,9 +585,13 @@ export class PayslipBatchComponent implements OnInit {
     });
   }
 
-  // ── Lot remplacé : restauration ──────────────────────────────────────────
-  readonly isReplacedEntry = computed(() => { const e = this.entry(); return !!e && isReplaced(e); });
+  // ── Lot remplacé ou supprimé : restauration ; suppression logique ─────────
+  /** Lot remplacé ou supprimé : « Restaurer » est proposé. */
+  readonly canRestore = computed(() => { const e = this.entry(); return !!e && (isReplaced(e) || isDeleted(e)); });
+  /** Lot enregistré en base et pas encore supprimé : « Supprimer » est proposé. */
+  readonly canDelete = computed(() => { const e = this.entry(); return !!e && canDeleteBatch(e); });
   readonly restoring = signal(false);
+  readonly deleting = signal(false);
 
   private formatDate(iso: string | null | undefined): string {
     return iso
@@ -590,13 +600,14 @@ export class PayslipBatchComponent implements OnInit {
   }
 
   /**
-   * Remet ce lot en cours pour son pays et son mois ; le lot en cours passe en remplacé.
-   * Base payroll seulement : les fiches dans SharePoint restent celles du dernier envoi —
-   * la pop-up le dit, et conseille de redistribuer le PDF pour les remettre aussi.
+   * Lot remplacé : le remet en cours pour son pays et son mois ; le lot en cours passe en
+   * remplacé. Lot supprimé : le remet là où il était (en cours si le mois n'en a plus, sinon
+   * parmi les remplacés). Base payroll seulement : les fiches dans SharePoint restent celles
+   * du dernier envoi — la pop-up le dit, et conseille de redistribuer le PDF.
    */
   confirmRestore(): void {
     const e = this.entry();
-    if (!e || !isReplaced(e) || this.restoring()) return;
+    if (!e || !this.canRestore() || this.restoring()) return;
     const R = 'PAYROLL.PAYSLIPS.RESTORE.';
     const period = `${this.periodLabel(e.periodYear, e.periodMonth)} – ${this.paysNames.name(e.paysId, e.paysLabel || e.paysIso)}`;
     this.modalService.open({
@@ -607,13 +618,51 @@ export class PayslipBatchComponent implements OnInit {
       title: this.t(`${R}TITLE`),
       icon: 'restore',
       size: 'sm',
-      body: [this.t(`${R}BODY`, { period, file: e.fileName, date: this.formatDate(e.processedAt) }),
+      body: [this.t(isDeleted(e) ? `${R}BODY_DELETED` : `${R}BODY`, { period, file: e.fileName, date: this.formatDate(e.processedAt) }),
              this.t(`${R}SHAREPOINT`)].join(' '),
       buttons: [
         { label: this.t('PAYROLL.PAYSLIPS.CONFIRM.CANCEL'), variant: 'secondary', action: ref => ref.close() },
         { label: this.t(`${R}OK`), variant: 'primary', icon: 'restore',
           action: ref => { ref.close(); this.restore(e.id); } },
       ],
+    });
+  }
+
+  /** Suppression logique : le lot reste dans l'audit payroll et peut être restauré. */
+  confirmDelete(): void {
+    const e = this.entry();
+    if (!e || !this.canDelete() || this.deleting()) return;
+    const D = 'PAYROLL.PAYSLIPS.DELETE.';
+    const period = `${this.periodLabel(e.periodYear, e.periodMonth)} – ${this.paysNames.name(e.paysId, e.paysLabel || e.paysIso)}`;
+    this.modalService.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      title: this.t(`${D}TITLE`),
+      icon: 'delete',
+      size: 'sm',
+      body: [this.t(isReplaced(e) ? `${D}BODY_REPLACED` : `${D}BODY`, { period, file: e.fileName, date: this.formatDate(e.processedAt) }),
+             this.t(`${D}SHAREPOINT`)].join(' '),
+      buttons: [
+        { label: this.t('PAYROLL.PAYSLIPS.CONFIRM.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: this.t(`${D}OK`), variant: 'primary', icon: 'delete',
+          action: ref => { ref.close(); this.remove(e.id); } },
+      ],
+    });
+  }
+
+  private remove(id: string): void {
+    this.deleting.set(true);
+    this.store.delete(id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.notification.success(this.t('PAYROLL.PAYSLIPS.DELETE.DONE'));
+      },
+      error: err => {
+        this.deleting.set(false);
+        this.notification.error(this.extractErrorMessage(err));
+      },
     });
   }
 

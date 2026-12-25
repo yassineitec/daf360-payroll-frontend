@@ -120,6 +120,8 @@ export interface AdvancePolicy {
   directorThreshold: number | null;
   /** Payout blocked until the signed contract is archived. */
   requireSignedContract: boolean;
+  /** Retenues d'avance d'un mois : au plus ce % du net (1 à 100). Null = pas de limite (V46). */
+  maxDeductionPct: number | null;
   updatedAt?: string | null;
 }
 
@@ -146,6 +148,15 @@ export class SalaryAdvancesService {
     return this.http.get<SalaryAdvance[]>(`${this.base}/to-disburse`);
   }
 
+  /** « À verser » en CSV pour un mois : collaborateur, matricule, remboursement prévu ce mois.
+   *  `ids` = avances affichées (recherche et filtres appliqués). */
+  /** Excel des avances à verser, remboursements de `from` à `to` (mois « 2026-12 », inclus). */
+  exportToDisburse(from: string, to: string, ids: number[]): Observable<Blob> {
+    let params = new HttpParams().set('from', from).set('to', to);
+    if (ids.length) params = params.set('ids', ids.join(','));
+    return this.http.get(`${this.base}/to-disburse/export`, { params, responseType: 'blob' });
+  }
+
   get(id: number): Observable<SalaryAdvance> {
     return this.http.get<SalaryAdvance>(`${this.base}/${id}`);
   }
@@ -163,6 +174,14 @@ export class SalaryAdvancesService {
 
   deductions(month: string): Observable<DeductionRow[]> {
     return this.http.get<DeductionRow[]>(`${this.base}/deductions`, { params: new HttpParams().set('month', month) });
+  }
+
+  /**
+   * Excel « ce que l'écran montre » (onglets Retenues et Suivi) : en-têtes et lignes déjà
+   * filtrées et libellées ; `decimalColumns` = colonnes montant (nombres à 3 décimales).
+   */
+  exportTable(body: { fileName: string; sheetName: string; headers: string[]; rows: (string | number | null)[][]; decimalColumns: number[] }): Observable<Blob> {
+    return this.http.post(`${this.base}/export.xlsx`, body, { responseType: 'blob' });
   }
 
   exportDeductions(month: string): Observable<Blob> {

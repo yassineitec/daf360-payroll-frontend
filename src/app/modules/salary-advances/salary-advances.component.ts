@@ -26,6 +26,7 @@ import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 
@@ -80,7 +81,7 @@ const MAX_MONTHS_AHEAD = 3;
   imports: [
     PageComponent, PageHeaderComponent, MetricCardComponent, TabsComponent, SearchToolbarComponent,
     SelectComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ButtonComponent, AccordionCardComponent,
-    StatusBadgeComponent, PageGuideComponent, HistoryTableComponent,
+    StatusBadgeComponent, PageGuideComponent, HistoryTableComponent, ExcelExportButtonComponent,
     TranslatePipe,
   ],
   templateUrl: './salary-advances.component.html',
@@ -298,6 +299,8 @@ export class SalaryAdvancesComponent implements OnInit {
           options: distinct(toPay.map(a => (a.firstDeductionMonth ?? '').slice(0, 7)).filter(m => !!m))
             .map(m => ({ value: m, label: this.monthName(m) })),
         },
+        // Période de remboursement au calendrier : la colonne « Remboursement » et l'export la suivent.
+        { name: 'repayPeriod', label: t('PAYROLL.SALARY_ADVANCES.FILTER.REPAY_MONTH'), type: 'daterange' },
         { name: 'approved', label: t('PAYROLL.SALARY_ADVANCES.FILTER.APPROVED'), type: 'daterange' },
         months('installments', 'PAYROLL.SALARY_ADVANCES.FILTER.INSTALLMENTS', toPay.map(a => a.installments)),
         names('decidedBy', 'PAYROLL.SALARY_ADVANCES.FILTER.DECIDED_BY', toPay.map(a => a.financeDecidedByName)),
@@ -442,7 +445,16 @@ export class SalaryAdvancesComponent implements OnInit {
 
   readonly payoutColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
-    return this.advanceColumns(SalaryAdvancesComponent.ACTIONS_WIDTH.payout);
+    const cols = this.advanceColumns(SalaryAdvancesComponent.ACTIONS_WIDTH.payout);
+    // « Remboursement <période> » : les échéances de la période du filtre (sinon du mois en
+    // cours), juste avant le montant — les mêmes valeurs que l'export.
+    const at = cols.findIndex(c => c.key === 'amount');
+    cols.splice(at, 0, {
+      key: 'repayment', align: 'right', sortable: true,
+      label: this.translate.instant('PAYROLL.SALARY_ADVANCES.COL.MONTH_REPAYMENT', { month: this.payoutPeriodLabel() }),
+      sortAccessor: row => this.repaymentIn(row['_source'] as SalaryAdvance) ?? -1,
+    });
+    return cols;
   });
   readonly followupColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -456,16 +468,30 @@ export class SalaryAdvancesComponent implements OnInit {
     const installments = this.pick('payout', 'installments');
     const decidedBy = this.pick('payout', 'decidedBy');
     const [reqFrom, reqTo] = this.range('payout', 'requested');
+    const periodSet = this.range('payout', 'repayPeriod')[0] != null;
     return this.toPay()
       .filter(a => this.matches(a.employeeName)
         && (!currency || a.currency === currency)
         && (!firstMonth || (a.firstDeductionMonth ?? '').startsWith(firstMonth))
+        && (!periodSet || this.repaymentIn(a) != null)
         && inRange(a.financeDecidedAt, from, to)
         && (!installments || String(a.installments) === installments)
         && (!decidedBy || a.financeDecidedByName === decidedBy)
         && inRange(a.createdAt, reqFrom, reqTo))
-      .map(a => this.advanceRow(a));
+      .map(a => ({ ...this.advanceRow(a), repayment: this.repaymentCell(a) }));
   });
+
+  /**
+   * « 400 TND · 1/3 » pour une échéance dans la période, « 800 TND · 1-2/3 » pour plusieurs
+   * (somme), « — » si l'échéancier n'a rien sur la période.
+   */
+  private repaymentCell(a: SalaryAdvance): string {
+    const lines = this.linesInPeriod(a);
+    if (!lines.length) return '—';
+    const total = lines.reduce((s, l) => s + l.amount, 0);
+    const seqs = lines.length === 1 ? `${lines[0].seq}` : `${lines[0].seq}-${lines[lines.length - 1].seq}`;
+    return `${this.money(total, a.currency, lines[0].dueMonth)} · ${seqs}/${a.installments}`;
+  }
 
   readonly followupRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
@@ -617,6 +643,17 @@ export class SalaryAdvancesComponent implements OnInit {
    * The payout waits for the signed debt contract where the country requires it (V39) — the
    * server refuses it too; the button says why instead of failing on click.
    */
+  // ── Pop-up de détail ─────────────────────────────────────────────────────
+  advanceVariant(status: AdvanceStatus): BadgeVariant { return ADVANCE_VARIANT[status] ?? 'neutral'; }
+  installmentVariant(status: InstallmentStatus): BadgeVariant { return INSTALLMENT_VARIANT[status] ?? 'neutral'; }
+
+  /** Avancement de l'échéancier : lignes réglées (retenues ou abandonnées) sur le total. */
+  scheduleProgress(a: SalaryAdvance): { done: number; total: number; pct: number } {
+    const total = a.schedule.length;
+    const done = a.schedule.filter(l => l.status === 'DEDUCTED' || l.status === 'WAIVED').length;
+    return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
   payoutBlocked(a: SalaryAdvance): boolean {
     return a.requireSignedContract && a.contractStatus !== 'SIGNED';
   }
@@ -680,6 +717,114 @@ export class SalaryAdvancesComponent implements OnInit {
   onMethodChange(values: string[]): void {
     const v = values[0] as DisbursementMethod | undefined;
     if (v && DISBURSEMENT_METHODS.includes(v)) this.method.set(v);
+  }
+
+  // ── Export « À verser » sur une période ──────────────────────────────────
+  readonly exportingPayout = signal(false);
+  /**
+   * Période exportée, en mois (« 2026-12 ») : celle du filtre « Période de remboursement »
+   * (calendrier — décembre choisi → décembre exporté), sinon le mois en cours.
+   */
+  readonly payoutPeriod = computed<{ from: string; to: string }>(() => {
+    const [from, to] = this.range('payout', 'repayPeriod');
+    if (!from) return { from: this.currentMonth, to: this.currentMonth };
+    return { from: from.slice(0, 7), to: (to ?? from).slice(0, 7) };
+  });
+  /** « décembre 2026 », ou « novembre 2026 – janvier 2027 » sur plusieurs mois. */
+  readonly payoutPeriodLabel = computed(() => {
+    const { from, to } = this.payoutPeriod();
+    return from === to ? this.monthName(from) : `${this.monthName(from)} – ${this.monthName(to)}`;
+  });
+  /** Avances affichées (recherche + filtres) qui ont un remboursement dans la période. */
+  readonly payoutExportIds = computed(() =>
+    this.payoutRows()
+      .map(r => r['_source'] as SalaryAdvance)
+      .filter(a => this.repaymentIn(a) != null)
+      .map(a => a.id));
+
+  /** Échéances de l'avance tombant dans la période, d'après son échéancier. */
+  private linesInPeriod(a: SalaryAdvance) {
+    const { from, to } = this.payoutPeriod();
+    return a.schedule
+      .filter(l => { const m = (l.dueMonth ?? '').slice(0, 7); return !!m && m >= from && m <= to; })
+      .sort((x, y) => x.seq - y.seq);
+  }
+
+  /** Total des remboursements de l'avance sur la période, `null` si aucun. */
+  private repaymentIn(a: SalaryAdvance): number | null {
+    const lines = this.linesInPeriod(a);
+    return lines.length ? lines.reduce((s, l) => s + l.amount, 0) : null;
+  }
+
+  exportPayout(): void {
+    const { from, to } = this.payoutPeriod();
+    const ids = this.payoutExportIds();
+    if (!ids.length) return;
+    this.exportingPayout.set(true);
+    this.svc.exportToDisburse(from, to, ids).subscribe({
+      next: blob => {
+        this.exportingPayout.set(false);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = `avances-a-verser-${from === to ? from : from + '_' + to}.xlsx`; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: err => { this.exportingPayout.set(false); this.error.set(this.message(err)); },
+    });
+  }
+
+  // ── Excel des onglets Retenues et Suivi (lignes affichées) ───────────────
+  readonly exportingXlsx = signal<'deductions' | 'followup' | null>(null);
+
+  /** Retenues du mois affichées : une ligne par mensualité. */
+  exportDeductionsXlsx(): void {
+    const t = (k: string) => this.translate.instant(k);
+    const rows = this.deductionRows().map(r => r['_source'] as DeductionRow).map(r => [
+      r.payrollMatricule, r.employeeName, r.month, `${r.seq}/${r.installmentsTotal}`,
+      r.amount, r.currency, r.outstandingAmount,
+      t(`PAYROLL.SALARY_ADVANCES.INSTALLMENT.${r.status}`), r.salaryAdvanceId,
+    ]);
+    this.downloadXlsx('deductions', `retenues-avances-${this.month()}`, t('PAYROLL.SALARY_ADVANCES.XLSX.SHEET_DEDUCTIONS'), [
+      t('PAYROLL.SALARY_ADVANCES.XLSX.MATRICULE'), t('PAYROLL.SALARY_ADVANCES.COL.EMPLOYEE'), t('PAYROLL.SALARY_ADVANCES.XLSX.MONTH'),
+      t('PAYROLL.SALARY_ADVANCES.COL.POSITION'), t('PAYROLL.SALARY_ADVANCES.COL.AMOUNT'), t('PAYROLL.SALARY_ADVANCES.XLSX.CURRENCY'),
+      t('PAYROLL.SALARY_ADVANCES.COL.OUTSTANDING'), t('PAYROLL.SALARY_ADVANCES.COL.STATUS'), t('PAYROLL.SALARY_ADVANCES.XLSX.ADVANCE'),
+    ], rows, [4, 6]);
+  }
+
+  /** Avances du suivi affichées : une ligne par avance. */
+  exportFollowupXlsx(): void {
+    const t = (k: string) => this.translate.instant(k);
+    const day = (iso: string | null) => (iso ?? '').slice(0, 10) || null;
+    const rows = this.followupRows().map(r => r['_source'] as SalaryAdvance).map(a => [
+      a.employeeName, this.paysName(a.paysId), t(`PAYROLL.SALARY_ADVANCES.STATUS.${a.status}`),
+      a.amount, a.currency, a.monthlyAmount, a.installments, a.firstDeductionMonth, a.lastDeductionMonth,
+      a.outstandingAmount, day(a.disbursedOn),
+      a.disbursementMethod ? t(`PAYROLL.SALARY_ADVANCES.METHOD.${a.disbursementMethod}`) : null,
+      a.disbursementReference, day(a.createdAt), a.id,
+    ]);
+    this.downloadXlsx('followup', `suivi-avances-${new Date().toISOString().slice(0, 10)}`, t('PAYROLL.SALARY_ADVANCES.XLSX.SHEET_FOLLOWUP'), [
+      t('PAYROLL.SALARY_ADVANCES.COL.EMPLOYEE'), t('PAYROLL.SALARY_ADVANCES.XLSX.COUNTRY'), t('PAYROLL.SALARY_ADVANCES.COL.STATUS'),
+      t('PAYROLL.SALARY_ADVANCES.COL.AMOUNT'), t('PAYROLL.SALARY_ADVANCES.XLSX.CURRENCY'), t('PAYROLL.SALARY_ADVANCES.XLSX.MONTHLY'),
+      t('PAYROLL.SALARY_ADVANCES.XLSX.INSTALLMENTS'), t('PAYROLL.SALARY_ADVANCES.XLSX.FIRST'), t('PAYROLL.SALARY_ADVANCES.XLSX.LAST'),
+      t('PAYROLL.SALARY_ADVANCES.COL.OUTSTANDING'), t('PAYROLL.SALARY_ADVANCES.XLSX.DISBURSED_ON'), t('PAYROLL.SALARY_ADVANCES.XLSX.METHOD'),
+      t('PAYROLL.SALARY_ADVANCES.XLSX.REFERENCE'), t('PAYROLL.SALARY_ADVANCES.XLSX.REQUESTED_ON'), t('PAYROLL.SALARY_ADVANCES.XLSX.ADVANCE'),
+    ], rows, [3, 5, 9]);
+  }
+
+  private downloadXlsx(kind: 'deductions' | 'followup', fileName: string, sheetName: string,
+                       headers: string[], rows: (string | number | null)[][], decimalColumns: number[]): void {
+    if (!rows.length || this.exportingXlsx()) return;
+    this.exportingXlsx.set(kind);
+    this.svc.exportTable({ fileName, sheetName, headers, rows, decimalColumns }).subscribe({
+      next: blob => {
+        this.exportingXlsx.set(null);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = `${fileName}.xlsx`; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: err => { this.exportingXlsx.set(null); this.error.set(this.message(err)); },
+    });
   }
 
   exportCsv(): void {

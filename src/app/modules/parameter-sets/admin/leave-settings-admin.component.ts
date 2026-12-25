@@ -8,9 +8,13 @@ import {
   type BadgeCell, type TabItem, type FilterField, type FilterResult, type ModalRef, type RadioOption, type SearchToolbarFilterConfig,
   type SelectOption, type StepperStep, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
+import { catchError, of } from 'rxjs';
 import {
-  PayrollApiService, type LeaveSettingsDto, type LeaveTypeRuleDto, type OvertimeSettingsDto,
+  PayrollApiService, type LeaveSettingsDto, type LeaveTypeRuleDto, type OvertimeSettingsDto, type PaysDto,
 } from '../../../core/payroll-api.service';
+import { PaysNamesService } from '../../../core/pays-names.service';
+import { flagDataUri } from '../../../shared/country-flags';
+import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import { PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS } from '../../../core/payroll-nav';
 import { UserStore } from '../../../core/user.store';
 import { pickValue } from '../../../shared/filter-utils';
@@ -49,6 +53,7 @@ const DEFAULT_PAGE_SIZE = 20;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdminPaysPickerComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, PaginationComponent,
     RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent, SelectComponent,
@@ -58,7 +63,10 @@ const DEFAULT_PAGE_SIZE = 20;
     <div class="admin-section">
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.LEAVE_SETTINGS' | translate"
-        [subtitle]="subtitle()" />
+        [subtitle]="subtitle()">
+        <!-- Plusieurs pays affichés par la barre : choix du pays réglé ici. -->
+        <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="pickPays($event)" />
+      </app-admin-section-header>
 
       @if (!paysId()) {
         <div class="admin-empty"><p>{{ 'PAYROLL.ADMIN_HOME.NO_PAYS' | translate }}</p></div>
@@ -431,13 +439,52 @@ export class LeaveSettingsAdminComponent {
   readonly table = viewChild(DataTableComponent);
 
   /** The page's entity (header flags / `?pays=`), from parameter-sets. */
-  readonly paysId = input<number | null>(null);
+  readonly entityPaysId = input<number | null>(null, { alias: 'paysId' });
   /** Its label, shown in the section subtitle. */
-  readonly paysLabel = input<string>('');
+  readonly entityPaysLabel = input<string>('', { alias: 'paysLabel' });
+  /** Pays affichés par la barre (`listPaysIds`) : plusieurs → sélecteur de pays dans l'en-tête. */
+  readonly paysIds = input<number[]>([]);
 
   private readonly api       = inject(PayrollApiService);
   private readonly translate = inject(TranslateService);
   private readonly userStore = inject(UserStore);
+  private readonly paysNames = inject(PaysNamesService);
+
+  /** Pays de paie (libellés et options du sélecteur). */
+  private readonly payrollPays = signal<PaysDto[]>([]);
+  /** Pays choisi dans le sélecteur ; null = celui de la page. */
+  private readonly pickedPaysId = signal<number | null>(null);
+
+  constructor() {
+    this.api.listPayrollPays().pipe(catchError(() => of([] as PaysDto[]))).subscribe(list => this.payrollPays.set(list));
+  }
+
+  /** Le pays réglé : celui du sélecteur s'il est encore affiché, sinon celui de la page. */
+  readonly paysId = computed<number | null>(() => {
+    const picked = this.pickedPaysId();
+    return picked != null && this.paysIds().includes(picked) ? picked : this.entityPaysId();
+  });
+
+  readonly paysOptions = computed<SelectOption[]>(() =>
+    this.payrollPays().map(p => ({ value: String(p.id), label: `${this.paysNames.name(p.id, p.frenchLabel)} (${p.isoCode})`, imageUrl: flagDataUri(p.isoCode) })));
+
+  /** Libellé du pays réglé (sous-titre). */
+  readonly paysLabel = computed(() => {
+    const id = this.paysId();
+    if (id == null || id === this.entityPaysId()) return this.entityPaysLabel();
+    const p = this.payrollPays().find(x => x.id === id);
+    return this.paysNames.name(id, p?.frenchLabel ?? String(id));
+  });
+
+  pickPays(value: string): void {
+    this.pickedPaysId.set(Number(value) || null);
+  }
+
+  /** Nouvelle entité de la page (drapeaux changés) : on repart d'elle. */
+  private readonly resetPick = effect(() => {
+    this.entityPaysId();
+    untracked(() => this.pickedPaysId.set(null));
+  });
 
   readonly settings    = signal<LeaveSettingsDto | null>(null);
   readonly loading     = signal(false);
