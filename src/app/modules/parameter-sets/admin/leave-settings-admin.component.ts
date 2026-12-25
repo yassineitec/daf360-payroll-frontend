@@ -151,6 +151,12 @@ const DEFAULT_PAGE_SIZE = 20;
                         ? ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_NONE' | translate)
                         : ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_VALUE' | translate: { day: s.inputDeadlineDay }) }}</dd>
                 </div>
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FACT' | translate }}</dt>
+                  <dd>{{ (s.plRequiresPayrollClosure !== false
+                        ? 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_AFTER_PAYROLL'
+                        : 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FREE') | translate }}</dd>
+                </div>
                 @if (closingExampleText(s.closingDay ?? null, s.autoCloseDelayDays ?? null, s.inputDeadlineDay ?? null); as ex) {
                   <div class="ls-fact">
                     <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_CURRENT' | translate }}</dt>
@@ -411,6 +417,16 @@ const DEFAULT_PAGE_SIZE = 20;
                          hint: ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_HINT' | translate) }"
             (valueChange)="inputDeadlineDraft.set(toNumber($event)); closingError.set(null)" />
         </div>
+        <!-- V48 : la clôture du P&L (Facturation) attend-elle la clôture de paie de ce pays ? -->
+        <div class="ls-pl-switch">
+          <daf-toggle
+            [checked]="plRequiresDraft()"
+            [options]="{ label: ('PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE' | translate), disabled: saving() }"
+            (checkedChange)="plRequiresDraft.set($event); closingError.set(null)" />
+          <p class="ls-pl-switch__hint">{{ (plRequiresDraft()
+              ? 'PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE_ON_HINT'
+              : 'PAYROLL.LEAVE_SETTINGS.PL_REQUIRES_CLOSURE_OFF_HINT') | translate }}</p>
+        </div>
         @if (closingExampleText(closingDayDraft(), autoDelayDraft(), inputDeadlineDraft()); as ex) {
           <p class="ls-example">{{ ex }}</p>
         }
@@ -502,6 +518,8 @@ const DEFAULT_PAGE_SIZE = 20;
     .ls-hint--strong { font-weight: 600; color: var(--color-on-surface); }
     .ls-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 280px)); gap: 16px; }
     .ls-example { margin: 0; color: var(--daf-text-muted, #5b6b73); }
+    .ls-pl-switch { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+    .ls-pl-switch__hint { margin: 0; font-size: 12px; color: var(--daf-text-muted, #5b6b73); max-width: 46ch; }
     .ls-modal { display: flex; flex-direction: column; gap: 16px; }
     .ls-type { display: flex; flex-direction: column; gap: 2px; }
     .ls-type__label { font-weight: 600; color: var(--color-on-surface); }
@@ -945,6 +963,7 @@ export class LeaveSettingsAdminComponent {
   readonly closingDayDraft = signal<number | null>(null);
   readonly autoDelayDraft = signal<number | null>(null);
   readonly inputDeadlineDraft = signal<number | null>(null);
+  readonly plRequiresDraft = signal(true);
   readonly closingError = signal<string | null>(null);
   private readonly closingTpl = viewChild.required<TemplateRef<unknown>>('closingTpl');
   closingModal: ModalRef | null = null;
@@ -971,6 +990,7 @@ export class LeaveSettingsAdminComponent {
     this.closingDayDraft.set(s?.closingDay ?? null);
     this.autoDelayDraft.set(s?.autoCloseDelayDays ?? null);
     this.inputDeadlineDraft.set(s?.inputDeadlineDay ?? null);
+    this.plRequiresDraft.set(s?.plRequiresPayrollClosure !== false);
     this.closingError.set(null);
     this.closingModal = this.modal.open({
       title: this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE'),
@@ -986,7 +1006,8 @@ export class LeaveSettingsAdminComponent {
     if (id == null || this.saving()) return;
     this.saving.set(true);
     this.closingError.set(null);
-    this.api.saveLeaveClosing(id, this.closingDayDraft(), this.autoDelayDraft(), this.inputDeadlineDraft()).subscribe({
+    this.api.saveLeaveClosing(id, this.closingDayDraft(), this.autoDelayDraft(), this.inputDeadlineDraft(),
+        this.plRequiresDraft()).subscribe({
       next: s => { this.saving.set(false); this.apply(s); this.closingModal?.close(); },
       error: err => { this.saving.set(false); this.closingError.set(errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR')); },
     });

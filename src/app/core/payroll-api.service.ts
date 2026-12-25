@@ -646,6 +646,8 @@ export interface LeaveSettingsDto {
   autoCloseDelayDays: number | null;
   /** Dernier jour de saisie du mois (1-31, ramené à la fin du mois) ; null = pas de date limite. */
   inputDeadlineDay: number | null;
+  /** V48 : la période P&L d'un mois ne se clôture qu'après la clôture de paie (true par défaut). */
+  plRequiresPayrollClosure: boolean;
 }
 
 /** Un mois de la page « Clôture de paie » (PeriodClosureService.MonthView). */
@@ -780,9 +782,10 @@ export class PayrollApiService {
   }
 
   saveLeaveClosing(paysId: number, closingDay: number | null, autoCloseDelayDays: number | null,
-                   inputDeadlineDay: number | null): Observable<LeaveSettingsDto> {
+                   inputDeadlineDay: number | null,
+                   plRequiresPayrollClosure: boolean | null = null): Observable<LeaveSettingsDto> {
     return this.http.put<LeaveSettingsDto>(`${this.base}/admin/leave-settings/${paysId}/closing`,
-      { closingDay, autoCloseDelayDays, inputDeadlineDay });
+      { closingDay, autoCloseDelayDays, inputDeadlineDay, plRequiresPayrollClosure });
   }
 
   getPeriodClosureChecklist(paysId: number, year: number, month: number): Observable<PeriodChecklistDto> {
