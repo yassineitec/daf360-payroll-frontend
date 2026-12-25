@@ -262,6 +262,13 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
         permissions: ['PAYROLL_VIEW_RESULTS'],
       },
       {
+        id:          'period-closure',
+        labelKey:    'PAYROLL.layout.NAV.PERIOD_CLOSURE',
+        icon:        'event_available',
+        route:       'period-closure',
+        permissions: PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS,
+      },
+      {
         id:          'employee-config',
         labelKey:    'PAYROLL.layout.NAV.EMPLOYEE_CONFIG',
         icon:        'manage_accounts',
