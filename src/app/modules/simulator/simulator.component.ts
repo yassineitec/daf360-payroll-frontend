@@ -1197,7 +1197,7 @@ export class SimulatorComponent implements OnDestroy {
     },
     {
       value: 'BRUT_TO_NET',
-      label: this.t('PAYROLL.SIMULATOR.MODE.BRUT_TO_NET'),
+      label: this.t('PAYROLL.SIMULATOR.MODE.BRUT_TO_NET_OPTION'),
       hint:  this.t('PAYROLL.SIMULATOR.MODE.BRUT_TO_NET_HINT'),
     },
   ]);

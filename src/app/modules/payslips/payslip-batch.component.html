@@ -228,13 +228,21 @@
                 [options]="{ variant: 'primary', size: 'lg', fullWidth: true, iconStart: 'add',
                              label: ('PAYROLL.PAYSLIPS.LIST.NEW_BTN' | translate) }"
                 (onClick)="newBatch()" />
-              <!-- Lot remplacé : le remettre en cours pour son mois (base payroll seulement). -->
-              @if (isReplacedEntry()) {
+              <!-- Lot remplacé ou supprimé : le restaurer (base payroll seulement). -->
+              @if (canRestore()) {
                 <daf-button
                   [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'restore',
                                loading: restoring(), disabled: restoring(),
                                label: ('PAYROLL.PAYSLIPS.RESTORE.BTN' | translate) }"
                   (onClick)="confirmRestore()" />
+              }
+              <!-- Suppression logique : le lot reste dans l'audit payroll, restaurable. -->
+              @if (canDelete()) {
+                <daf-button
+                  [options]="{ variant: 'danger', size: 'sm', fullWidth: true, iconStart: 'delete',
+                               loading: deleting(), disabled: deleting(),
+                               label: ('PAYROLL.PAYSLIPS.DELETE.BTN' | translate) }"
+                  (onClick)="confirmDelete()" />
               }
               <div class="grid grid-cols-2 gap-2">
                 <daf-button

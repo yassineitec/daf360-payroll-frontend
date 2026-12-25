@@ -20,6 +20,7 @@ import {
 import { NotificationService } from '../../../core/notification.service';
 import { UserStore } from '../../../core/user.store';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
+import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import {
   AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent,
 } from './admin-section-kit';
@@ -62,6 +63,7 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdminPaysPickerComponent,
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent,
@@ -75,6 +77,7 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.ENGINE_PARAMS' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.ENGINE_PARAMS.HINT' | translate">
+        <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="selectPays($event)" />
         <app-config-activity-button section="engine-params" [paysId]="paysId()" />
         <!-- Plus de choix du pays ici ni dans l'en-tête : le pays vient des drapeaux de la
              barre latérale (entrée flagPaysId, passée par parameter-sets). -->
@@ -403,6 +406,8 @@ export class EngineParamsAdminComponent implements OnInit {
    * choix : pays mémorisé, sinon celui de l'utilisateur, sinon le seul pays proposé.
    */
   readonly flagPaysId = input<number | null>(null);
+  /** Pays affichés par la barre (`listPaysIds`) : plusieurs → sélecteur de pays dans l'en-tête. */
+  readonly paysIds = input<number[]>([]);
 
   private pickPays(list: PaysDto[]): PaysDto | null {
     const wanted = this.flagPaysId();

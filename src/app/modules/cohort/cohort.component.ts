@@ -1423,7 +1423,7 @@ export class CohortComponent implements OnInit {
   }
   readonly baseOptions = computed((): RadioOption[] => [
     { value: 'NET',   label: this.t('PAYROLL.COHORT.BASE_NET'),   hint: this.t('PAYROLL.COHORT.BASE_NET_HINT') },
-    { value: 'GROSS', label: this.t('PAYROLL.COHORT.BASE_GROSS'), hint: this.t('PAYROLL.COHORT.BASE_GROSS_HINT') },
+    { value: 'GROSS', label: this.t('PAYROLL.COHORT.BASE_GROSS_OPTION'), hint: this.t('PAYROLL.COHORT.BASE_GROSS_HINT') },
   ]);
 
   /** Payroll currency, known once a result came back (pays_ref.devise is an accounting label,

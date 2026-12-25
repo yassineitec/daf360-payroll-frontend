@@ -112,3 +112,8 @@
 /* Bandeau « modifications non enregistrées » avec ses deux actions. */
 .notice--actions { align-items: center; flex-wrap: wrap; }
 .notice__text    { flex: 1 1 240px; }
+
+/* Champs numériques sans flèches (ascenseur) : la saisie se fait au clavier. */
+:host ::ng-deep input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+:host ::ng-deep input[type='number']::-webkit-outer-spin-button,
+:host ::ng-deep input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

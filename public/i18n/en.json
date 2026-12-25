@@ -141,6 +141,7 @@
         "minSeniorityMonths": "Minimum seniority (months)",
         "directorThreshold": "Director validation threshold",
         "requireSignedContract": "Signed contract required",
+        "maxDeductionPct": "Maximum deduction (% of net)",
         "currencyCode": "Currency",
         "eurRate": "EUR rate",
         "usdRate": "USD rate",
@@ -277,6 +278,7 @@
         "PAYS": "Country",
         "CURRENCY": "Currency",
         "FIRST_MONTH": "First deduction",
+        "REPAY_MONTH": "Repayment period",
         "APPROVED": "Approved by finance between",
         "DISBURSED": "Paid out between",
         "NO_MATRICULE": "Without a payroll ID only",
@@ -327,9 +329,30 @@
         "DEDUCTIONS": "Deductions",
         "FOLLOWUP": "Follow-up"
       },
+      "XLSX": {
+        "DEDUCTIONS_HINT": "Export to Excel the deductions shown for {{month}} (search and filters applied)",
+        "FOLLOWUP_HINT": "Export to Excel the advances shown (search and filters applied)",
+        "EMPTY": "No row shown to export",
+        "SHEET_DEDUCTIONS": "Deductions",
+        "SHEET_FOLLOWUP": "Follow-up",
+        "MATRICULE": "Matricule",
+        "COUNTRY": "Country",
+        "MONTH": "Month",
+        "CURRENCY": "Currency",
+        "ADVANCE": "Advance #",
+        "MONTHLY": "Planned instalment",
+        "INSTALLMENTS": "Number of months",
+        "FIRST": "First deduction",
+        "LAST": "Last deduction",
+        "DISBURSED_ON": "Paid out on",
+        "METHOD": "Payout method",
+        "REFERENCE": "Reference",
+        "REQUESTED_ON": "Requested on"
+      },
       "COL": {
+        "MONTH_REPAYMENT": "Repayment {{month}}",
         "EMPLOYEE": "Employee",
-        "TERMS": "Repayment",
+        "TERMS": "Schedule",
         "STATUS": "Status",
         "AMOUNT": "Amount",
         "POSITION": "Installment",
@@ -378,6 +401,9 @@
       },
       "PAYOUT": {
         "HINT": "Advances granted by the CFO, waiting to be paid out. The payout waits for the signed agreement where the country requires it.",
+        "EXPORT": "Export {{month}}",
+        "EXPORT_HINT": "Export to Excel the advances shown with a repayment in {{month}}: collaborator, matricule, the period’s repayments. Change the period with the « Repayment period » filter.",
+        "EXPORT_EMPTY": "No advance shown has a repayment in {{month}}. Pick another period in the « Repayment period » filter.",
         "TITLE": "Advance payout",
         "CONFIRM": "Record the payout",
         "SCHEDULE_HINT": "The schedule was set by the CFO. A payout after the first planned month moves every deduction to the current month.",
@@ -388,6 +414,14 @@
         "DATE_REQUIRED": "The payout date is required"
       },
       "DETAIL": {
+        "PROGRESS": "{{done}} / {{total}} instalments settled",
+        "SCHEDULE": "Schedule",
+        "REASON": "Reason",
+        "SECTION_DECISION": "Request and decision",
+        "FROM": "from {{month}}",
+        "MONTHLY": "Monthly instalment",
+        "GRANTED": "Amount granted",
+        "SUMMARY": "Advance summary",
         "DECIDED_BY": "CFO decision",
         "DIRECTOR": "Above-threshold validation",
         "REQUESTED": "Requested",
@@ -396,11 +430,16 @@
         "PAID": "Paid out"
       },
       "RULES": {
+        "ACTIONS": "Rule actions",
         "HINT": "A country without an open rule offers no advance. No ceiling on the amount: the CFO judges it; above the threshold, a director validates first.",
         "THRESHOLD": "Validation threshold",
         "THRESHOLD_HINT": "Above this amount, the request is validated above the threshold first. Empty = no prior validation",
         "NO_THRESHOLD": "None",
         "CONTRACT": "Signed agreement before payout",
+        "MAX_DEDUCTION": "Maximum deduction (% of net)",
+        "MAX_DEDUCTION_HINT": "Total advance deductions in one month, advances in progress included. Empty = no limit",
+        "MAX_DEDUCTION_COL": "Max. deduction",
+        "NO_LIMIT": "No limit",
         "CONTRACT_REQUIRED": "Required",
         "CONTRACT_OPTIONAL": "Optional",
         "PAYS": "Country",
@@ -586,8 +625,9 @@
       "MODE": {
         "NET_TO_BRUT": "From net",
         "BRUT_TO_NET": "From gross",
-        "NET_TO_BRUT_HINT": "I know the target net, I'm looking for the gross",
-        "BRUT_TO_NET_HINT": "I know the gross, I'm looking for the net"
+        "BRUT_TO_NET_OPTION": "From base salary",
+        "NET_TO_BRUT_HINT": "I know the target net, I'm looking for the base salary",
+        "BRUT_TO_NET_HINT": "I know the base salary, I'm looking for the net"
       },
       "PERIOD": {
         "MONTHLY": "Monthly",
@@ -873,8 +913,11 @@
       "KPI_AWAY_HELP": "Employees currently on leave or on mission.",
       "KPI_PAYS": "Payroll countries",
       "KPI_PAYS_HELP": "Number of countries configured in the payroll module.",
-      "KPI_GROSS": "Monthly gross salary",
-      "KPI_GROSS_HELP": "Gross saved in the payroll configuration, in the country’s currency.",
+      "KPI_GROSS": "Monthly base salary",
+      "KPI_GROSS_HELP": "Base salary saved in the payroll configuration, in the country’s currency.",
+      "KPI_LAST_GROSS": "Gross salary",
+      "KPI_LAST_GROSS_SUB": "{{month}} payroll",
+      "KPI_LAST_GROSS_HELP": "Gross of the latest payroll run: base salary + the month’s bonuses, allowances and overtime − unpaid absences. Empty until a payroll has been run.",
       "KPI_NET": "Estimated net",
       "KPI_NET_HELP": "Net computed from the saved gross with the country’s current payroll rules.",
       "KPI_BENEFITS": "Benefits",
@@ -955,6 +998,7 @@
       "EMPLOYEE_LIST": "Employee list",
       "EMPLOYEE_LIST_ERROR": "Could not load the employee list.",
       "GROSS_SALARY": "Gross salary",
+      "GROSS_SALARY_FORM": "Base salary",
       "CURRENCY_LABEL": "Entered currency",
       "CURRENCY_HINT": "The country's working currency is {{working}}. Pick a different one if you're entering in another currency.",
       "ENTERED_AS": "Entered as: {{amount}}",
@@ -1102,7 +1146,8 @@
           "LAST_PERIOD": "Latest month distributed",
           "LAST_PERIOD_HELP": "Most recent payroll month among the processed batches, with its country."
         },
-        "STATUS_REPLACED": "Replaced"
+        "STATUS_REPLACED": "Replaced",
+        "STATUS_DELETED": "Deleted"
       },
       "FORM": {
         "PAGE_TITLE": "Distribute payslips",
@@ -1254,7 +1299,9 @@
         "NOT_FOUND": "This batch is not in this browser's history (processed from another computer, or history cleared).",
         "BACK": "Back to the list",
         "REPLACED_BADGE": "Replaced on {{date}}",
-        "DETAIL_REPLACED_AT": "Replaced on"
+        "DETAIL_REPLACED_AT": "Replaced on",
+        "DELETED_BADGE": "Deleted on {{date}}",
+        "DETAIL_DELETED_AT": "Deleted on"
       },
       "NOTIFY": {
         "DONE": "Processing complete: {{success}} / {{total}} payslips distributed",
@@ -1290,7 +1337,8 @@
         "FILTER_VERSION": "Batches",
         "FILTER_CURRENT": "Current batches",
         "FILTER_REPLACED": "Replaced batches",
-        "FILTER_ALL_VERSIONS": "All batches"
+        "FILTER_ALL_VERSIONS": "All batches",
+        "FILTER_DELETED": "Deleted batches"
       },
       "ACTIVITY": "Activity",
       "ACTIVITY_TITLE": "Batch activity",
@@ -1322,7 +1370,17 @@
         "BODY": "Batch {{file}} of {{date}} will become the current batch of {{period}} again; the current batch will become “Replaced” (it can be restored).",
         "SHAREPOINT": "Only the database is restored: the payslips in SharePoint stay those of the latest upload. To restore them too, distribute this PDF again.",
         "OK": "Restore",
-        "DONE": "Batch restored: it is again the current batch of its month"
+        "DONE": "Batch restored: it is again the current batch of its month",
+        "BODY_DELETED": "Batch {{file}} of {{date}} will go back where it was for {{period}}: the current batch if the month has none, otherwise among the replaced batches."
+      },
+      "DELETE": {
+        "BTN": "Delete this batch",
+        "TITLE": "Delete this batch?",
+        "BODY": "Batch {{file}} of {{date}} will no longer be the current batch of {{period}}: the month will have no current batch until the next upload or a restore.",
+        "BODY_REPLACED": "Replaced batch {{file}} of {{date}} ({{period}}) will move to the deleted batches.",
+        "SHAREPOINT": "Soft delete: the batch is kept in the history and can be restored. Payslips already filed in SharePoint are not deleted.",
+        "OK": "Delete",
+        "DONE": "Batch deleted: it can still be restored from “Deleted batches”"
       }
     },
     "CALIBRATION": {
@@ -1558,6 +1616,7 @@
       "BASE_LABEL": "Applied to the salary",
       "BASE_NET": "Net",
       "BASE_GROSS": "Gross",
+      "BASE_GROSS_OPTION": "Base",
       "BASE_NET_HINT": "What the employee actually takes home",
       "BASE_GROSS_HINT": "Before social charges and income tax",
       "BASE_NET_OF": "of the current net salary",

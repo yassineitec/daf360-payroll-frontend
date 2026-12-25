@@ -432,6 +432,18 @@ export class ParameterSetsComponent implements OnInit {
     return own ? [own] : [];
   });
 
+  /**
+   * Règles d'avance : avec « Tous les pays » (droit de changer d'entité, aucun drapeau coché),
+   * TOUS les pays de paie actifs — y compris ceux sans collaborateur, absents du sélecteur —
+   * pour pouvoir préparer la règle d'un pays avant ses premiers salariés. Vide = aucun filtre.
+   * Sinon, même périmètre que les autres onglets.
+   */
+  readonly advanceRulesPaysIds = computed<number[]>(() => {
+    if (!this.canSwitchPays()) return this.listPaysIds();
+    const flags = (this.headerPays() ?? '').split(',').map(Number).filter(id => Number.isInteger(id) && id > 0);
+    return flags.length ? flags : [];
+  });
+
   /** Plusieurs pays affichés : une colonne « Pays » dans la liste des jeux. */
   readonly multiPaysList = computed(() => this.listPaysIds().length > 1);
 

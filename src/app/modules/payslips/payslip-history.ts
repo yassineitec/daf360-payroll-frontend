@@ -30,11 +30,29 @@ export interface PayslipHistoryEntry {
   /** Lot qui l'a remplacé (même pays, même mois) ; absent = lot en cours. */
   replacedById?: string | null;
   replacedAt?: string | null;
+  /** Date de la suppression logique ; absent = lot non supprimé. */
+  deletedAt?: string | null;
 }
 
 /** Lot remplacé par un envoi plus récent du même pays et du même mois. */
 export function isReplaced(h: PayslipHistoryEntry): boolean {
   return !!h.replacedById;
+}
+
+/** Lot supprimé (suppression logique, restaurable). */
+export function isDeleted(h: PayslipHistoryEntry): boolean {
+  return !!h.deletedAt;
+}
+
+/** Lot en cours de son pays et de son mois : ni remplacé, ni supprimé. */
+export function isCurrent(h: PayslipHistoryEntry): boolean {
+  return !isReplaced(h) && !isDeleted(h);
+}
+
+/** « Supprimer » est proposé : lot enregistré en base (pas un lot encore gardé dans le
+ *  navigateur, dont l'id est un Date.now() à 13 chiffres) et pas déjà supprimé. */
+export function canDeleteBatch(h: PayslipHistoryEntry): boolean {
+  return !isDeleted(h) && /^\d{1,12}$/.test(h.id);
 }
 
 /** Clé de période triable `YYYY-MM` — valeur des filtres « Période ». */
@@ -109,6 +127,7 @@ function fromSaved(b: SavedPayslipBatch): PayslipHistoryEntry {
     activityRef: b.activityRef ?? undefined,
     replacedById: b.replacedById != null ? String(b.replacedById) : null,
     replacedAt:   b.replacedAt,
+    deletedAt:    b.deletedAt ?? null,
   };
 }
 
@@ -166,14 +185,14 @@ export class PayslipHistoryStore {
     return this._entries().find(h => h.id === key) ?? null;
   }
 
-  /** Lot en cours (non remplacé) pour ce pays et ce mois. */
+  /** Lot en cours (ni remplacé ni supprimé) pour ce pays et ce mois. */
   findPeriod(paysId: number, year: number, month: number): PayslipHistoryEntry | null {
-    return this._entries().find(h => !isReplaced(h)
+    return this._entries().find(h => isCurrent(h)
       && h.paysId === paysId && h.periodYear === year && h.periodMonth === month) ?? null;
   }
 
-  /** Remet un lot remplacé en cours (base seulement), puis relit les lots : le lot en cours
-   *  du même mois vient de passer en remplacé. */
+  /** Restaure un lot remplacé ou supprimé (base seulement), puis relit les lots : le lot en
+   *  cours du même mois a pu passer en remplacé. */
   restore(id: string): Observable<PayslipHistoryEntry> {
     return this.svc.restore(id).pipe(
       map(fromSaved),
@@ -181,12 +200,20 @@ export class PayslipHistoryStore {
     );
   }
 
+  /** Suppression logique (base seulement), puis relecture des lots. */
+  delete(id: string): Observable<PayslipHistoryEntry> {
+    return this.svc.delete(id).pipe(
+      map(fromSaved),
+      concatMap(deleted => this.load().pipe(map(() => deleted))),
+    );
+  }
+
   /** Le serveur marque l'ancien lot du mois comme remplacé : on reporte ce marquage ici,
    *  sans tout relire. */
   private applyReplacement(saved: PayslipHistoryEntry): void {
-    if (isReplaced(saved)) return;
+    if (!isCurrent(saved)) return;
     this._entries.update(list => list.map(h =>
-      h.id !== saved.id && !isReplaced(h) && h.paysId === saved.paysId
+      h.id !== saved.id && isCurrent(h) && h.paysId === saved.paysId
         && h.periodYear === saved.periodYear && h.periodMonth === saved.periodMonth
         ? { ...h, replacedById: saved.id, replacedAt: saved.processedAt }
         : h));

@@ -141,6 +141,7 @@
         "minSeniorityMonths": "Ancienneté minimale (mois)",
         "directorThreshold": "Seuil de validation direction",
         "requireSignedContract": "Contrat signé obligatoire",
+        "maxDeductionPct": "Retenue maximale (% du net)",
         "currencyCode": "Devise",
         "eurRate": "Taux EUR",
         "usdRate": "Taux USD",
@@ -277,6 +278,7 @@
         "PAYS": "Pays",
         "CURRENCY": "Devise",
         "FIRST_MONTH": "Première retenue",
+        "REPAY_MONTH": "Période de remboursement",
         "APPROVED": "Approuvée par la finance entre",
         "DISBURSED": "Versée entre",
         "NO_MATRICULE": "Sans matricule de paie uniquement",
@@ -327,9 +329,30 @@
         "DEDUCTIONS": "Retenues",
         "FOLLOWUP": "Suivi"
       },
+      "XLSX": {
+        "DEDUCTIONS_HINT": "Exporter en Excel les retenues affichées de {{month}} (recherche et filtres appliqués)",
+        "FOLLOWUP_HINT": "Exporter en Excel les avances affichées (recherche et filtres appliqués)",
+        "EMPTY": "Aucune ligne affichée à exporter",
+        "SHEET_DEDUCTIONS": "Retenues",
+        "SHEET_FOLLOWUP": "Suivi",
+        "MATRICULE": "Matricule",
+        "COUNTRY": "Pays",
+        "MONTH": "Mois",
+        "CURRENCY": "Devise",
+        "ADVANCE": "Avance n°",
+        "MONTHLY": "Mensualité prévue",
+        "INSTALLMENTS": "Nombre de mois",
+        "FIRST": "Première retenue",
+        "LAST": "Dernière retenue",
+        "DISBURSED_ON": "Versée le",
+        "METHOD": "Mode de versement",
+        "REFERENCE": "Référence",
+        "REQUESTED_ON": "Demandée le"
+      },
       "COL": {
+        "MONTH_REPAYMENT": "Remboursement {{month}}",
         "EMPLOYEE": "Collaborateur",
-        "TERMS": "Remboursement",
+        "TERMS": "Échéancier",
         "STATUS": "Statut",
         "AMOUNT": "Montant",
         "POSITION": "Mensualité",
@@ -378,6 +401,9 @@
       },
       "PAYOUT": {
         "HINT": "Les avances accordées par le DAF, en attente de versement. Le versement attend le contrat signé là où le pays l'exige.",
+        "EXPORT": "Exporter {{month}}",
+        "EXPORT_HINT": "Exporter en Excel les avances affichées avec un remboursement en {{month}} : collaborateur, matricule, remboursements de la période. Changez la période avec le filtre « Période de remboursement ».",
+        "EXPORT_EMPTY": "Aucune avance affichée n’a de remboursement en {{month}}. Choisissez une autre période dans le filtre « Période de remboursement ».",
         "TITLE": "Versement de l'avance",
         "CONFIRM": "Enregistrer le versement",
         "SCHEDULE_HINT": "L'échéancier a été fixé par le DAF. Un versement après le premier mois prévu décale toutes les retenues au mois en cours.",
@@ -388,6 +414,14 @@
         "DATE_REQUIRED": "La date du versement est obligatoire"
       },
       "DETAIL": {
+        "PROGRESS": "{{done}} / {{total}} mensualités réglées",
+        "SCHEDULE": "Échéancier",
+        "REASON": "Motif",
+        "SECTION_DECISION": "Demande et décision",
+        "FROM": "dès {{month}}",
+        "MONTHLY": "Mensualité",
+        "GRANTED": "Montant accordé",
+        "SUMMARY": "Résumé de l’avance",
         "DECIDED_BY": "Décision DAF",
         "DIRECTOR": "Validation au-dessus du seuil",
         "REQUESTED": "Demandé",
@@ -396,11 +430,16 @@
         "PAID": "Versée"
       },
       "RULES": {
+        "ACTIONS": "Actions de la règle",
         "HINT": "Un pays sans règle ouverte ne propose pas d'avance. Pas de plafond sur le montant : le DAF en juge ; au-dessus du seuil, un directeur valide d'abord.",
         "THRESHOLD": "Seuil de validation",
         "THRESHOLD_HINT": "Au-dessus de ce montant, la demande est d'abord validée au-dessus du seuil. Vide = pas de validation préalable",
         "NO_THRESHOLD": "Aucun",
         "CONTRACT": "Contrat signé avant versement",
+        "MAX_DEDUCTION": "Retenue maximale (% du net)",
+        "MAX_DEDUCTION_HINT": "Total des retenues d'avance d'un mois, avances en cours comprises. Vide = pas de limite",
+        "MAX_DEDUCTION_COL": "Retenue max.",
+        "NO_LIMIT": "Pas de limite",
         "CONTRACT_REQUIRED": "Obligatoire",
         "CONTRACT_OPTIONAL": "Facultatif",
         "PAYS": "Pays",
@@ -586,8 +625,9 @@
       "MODE": {
         "NET_TO_BRUT": "À partir du net",
         "BRUT_TO_NET": "À partir du brut",
-        "NET_TO_BRUT_HINT": "Je connais le net souhaité, je cherche le brut",
-        "BRUT_TO_NET_HINT": "Je connais le brut, je cherche le net"
+        "BRUT_TO_NET_OPTION": "À partir du salaire de base",
+        "NET_TO_BRUT_HINT": "Je connais le net souhaité, je cherche le salaire de base",
+        "BRUT_TO_NET_HINT": "Je connais le salaire de base, je cherche le net"
       },
       "PERIOD": {
         "MONTHLY": "Mensuel",
@@ -873,8 +913,11 @@
       "KPI_AWAY_HELP": "Collaborateurs actuellement en congé ou en mission.",
       "KPI_PAYS": "Pays paie",
       "KPI_PAYS_HELP": "Nombre de pays configurés dans le module paie.",
-      "KPI_GROSS": "Salaire brut mensuel",
-      "KPI_GROSS_HELP": "Brut enregistré dans la configuration de paie, dans la devise du pays.",
+      "KPI_GROSS": "Salaire de base mensuel",
+      "KPI_GROSS_HELP": "Salaire de base enregistré dans la configuration de paie, dans la devise du pays.",
+      "KPI_LAST_GROSS": "Salaire brut",
+      "KPI_LAST_GROSS_SUB": "Paie de {{month}}",
+      "KPI_LAST_GROSS_HELP": "Brut du dernier calcul de paie : salaire de base + primes, indemnités et heures sup. du mois − absences non payées. Vide tant qu’aucune paie n’a été calculée.",
       "KPI_NET": "Net estimé",
       "KPI_NET_HELP": "Net calculé à partir du brut enregistré, avec les règles de paie en vigueur du pays.",
       "KPI_BENEFITS": "Avantages",
@@ -955,6 +998,7 @@
       "EMPLOYEE_LIST": "Liste des employés",
       "EMPLOYEE_LIST_ERROR": "Impossible de charger la liste des employés.",
       "GROSS_SALARY": "Salaire brut",
+      "GROSS_SALARY_FORM": "Salaire de base",
       "CURRENCY_LABEL": "Devise saisie",
       "CURRENCY_HINT": "Devise de travail du pays : {{working}}. Choisissez une autre devise si vous saisissez dans une devise différente.",
       "ENTERED_AS": "Saisi comme : {{amount}}",
@@ -1102,7 +1146,8 @@
           "LAST_PERIOD": "Dernier mois distribué",
           "LAST_PERIOD_HELP": "Mois de paie le plus récent parmi les lots traités, avec son pays."
         },
-        "STATUS_REPLACED": "Remplacé"
+        "STATUS_REPLACED": "Remplacé",
+        "STATUS_DELETED": "Supprimé"
       },
       "FORM": {
         "PAGE_TITLE": "Distribuer des fiches de paie",
@@ -1254,7 +1299,9 @@
         "NOT_FOUND": "Ce lot n'est pas dans l'historique de ce navigateur (traité depuis un autre poste, ou historique effacé).",
         "BACK": "Retour à la liste",
         "REPLACED_BADGE": "Remplacé le {{date}}",
-        "DETAIL_REPLACED_AT": "Remplacé le"
+        "DETAIL_REPLACED_AT": "Remplacé le",
+        "DELETED_BADGE": "Supprimé le {{date}}",
+        "DETAIL_DELETED_AT": "Supprimé le"
       },
       "NOTIFY": {
         "DONE": "Traitement terminé : {{success}} / {{total}} fiches distribuées",
@@ -1290,7 +1337,8 @@
         "FILTER_VERSION": "Lots",
         "FILTER_CURRENT": "Lots en cours",
         "FILTER_REPLACED": "Lots remplacés",
-        "FILTER_ALL_VERSIONS": "Tous les lots"
+        "FILTER_ALL_VERSIONS": "Tous les lots",
+        "FILTER_DELETED": "Lots supprimés"
       },
       "ACTIVITY": "Activité",
       "ACTIVITY_TITLE": "Activité du lot",
@@ -1322,7 +1370,17 @@
         "BODY": "Le lot {{file}} du {{date}} redeviendra le lot en cours de {{period}} ; le lot en cours passera en « Remplacé » (il reste restaurable).",
         "SHAREPOINT": "Seule la base est restaurée : les fiches dans SharePoint restent celles du dernier envoi. Pour les remettre aussi, redistribuez ce PDF.",
         "OK": "Restaurer",
-        "DONE": "Lot restauré : il est de nouveau le lot en cours de son mois"
+        "DONE": "Lot restauré : il est de nouveau le lot en cours de son mois",
+        "BODY_DELETED": "Le lot {{file}} du {{date}} reviendra là où il était pour {{period}} : lot en cours si le mois n'en a plus, sinon parmi les lots remplacés."
+      },
+      "DELETE": {
+        "BTN": "Supprimer ce lot",
+        "TITLE": "Supprimer ce lot ?",
+        "BODY": "Le lot {{file}} du {{date}} ne sera plus le lot en cours de {{period}} : le mois n'aura plus de lot en cours jusqu'au prochain envoi ou à une restauration.",
+        "BODY_REPLACED": "Le lot remplacé {{file}} du {{date}} ({{period}}) passera dans les lots supprimés.",
+        "SHAREPOINT": "Suppression logique : le lot reste gardé dans l'historique et peut être restauré. Les fiches déjà déposées dans SharePoint ne sont pas supprimées.",
+        "OK": "Supprimer",
+        "DONE": "Lot supprimé : il reste restaurable depuis « Lots supprimés »"
       }
     },
     "CALIBRATION": {
@@ -1558,6 +1616,7 @@
       "BASE_LABEL": "Appliquée au salaire",
       "BASE_NET": "Net",
       "BASE_GROSS": "Brut",
+      "BASE_GROSS_OPTION": "Base",
       "BASE_NET_HINT": "Ce que l'employé touche réellement",
       "BASE_GROSS_HINT": "Avant charges sociales et IRPP",
       "BASE_NET_OF": "du salaire net actuel",

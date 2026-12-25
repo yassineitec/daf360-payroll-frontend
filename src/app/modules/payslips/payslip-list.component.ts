@@ -8,10 +8,12 @@ import {
   DataTableComponent,
   EntityCardComponent,
   MetricCardComponent,
+  ModalService,
   PageComponent,
   PageHeaderComponent,
   SearchToolbarComponent,
   type BadgeCell,
+  type EntityCardAction,
   type EntityCardOptions,
   type FilterField,
   type FilterResult,
@@ -29,10 +31,11 @@ import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { monthKey } from '../../core/currency.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
-import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, isReplaced, batchAmounts, batchCounts, formatPayslipAmount, periodKey } from './payslip-history';
+import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, canDeleteBatch, isCurrent, isDeleted, isReplaced, batchAmounts, batchCounts, formatPayslipAmount, periodKey } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
+import { NotificationService } from '../../core/notification.service';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (page: string, key: string, icon: string, target?: string): GuideStep => ({
@@ -48,7 +51,7 @@ const GUIDE_STEPS: GuideStep[] = [
 ];
 
 type StatusFilter = 'ALL' | 'SUCCESS' | 'PARTIAL';
-type VersionFilter = 'CURRENT' | 'REPLACED' | 'ALL';
+type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED' | 'ALL';
 
 /**
  * `/payroll/payslips` — historique des lots de fiches de paie distribués, même squelette
@@ -77,6 +80,8 @@ export class PayslipListComponent implements OnInit {
   private readonly route     = inject(ActivatedRoute);
   private readonly store     = inject(PayslipHistoryStore);
   private readonly paysNames = inject(PaysNamesService);
+  private readonly modalService = inject(ModalService);
+  private readonly notification = inject(NotificationService);
   protected readonly translate = inject(TranslateService);
 
   private t(key: string, params?: Record<string, unknown>): string {
@@ -89,8 +94,8 @@ export class PayslipListComponent implements OnInit {
   }
 
   readonly history = this.store.entries;
-  /** Lots en cours : un par pays et par mois (les lots remplacés n'entrent pas dans les KPI). */
-  private readonly current = computed(() => this.history().filter(h => !isReplaced(h)));
+  /** Lots en cours : un par pays et par mois (les lots remplacés ou supprimés n'entrent pas dans les KPI). */
+  private readonly current = computed(() => this.history().filter(isCurrent));
   /** Squelette seulement au premier chargement : un retour sur la liste garde les lots affichés. */
   readonly loading = computed(() => this.store.loading() && !this.history().length);
 
@@ -205,7 +210,8 @@ export class PayslipListComponent implements OnInit {
   readonly periodFilter    = signal<string | null>(null);
   /** Plage « Date de traitement » telle qu'émise par le panneau (`Date[]`). */
   readonly processedFilter = signal<Date[] | null>(null);
-  /** CURRENT (par défaut) = lots en cours ; REPLACED = lots remplacés (restaurables) ; ALL. */
+  /** CURRENT (par défaut) = lots en cours ; REPLACED = lots remplacés ; DELETED = lots supprimés
+   *  (les deux restaurables) ; ALL. */
   readonly versionFilter   = signal<VersionFilter>('CURRENT');
 
   /** Cartes (par défaut, comme le simulateur) ou tableau. */
@@ -253,6 +259,7 @@ export class PayslipListComponent implements OnInit {
       placeholder: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_CURRENT'),
       options: [
         { value: 'REPLACED', label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_REPLACED') },
+        { value: 'DELETED',  label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_DELETED') },
         { value: 'ALL',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL_VERSIONS') },
       ],
     }, {
@@ -299,7 +306,9 @@ export class PayslipListComponent implements OnInit {
     const processed = dayRange(this.processedFilter());
     const version = this.versionFilter();
     return this.history().filter(h => {
-      if (version !== 'ALL' && (version === 'REPLACED') !== isReplaced(h)) return false;
+      if (version === 'CURRENT' && !isCurrent(h)) return false;
+      if (version === 'REPLACED' && !isReplaced(h)) return false;
+      if (version === 'DELETED' && !isDeleted(h)) return false;
       const ok = batchCounts(h.result).toFix === 0;
       return (status === 'ALL' || (status === 'SUCCESS') === ok)
         && inHeaderPays(pays, h.paysId)
@@ -309,6 +318,7 @@ export class PayslipListComponent implements OnInit {
   });
 
   private statusBadge(h: PayslipHistoryEntry): BadgeCell {
+    if (isDeleted(h)) return { label: this.t('PAYROLL.PAYSLIPS.LIST.STATUS_DELETED'), options: { variant: 'danger', size: 'sm', dot: true } };
     if (isReplaced(h)) return { label: this.t('PAYROLL.PAYSLIPS.LIST.STATUS_REPLACED'), options: { variant: 'neutral', size: 'sm', dot: true } };
     const c = batchCounts(h.result);
     return c.toFix === 0
@@ -383,6 +393,14 @@ export class PayslipListComponent implements OnInit {
       icon: 'visibility',
       tooltip: this.t('PAYROLL.PAYSLIPS.LIST.OPEN'),
       onClick: (row: TableRow) => this.open(String(row['id'])),
+    }, {
+      id: 'delete',
+      icon: 'delete',
+      tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
+      variant: 'danger',
+      hidden: (row: TableRow) => !this.canDelete(String(row['id'])),
+      disabled: () => this.deleting(),
+      onClick: (row: TableRow) => this.confirmDelete(String(row['id'])),
     }],
   }));
 
@@ -393,17 +411,23 @@ export class PayslipListComponent implements OnInit {
     return this.filtered().filter(h => ids.has(h.id)).map(h => {
       const c = batchCounts(h.result);
       const a = this.amounts(h);
+      const actions: EntityCardAction[] = canDeleteBatch(h)
+        ? [{ id: 'delete', icon: 'delete', variant: 'danger', tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
+             callback: () => this.confirmDelete(h.id) }]
+        : [];
       return {
         id: h.id,
         options: {
           variant: 'glass',
+          actions,
           clickable: true,
           metadata: {
             title: `${this.periodLabel(h.periodYear, h.periodMonth)} · ${this.paysName(h)}`,
             subtitle: `${h.fileName} · ${dateFmt.format(new Date(h.processedAt))}`,
-            status: isReplaced(h) ? 'inactive' : c.toFix === 0 ? 'active' : 'pending',
+            status: !isCurrent(h) ? 'inactive' : c.toFix === 0 ? 'active' : 'pending',
             // Sans nombre : la métrique « À corriger » de la carte le donne déjà.
-            statusLabel: this.t(isReplaced(h) ? 'PAYROLL.PAYSLIPS.LIST.STATUS_REPLACED'
+            statusLabel: this.t(isDeleted(h) ? 'PAYROLL.PAYSLIPS.LIST.STATUS_DELETED'
+              : isReplaced(h) ? 'PAYROLL.PAYSLIPS.LIST.STATUS_REPLACED'
               : c.toFix === 0 ? 'PAYROLL.PAYSLIPS.LIST.STATUS_COMPLETE' : 'PAYROLL.PAYSLIPS.LIST.STATUS_TO_CHECK_SHORT'),
           },
           metricsColumns: 3,
@@ -447,5 +471,55 @@ export class PayslipListComponent implements OnInit {
 
   open(id: string): void {
     this.router.navigate([id], { relativeTo: this.route });
+  }
+
+  // ── Suppression logique (même pop-up que le rapport d'un lot) ──────────────
+  readonly deleting = signal(false);
+
+  private canDelete(id: string): boolean {
+    const h = this.store.find(id);
+    return !!h && canDeleteBatch(h);
+  }
+
+  /** Le lot reste dans l'audit payroll et peut être restauré (filtre « Lots supprimés »). */
+  confirmDelete(id: string): void {
+    const h = this.store.find(id);
+    if (!h || !canDeleteBatch(h) || this.deleting()) return;
+    const D = 'PAYROLL.PAYSLIPS.DELETE.';
+    const dateFmt = new Intl.DateTimeFormat(this.numberLocale(), { dateStyle: 'short', timeStyle: 'short' });
+    const params = {
+      period: `${this.periodLabel(h.periodYear, h.periodMonth)} – ${this.paysName(h)}`,
+      file: h.fileName,
+      date: dateFmt.format(new Date(h.processedAt)),
+    };
+    this.modalService.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      title: this.t(`${D}TITLE`),
+      icon: 'delete',
+      size: 'sm',
+      body: [this.t(isReplaced(h) ? `${D}BODY_REPLACED` : `${D}BODY`, params), this.t(`${D}SHAREPOINT`)].join(' '),
+      buttons: [
+        { label: this.t('PAYROLL.PAYSLIPS.CONFIRM.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: this.t(`${D}OK`), variant: 'primary', icon: 'delete',
+          action: ref => { ref.close(); this.remove(h.id); } },
+      ],
+    });
+  }
+
+  private remove(id: string): void {
+    this.deleting.set(true);
+    this.store.delete(id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.notification.success(this.t('PAYROLL.PAYSLIPS.DELETE.DONE'));
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.deleting.set(false);
+        this.notification.error(err?.error?.message ?? this.t('PAYROLL.PAYSLIPS.NOTIFY.ERROR'));
+      },
+    });
   }
 }

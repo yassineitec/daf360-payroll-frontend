@@ -11,6 +11,7 @@ import { PayrollApiService, type AuditEntryDto, type PaysDto } from '../../../co
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
+import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import { AdminPager, AdminSpinnerComponent, AdminTableFooterComponent } from './admin-section-kit';
 import { rememberAdminState } from './admin-section-state';
 import { UserStore } from '../../../core/user.store';
@@ -37,6 +38,7 @@ import { flagDataUri } from '../../../shared/country-flags';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdminPaysPickerComponent,
     TranslatePipe, DatePipe, AdminSectionHeaderComponent, AdminSpinnerComponent, AdminTableFooterComponent,
     DataTableComponent, SearchToolbarComponent, TabsComponent,
   ],
@@ -47,8 +49,8 @@ import { flagDataUri } from '../../../shared/country-flags';
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.AUDIT' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.AUDIT.HINT' | translate">
-        <!-- Plus de choix du pays ici : il vient des drapeaux de la barre latérale (entrée
-             flagPaysId, passée par parameter-sets). -->
+        <!-- Pays : celui des drapeaux ; plusieurs pays affichés → choix dans ce sélecteur. -->
+        <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="selectPays($event)" />
       </app-admin-section-header>
 
       <!-- Onglets de la lib par type de modification (avec compteurs), comme les autres listes. -->
@@ -266,6 +268,8 @@ export class PayrollAuditAdminComponent implements OnInit {
    * sinon celui de l'utilisateur, sinon le seul pays proposé.
    */
   readonly flagPaysId = input<number | null>(null);
+  /** Pays affichés par la barre (`listPaysIds`) : plusieurs → sélecteur de pays dans l'en-tête. */
+  readonly paysIds = input<number[]>([]);
 
   private pickPays(list: PaysDto[]): PaysDto | null {
     const wanted = this.flagPaysId();

@@ -15,6 +15,7 @@ import { PAYROLL_EDIT_PARAMSET_PERMISSIONS } from '../../../core/payroll-nav';
 import { distinctSorted, pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
+import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import {
   AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent,
 } from './admin-section-kit';
@@ -42,6 +43,7 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdminPaysPickerComponent,
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent,
@@ -54,6 +56,7 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
       <app-admin-section-header
         [title]="'PAYROLL.ADMIN_HOME.CARDS.BENEFITS' | translate"
         [subtitle]="'PAYROLL.ADMIN_HOME.BENEFITS.HINT' | translate">
+        <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="selectPays($event)" />
         <app-config-activity-button section="benefits" [paysId]="paysId()" />
         <!-- Plus de choix du pays ici : il vient des drapeaux de la barre latérale (entrée
              flagPaysId, passée par parameter-sets). -->
@@ -223,6 +226,8 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
    * sinon celui de l'utilisateur, sinon le seul pays proposé.
    */
   readonly flagPaysId = input<number | null>(null);
+  /** Pays affichés par la barre (`listPaysIds`) : plusieurs → sélecteur de pays dans l'en-tête. */
+  readonly paysIds = input<number[]>([]);
 
   private pickPays(list: PaysDto[]): PaysDto | null {
     const wanted = this.flagPaysId();
