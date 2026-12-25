@@ -14,7 +14,7 @@ import { PeriodClosureLookupService } from '../../core/period-closure-lookup.ser
 import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_REOPEN_PERIOD_PERMISSIONS } from '../../core/payroll-nav';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
-import { checklistIcon, checklistIssueCount, reasonError, stateVariant } from './period-closure.util';
+import { checklistIcon, checklistSummary, reasonError, stateVariant } from './period-closure.util';
 
 /**
  * Paie › Clôture de paie (V46). Le pays est celui des drapeaux de la barre du haut
@@ -87,10 +87,12 @@ import { checklistIcon, checklistIssueCount, reasonError, stateVariant } from '.
         <h4 class="pc-checklist__title">
           {{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_TITLE' | translate }}
           @if (checklist(); as items) {
-            @if (issueCount() > 0) {
+            @if (summary().kind === 'ISSUES') {
               <span class="pc-checklist__summary pc-checklist__summary--issue">
-                {{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_ISSUES' | translate: { count: issueCount() } }}
+                {{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_ISSUES' | translate: { count: summary().count } }}
               </span>
+            } @else if (summary().kind === 'UNKNOWN') {
+              <span class="pc-checklist__summary">{{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_SOME_UNKNOWN' | translate }}</span>
             } @else {
               <span class="pc-checklist__summary">{{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_ALL_OK' | translate }}</span>
             }
@@ -247,7 +249,7 @@ export class PeriodClosureComponent {
   readonly checklistLoading = signal(false);
   readonly checklistError = signal<string | null>(null);
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
-  readonly issueCount = computed(() => checklistIssueCount(this.checklist()));
+  readonly summary = computed(() => checklistSummary(this.checklist()));
   modalRef: ModalRef | null = null;
 
   private readonly closeTpl = viewChild.required<TemplateRef<unknown>>('closeTpl');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoCloseExample, checklistIcon, checklistIssueCount, inputDeadlineDate, reasonError, stateVariant, REASON_MIN } from './period-closure.util';
+import { autoCloseExample, checklistIcon, checklistIssueCount, checklistSummary, inputDeadlineDate, reasonError, stateVariant, REASON_MIN } from './period-closure.util';
 
 describe('period-closure util', () => {
   it('maps each state to a badge variant', () => {
@@ -43,5 +43,13 @@ describe('period-closure util', () => {
     expect(checklistIcon('OK')).toBe('check_circle');
     expect(checklistIcon('ISSUE')).toBe('warning');
     expect(checklistIcon('UNKNOWN')).toBe('help');
+  });
+
+  it('summarises the checklist: issues > unknown > ok', () => {
+    const mk = (severity: 'WARNING' | 'INFO', status: 'OK' | 'ISSUE' | 'UNKNOWN') => ({ severity, status }) as never;
+    expect(checklistSummary([mk('WARNING', 'ISSUE'), mk('INFO', 'UNKNOWN')])).toEqual({ kind: 'ISSUES', count: 1 });
+    expect(checklistSummary([mk('WARNING', 'OK'), mk('WARNING', 'UNKNOWN')])).toEqual({ kind: 'UNKNOWN', count: 0 });
+    expect(checklistSummary([mk('WARNING', 'OK'), mk('INFO', 'OK')])).toEqual({ kind: 'OK', count: 0 });
+    expect(checklistSummary(null)).toEqual({ kind: 'OK', count: 0 });
   });
 });

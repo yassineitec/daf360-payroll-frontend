@@ -50,6 +50,16 @@ export function checklistIssueCount(items: readonly PeriodChecklistItemDto[] | n
   return (items ?? []).filter(i => i.severity === 'WARNING' && i.status === 'ISSUE').length;
 }
 
+export type ChecklistSummary = { kind: 'ISSUES' | 'UNKNOWN' | 'OK'; count: number };
+
+/** ISSUES if any WARNING is an issue; else UNKNOWN if any item could not be checked; else OK. */
+export function checklistSummary(items: readonly PeriodChecklistItemDto[] | null | undefined): ChecklistSummary {
+  const count = checklistIssueCount(items);
+  if (count > 0) return { kind: 'ISSUES', count };
+  if ((items ?? []).some(i => i.status === 'UNKNOWN')) return { kind: 'UNKNOWN', count: 0 };
+  return { kind: 'OK', count: 0 };
+}
+
 export function checklistIcon(status: PeriodChecklistItemDto['status']): string {
   return status === 'OK' ? 'check_circle' : status === 'ISSUE' ? 'warning' : 'help';
 }
