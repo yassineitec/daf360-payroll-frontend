@@ -41,6 +41,8 @@ import {
   type ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type PaysDto } from '../../core/payroll-api.service';
+import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
+import { closedText } from '../period-closure/closed-text';
 import { rememberEmployee } from './engine-results-employee';
 import { EmployeeConfigService } from '../employee-config/employee-config.service';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
@@ -895,6 +897,23 @@ export class EngineResultsListComponent implements OnInit {
   readonly batchPaysId   = signal<number | null>(null);
   readonly batchMonth    = signal(new Date().getMonth() + 1);
   readonly batchYear     = signal(new Date().getFullYear());
+
+  private readonly closureLookup = inject(PeriodClosureLookupService);
+  /** Le mois choisi dans la pop-up est clôturé (V46) : texte du bandeau, sinon null. */
+  readonly batchClosedText = signal<string | null>(null);
+  private batchClosedSeq = 0;
+  private readonly watchBatchClosed = effect(() => {
+    const paysId = this.batchPaysId(), year = this.batchYear(), month = this.batchMonth();
+    untracked(() => {
+      const seq = ++this.batchClosedSeq;
+      this.batchClosedText.set(null);
+      if (!paysId) return;
+      this.closureLookup.month(paysId, year, month).subscribe(m => {
+        if (seq !== this.batchClosedSeq || !m || m.status !== 'CLOSED') return;
+        this.batchClosedText.set(closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()));
+      });
+    });
+  });
   readonly batchJours    = signal(22);
   readonly batchSkipDone = signal(true);
 
@@ -966,7 +985,8 @@ export class EngineResultsListComponent implements OnInit {
 
   canBatch(): boolean {
     return !!this.batchPaysId() && !this.batchPrepLoading() && !this.batchRunning() && !this.batchFinished()
-      && this.batchJours() >= 1 && this.batchPlan().targets.length > 0;
+      && this.batchJours() >= 1 && this.batchPlan().targets.length > 0
+      && !this.batchClosedText();
   }
 
   openBatch(): void {
@@ -1071,6 +1091,7 @@ export class EngineResultsListComponent implements OnInit {
   }
 
   runBatch(): void {
+    if (this.batchClosedText()) return;
     if (!this.canBatch()) return;
     const paysId = this.batchPaysId()!;
     const periodYear = this.batchYear(), periodMonth = this.batchMonth(), jours = this.batchJours();

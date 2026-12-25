@@ -16,6 +16,8 @@ import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-eng
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
 import { CurrencyService, monthKey } from '../../core/currency.service';
 import { EmployeeProfileDetail, HrProfileService, contractTypeLabel } from '../../core/hr-profile.service';
+import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
+import { closedText } from '../period-closure/closed-text';
 import { recallEmployee } from './engine-results-employee';
 import { EmployeeConfigService } from '../employee-config/employee-config.service';
 import { EngineResultDetailComponent } from './engine-result-detail.component';
@@ -849,13 +851,31 @@ export class EngineResultsComponent {
   });
 
   canCalc(): boolean {
-    return !!this.calcPaysId() && !!this.calcContract() && this.calcJours() >= 1 && !this.calcRunning();
+    return !!this.calcPaysId() && !!this.calcContract() && this.calcJours() >= 1 && !this.calcRunning()
+      && !this.calcClosedText();
   }
 
   // ── Aperçu du mois (V41) : même calcul que « Lancer le calcul », rien d'enregistré ──────
   // Rejoué à chaque changement de pays / période / contrat / jours tant que la pop-up est
   // ouverte : heures sup. de week-end, absences, autorisations, primes, avances et net estimé.
   readonly calcOpen           = signal(false);
+
+  private readonly closureLookup = inject(PeriodClosureLookupService);
+  /** Le mois choisi dans la pop-up est clôturé (V46) : texte du bandeau, sinon null. */
+  readonly calcClosedText = signal<string | null>(null);
+  private closedSeq = 0;
+  private readonly watchClosed = effect(() => {
+    const open = this.calcOpen(), paysId = this.calcPaysId(), year = this.calcYear(), month = this.calcMonth();
+    untracked(() => {
+      const seq = ++this.closedSeq;
+      this.calcClosedText.set(null);
+      if (!open || !paysId) return;
+      this.closureLookup.month(paysId, year, month).subscribe(m => {
+        if (seq !== this.closedSeq || !m || m.status !== 'CLOSED') return;
+        this.calcClosedText.set(closedText(m, k => this.t(k.key, k.params), this.translate.currentLang()));
+      });
+    });
+  });
   readonly calcPreview        = signal<RunPayrollResponse | null>(null);
   readonly calcPreviewLoading = signal(false);
   readonly calcPreviewError   = signal<string | null>(null);
@@ -1020,6 +1040,7 @@ export class EngineResultsComponent {
    *  `disabled` réactif. Succès : pop-up fermée, historique rechargé, bulletin ouvert. */
   private submitCalc(): void {
     if (this.calcRunning()) return;
+    if (this.calcClosedText()) { this.calcError.set(this.calcClosedText()); return; }
     if (!this.canCalc()) {
       this.calcError.set(this.t('PAYROLL.ENGINE_RESULTS.CALC_INCOMPLETE'));
       return;

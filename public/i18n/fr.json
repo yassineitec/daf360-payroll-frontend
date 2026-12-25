@@ -2078,6 +2078,9 @@
     },
     "ENGINE_RESULTS": {
       "TITLE": "Charge salariale",
+      "MONTH_CLOSED": "Ce mois est clôturé (le {{date}}{{by}}). Rouvrez-le dans Paie › Clôture de paie pour recalculer.",
+      "MONTH_CLOSED_BY": " par {{name}}",
+      "MONTH_CLOSED_AUTO": " automatiquement",
       "BREADCRUMB": "Charge salariale",
       "ACTIONS_TITLE": "Actions",
       "CALC_BUTTON": "Calculer la paie",
