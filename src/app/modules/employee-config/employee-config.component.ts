@@ -1382,9 +1382,9 @@ export class EmployeeConfigComponent implements OnInit {
         this.bonusModalRef = null;
         this.notify.success(this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_SAVE_SUCCESS'));
       },
-      error: () => {
+      error: err => {
         this.addingBonus.set(false);
-        this.notify.error(this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_SAVE_ERROR'));
+        this.notify.error(serverDetail(err) ?? this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_SAVE_ERROR'));
       },
     });
   }
@@ -1433,7 +1433,7 @@ export class EmployeeConfigComponent implements OnInit {
         this.bonuses.set(this.bonuses().filter(b => b.id !== bonusId));
         this.notify.success(this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_DELETE_SUCCESS'));
       },
-      error: () => this.notify.error(this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_DELETE_ERROR')),
+      error: err => this.notify.error(serverDetail(err) ?? this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_DELETE_ERROR')),
     });
   }
 
@@ -1470,4 +1470,10 @@ export class EmployeeConfigComponent implements OnInit {
       error: () => this.contractTypes.set([]),
     });
   }
+}
+
+/** Problem-detail text sent by the server (e.g. « date limite de saisie dépassée »), if any. */
+function serverDetail(err: unknown): string | null {
+  const body = (err as { error?: { detail?: unknown } } | null)?.error;
+  return typeof body?.detail === 'string' && body.detail.trim() ? body.detail : null;
 }

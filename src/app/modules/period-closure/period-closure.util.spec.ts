@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoCloseExample, reasonError, stateVariant, REASON_MIN } from './period-closure.util';
+import { autoCloseExample, checklistIcon, checklistIssueCount, inputDeadlineDate, reasonError, stateVariant, REASON_MIN } from './period-closure.util';
 
 describe('period-closure util', () => {
   it('maps each state to a badge variant', () => {
@@ -25,5 +25,23 @@ describe('period-closure util', () => {
     expect(autoCloseExample(25, -1, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: null });
     expect(autoCloseExample(25, 61, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: null });
     expect(autoCloseExample(25, 60, 2026, 11)).toEqual({ target: '2026-11-25', autoClose: '2027-01-24' });
+  });
+  it('computes the input deadline date, clamped to the month end', () => {
+    expect(inputDeadlineDate(20, 2026, 11)).toBe('2026-11-20');
+    expect(inputDeadlineDate(31, 2026, 11)).toBe('2026-11-30');
+    expect(inputDeadlineDate(31, 2026, 2)).toBe('2026-02-28');
+    expect(inputDeadlineDate(null, 2026, 11)).toBeNull();
+    expect(inputDeadlineDate(0, 2026, 11)).toBeNull();
+    expect(inputDeadlineDate(32, 2026, 11)).toBeNull();
+  });
+
+  it('counts only WARNING items in ISSUE and maps statuses to icons', () => {
+    const it = (severity: 'WARNING' | 'INFO', status: 'OK' | 'ISSUE' | 'UNKNOWN') =>
+      ({ code: 'X', severity, status, count: null, label: '', details: [] });
+    expect(checklistIssueCount([it('WARNING', 'ISSUE'), it('INFO', 'ISSUE'), it('WARNING', 'OK'), it('WARNING', 'UNKNOWN'), it('WARNING', 'ISSUE')])).toBe(2);
+    expect(checklistIssueCount(null)).toBe(0);
+    expect(checklistIcon('OK')).toBe('check_circle');
+    expect(checklistIcon('ISSUE')).toBe('warning');
+    expect(checklistIcon('UNKNOWN')).toBe('help');
   });
 });

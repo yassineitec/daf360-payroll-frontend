@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -6,14 +7,14 @@ import {
   type BadgeCell, type ModalRef, type SelectOption, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import {
-  PayrollApiService, type PaysDto, type PeriodClosureEventDto, type PeriodClosureMonthDto,
+  PayrollApiService, type PaysDto, type PeriodChecklistItemDto, type PeriodClosureEventDto, type PeriodClosureMonthDto,
 } from '../../core/payroll-api.service';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
 import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_REOPEN_PERIOD_PERMISSIONS } from '../../core/payroll-nav';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { UserStore } from '../../core/user.store';
-import { reasonError, stateVariant } from './period-closure.util';
+import { checklistIcon, checklistIssueCount, reasonError, stateVariant } from './period-closure.util';
 
 /**
  * Paie › Clôture de paie (V46). Le pays est celui des drapeaux de la barre du haut
@@ -25,7 +26,7 @@ import { reasonError, stateVariant } from './period-closure.util';
   selector: 'app-period-closure',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ButtonComponent, DataTableComponent, PageComponent, PageHeaderComponent, SelectComponent],
+  imports: [NgTemplateOutlet, TranslatePipe, ButtonComponent, DataTableComponent, PageComponent, PageHeaderComponent, SelectComponent],
   template: `
     <daf-page>
       <daf-page-header
@@ -51,6 +52,7 @@ import { reasonError, stateVariant } from './period-closure.util';
     <ng-template #closeTpl>
       <div class="pc-modal">
         <p>{{ 'PAYROLL.PERIOD_CLOSURE.CLOSE_TEXT' | translate }}</p>
+        <ng-container [ngTemplateOutlet]="checklistTpl" />
         @if (selected()?.resultCount === 0) {
           <label class="pc-check">
             <input type="checkbox" [checked]="confirmNoResults()" (change)="confirmNoResults.set($any($event.target).checked)" />
@@ -67,6 +69,66 @@ import { reasonError, stateVariant } from './period-closure.util';
             (onClick)="confirmClose()" />
         </div>
       </div>
+    </ng-template>
+
+    <ng-template #controlsTpl>
+      <div class="pc-modal">
+        <ng-container [ngTemplateOutlet]="checklistTpl" />
+        <div class="pc-actions">
+          <daf-button [options]="{ variant: 'secondary', label: ('PAYROLL.PERIOD_CLOSURE.CLOSE_MODAL' | translate) }"
+            (onClick)="modalRef?.close()" />
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- Contrôles avant clôture : partagé par la pop-up de clôture et la pop-up « Contrôles » -->
+    <ng-template #checklistTpl>
+      <section class="pc-checklist" [attr.aria-label]="'PAYROLL.PERIOD_CLOSURE.CHECKLIST_TITLE' | translate">
+        <h4 class="pc-checklist__title">
+          {{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_TITLE' | translate }}
+          @if (checklist(); as items) {
+            @if (issueCount() > 0) {
+              <span class="pc-checklist__summary pc-checklist__summary--issue">
+                {{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_ISSUES' | translate: { count: issueCount() } }}
+              </span>
+            } @else {
+              <span class="pc-checklist__summary">{{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_ALL_OK' | translate }}</span>
+            }
+          }
+        </h4>
+        @if (checklistLoading()) {
+          <p class="pc-muted" role="status">{{ 'PAYROLL.PERIOD_CLOSURE.CHECKLIST_LOADING' | translate }}</p>
+        } @else if (checklistError()) {
+          <p class="pc-muted" role="status">{{ checklistError() }}</p>
+        } @else {
+          <ul class="pc-checklist__list">
+            @for (it of checklist() ?? []; track it.code) {
+              <li class="pc-check-item">
+                <div class="pc-check-item__row">
+                  <span class="material-symbols-outlined pc-check-item__icon"
+                    [class.pc-ok]="it.status === 'OK'"
+                    [class.pc-issue]="it.status === 'ISSUE'"
+                    [class.pc-unknown]="it.status === 'UNKNOWN'"
+                    [attr.aria-label]="('PAYROLL.PERIOD_CLOSURE.CHECK_STATUS.' + it.status) | translate"
+                    role="img">{{ icon(it.status) }}</span>
+                  <span class="pc-check-item__label">{{ it.label }}</span>
+                  @if (it.details.length) {
+                    <button type="button" class="pc-link" [attr.aria-expanded]="isExpanded(it.code)"
+                      (click)="toggleDetails(it.code)">
+                      {{ (isExpanded(it.code) ? 'PAYROLL.PERIOD_CLOSURE.HIDE_DETAILS' : 'PAYROLL.PERIOD_CLOSURE.SHOW_DETAILS') | translate }}
+                    </button>
+                  }
+                </div>
+                @if (it.details.length && isExpanded(it.code)) {
+                  <ul class="pc-check-item__details">
+                    @for (d of it.details; track $index) { <li>{{ d }}</li> }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
     </ng-template>
 
     <ng-template #reopenTpl>
@@ -134,6 +196,17 @@ import { reasonError, stateVariant } from './period-closure.util';
     .pc-check { display: flex; gap: 8px; align-items: flex-start; }
     .pc-history { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
     .pc-reason { font-style: italic; }
+    .pc-checklist { border: 1px solid var(--daf-border, #d5dde1); border-radius: 8px; padding: 10px 12px; }
+    .pc-checklist__title { margin: 0 0 8px; font-size: .95rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pc-checklist__summary { font-size: .8rem; font-weight: 500; color: #15803d; }
+    .pc-checklist__summary--issue { color: #b45309; }
+    .pc-checklist__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
+    .pc-check-item__row { display: flex; gap: 8px; align-items: center; }
+    .pc-check-item__label { flex: 1; min-width: 0; }
+    .pc-check-item__icon { font-size: 20px; line-height: 1; }
+    .pc-ok { color: #15803d; } .pc-issue { color: #b45309; } .pc-unknown { color: var(--daf-text-muted, #5b6b73); }
+    .pc-check-item__details { margin: 4px 0 0 28px; padding-left: 16px; font-size: .85rem; color: var(--daf-text-muted, #5b6b73); max-height: 160px; overflow: auto; }
+    .pc-link { background: none; border: 0; padding: 0; color: var(--daf-primary, #0f766e); cursor: pointer; font: inherit; font-size: .8rem; text-decoration: underline; }
   `],
 })
 export class PeriodClosureComponent {
@@ -170,11 +243,17 @@ export class PeriodClosureComponent {
   readonly reason = signal('');
   readonly dateDraft = signal<string | null>(null);
   readonly history = signal<PeriodClosureEventDto[]>([]);
+  readonly checklist = signal<PeriodChecklistItemDto[] | null>(null);
+  readonly checklistLoading = signal(false);
+  readonly checklistError = signal<string | null>(null);
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+  readonly issueCount = computed(() => checklistIssueCount(this.checklist()));
   modalRef: ModalRef | null = null;
 
   private readonly closeTpl = viewChild.required<TemplateRef<unknown>>('closeTpl');
   private readonly reopenTpl = viewChild.required<TemplateRef<unknown>>('reopenTpl');
   private readonly dateTpl = viewChild.required<TemplateRef<unknown>>('dateTpl');
+  private readonly controlsTpl = viewChild.required<TemplateRef<unknown>>('controlsTpl');
   private readonly historyTpl = viewChild.required<TemplateRef<unknown>>('historyTpl');
 
   readonly canClose = computed(() => PAYROLL_CLOSE_PERIOD_PERMISSIONS.some(c => this.userStore.hasPermission(c)));
@@ -211,6 +290,8 @@ export class PeriodClosureComponent {
     { key: 'month',   label: this.t('PAYROLL.PERIOD_CLOSURE.COL_MONTH') },
     { key: 'target',  label: this.t('PAYROLL.PERIOD_CLOSURE.COL_TARGET') },
     { key: 'auto',    label: this.t('PAYROLL.PERIOD_CLOSURE.COL_AUTO') },
+    { key: 'deadline', label: this.t('PAYROLL.PERIOD_CLOSURE.COL_INPUT_DEADLINE') },
+    { key: 'lock',    label: this.t('PAYROLL.PERIOD_CLOSURE.COL_INPUT_LOCK'), type: 'badge' },
     { key: 'state',   label: this.t('PAYROLL.PERIOD_CLOSURE.COL_STATE'), type: 'badge' },
     { key: 'closed',  label: this.t('PAYROLL.PERIOD_CLOSURE.COL_CLOSED') },
     { key: 'results', label: this.t('PAYROLL.PERIOD_CLOSURE.COL_RESULTS'), align: 'right' },
@@ -223,6 +304,11 @@ export class PeriodClosureComponent {
       : `${this.day(m.targetDate)} (${this.t(m.targetDateSource === 'OVERRIDE'
           ? 'PAYROLL.PERIOD_CLOSURE.SOURCE_OVERRIDE' : 'PAYROLL.PERIOD_CLOSURE.SOURCE_RULE')})`,
     auto: m.autoCloseSuspended ? this.t('PAYROLL.PERIOD_CLOSURE.SUSPENDED') : this.day(m.autoCloseDate),
+    deadline: this.day(m.inputDeadline ?? null),
+    // Badge seulement quand la saisie est verrouillée par la date limite ; sinon cellule vide.
+    lock: m.inputLock === 'DEADLINE_PASSED'
+      ? { label: this.t('PAYROLL.PERIOD_CLOSURE.INPUT_LOCKED'), options: { variant: 'warning', size: 'sm' } } satisfies BadgeCell
+      : '',
     state: { label: this.t('PAYROLL.PERIOD_CLOSURE.STATE.' + m.state),
              options: { variant: stateVariant(m.state), size: 'sm' } } satisfies BadgeCell,
     closed: m.status === 'CLOSED'
@@ -247,6 +333,8 @@ export class PeriodClosureComponent {
         hidden: (row: TableRow) => !this.canClose() || (row['_source'] as PeriodClosureMonthDto).status !== 'OPEN'
           || this.isFuture((row['_source'] as PeriodClosureMonthDto).month),
         onClick: (row: TableRow) => this.openDate(row['_source'] as PeriodClosureMonthDto) },
+      { id: 'controls', icon: 'fact_check', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_CONTROLS'),
+        onClick: (row: TableRow) => this.openControls(row['_source'] as PeriodClosureMonthDto) },
       { id: 'history', icon: 'history', tooltip: this.t('PAYROLL.PERIOD_CLOSURE.ACTION_HISTORY'),
         onClick: (row: TableRow) => this.openHistory(row['_source'] as PeriodClosureMonthDto) },
     ],
@@ -284,9 +372,38 @@ export class PeriodClosureComponent {
     this.modalRef = this.modal.open({ title, icon, body: tpl, size: 'md', closeOnBackdrop: false });
   }
 
+  icon = checklistIcon;
+  isExpanded(code: string): boolean { return this.expanded().has(code); }
+  toggleDetails(code: string): void {
+    this.expanded.update(s => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
+  }
+  private checklistSeq = 0;
+  /** Charge les contrôles du mois ; une réponse périmée (autre mois / pop-up refermée) est ignorée. */
+  private loadChecklist(m: PeriodClosureMonthDto): void {
+    const id = this.paysId();
+    const s = ++this.checklistSeq;
+    this.checklist.set(null);
+    this.checklistError.set(null);
+    this.expanded.set(new Set());
+    if (id == null) return;
+    this.checklistLoading.set(true);
+    this.api.getPeriodClosureChecklist(id, this.year(), m.month).subscribe({
+      next: r => { if (s === this.checklistSeq) { this.checklist.set(r?.items ?? []); this.checklistLoading.set(false); } },
+      // Erreur : message discret, la clôture reste possible.
+      error: () => { if (s === this.checklistSeq) {
+        this.checklistError.set(this.t('PAYROLL.PERIOD_CLOSURE.CHECKLIST_ERROR')); this.checklistLoading.set(false); } },
+    });
+  }
+  openControls(m: PeriodClosureMonthDto): void {
+    this.selected.set(m);
+    this.loadChecklist(m);
+    this.open(this.controlsTpl(), this.t('PAYROLL.PERIOD_CLOSURE.CONTROLS_TITLE', { month: this.monthLabel(m.month) }), 'fact_check');
+  }
+
   openClose(m: PeriodClosureMonthDto): void {
     this.selected.set(m);
     this.confirmNoResults.set(false);
+    this.loadChecklist(m);
     this.open(this.closeTpl(), this.t('PAYROLL.PERIOD_CLOSURE.CLOSE_TITLE', { month: this.monthLabel(m.month) }), 'lock');
   }
   openReopen(m: PeriodClosureMonthDto): void {

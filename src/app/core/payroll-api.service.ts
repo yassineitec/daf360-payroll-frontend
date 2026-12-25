@@ -644,6 +644,8 @@ export interface LeaveSettingsDto {
   closingDay: number | null;
   /** Jours après l'objectif avant la clôture automatique ; null = jamais. */
   autoCloseDelayDays: number | null;
+  /** Dernier jour de saisie du mois (1-31, ramené à la fin du mois) ; null = pas de date limite. */
+  inputDeadlineDay: number | null;
 }
 
 /** Un mois de la page « Clôture de paie » (PeriodClosureService.MonthView). */
@@ -661,7 +663,20 @@ export interface PeriodClosureMonthDto {
   closedAuto: boolean;
   autoCloseSuspended: boolean;
   resultCount: number;
+  /** Dernier jour de saisie (yyyy-MM-dd) ; null = pas de date limite. */
+  inputDeadline: string | null;
+  inputLock: 'OPEN' | 'DEADLINE_PASSED' | 'CLOSED';
 }
+export type ChecklistStatus = 'OK' | 'ISSUE' | 'UNKNOWN';
+export interface PeriodChecklistItemDto {
+  code: string;
+  severity: 'WARNING' | 'INFO';
+  status: ChecklistStatus;
+  count: number | null;
+  label: string;
+  details: string[];
+}
+export interface PeriodChecklistDto { items: PeriodChecklistItemDto[]; }
 export interface PeriodClosureEventDto {
   id: number;
   eventType: 'CLOSED' | 'AUTO_CLOSED' | 'REOPENED' | 'DATE_CHANGED';
@@ -764,9 +779,14 @@ export class PayrollApiService {
       `${this.base}/admin/leave-settings/${paysId}/leave-types/${encodeURIComponent(code)}`, { deductsSalary });
   }
 
-  saveLeaveClosing(paysId: number, closingDay: number | null, autoCloseDelayDays: number | null): Observable<LeaveSettingsDto> {
+  saveLeaveClosing(paysId: number, closingDay: number | null, autoCloseDelayDays: number | null,
+                   inputDeadlineDay: number | null): Observable<LeaveSettingsDto> {
     return this.http.put<LeaveSettingsDto>(`${this.base}/admin/leave-settings/${paysId}/closing`,
-      { closingDay, autoCloseDelayDays });
+      { closingDay, autoCloseDelayDays, inputDeadlineDay });
+  }
+
+  getPeriodClosureChecklist(paysId: number, year: number, month: number): Observable<PeriodChecklistDto> {
+    return this.http.get<PeriodChecklistDto>(`${this.base}/period-closures/${paysId}/${year}/${month}/checklist`);
   }
 
   getPeriodClosures(paysId: number, year: number): Observable<PeriodClosureMonthDto[]> {

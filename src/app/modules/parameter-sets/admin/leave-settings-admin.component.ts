@@ -13,7 +13,7 @@ import {
 } from '../../../core/payroll-api.service';
 import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS } from '../../../core/payroll-nav';
 import { UserStore } from '../../../core/user.store';
-import { autoCloseExample } from '../../period-closure/period-closure.util';
+import { autoCloseExample, inputDeadlineDate } from '../../period-closure/period-closure.util';
 import { pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
@@ -145,7 +145,13 @@ const DEFAULT_PAGE_SIZE = 20;
                         ? ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_OFF' | translate)
                         : ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DAYS' | translate: { days: s.autoCloseDelayDays }) }}</dd>
                 </div>
-                @if (closingExampleText(s.closingDay ?? null, s.autoCloseDelayDays ?? null); as ex) {
+                <div class="ls-fact">
+                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate }}</dt>
+                  <dd>{{ s.inputDeadlineDay == null
+                        ? ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_NONE' | translate)
+                        : ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_VALUE' | translate: { day: s.inputDeadlineDay }) }}</dd>
+                </div>
+                @if (closingExampleText(s.closingDay ?? null, s.autoCloseDelayDays ?? null, s.inputDeadlineDay ?? null); as ex) {
                   <div class="ls-fact">
                     <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_CURRENT' | translate }}</dt>
                     <dd class="ls-fact__strong">{{ ex }}</dd>
@@ -398,8 +404,14 @@ const DEFAULT_PAGE_SIZE = 20;
                          label: ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY' | translate),
                          hint: ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY_HINT' | translate) }"
             (valueChange)="autoDelayDraft.set(toNumber($event)); closingError.set(null)" />
+          <daf-form-field
+            [value]="inputDeadlineDraft() ?? ''"
+            [options]="{ type: 'number', align: 'end', fullWidth: true,
+                         label: ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate),
+                         hint: ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_HINT' | translate) }"
+            (valueChange)="inputDeadlineDraft.set(toNumber($event)); closingError.set(null)" />
         </div>
-        @if (closingExampleText(closingDayDraft(), autoDelayDraft()); as ex) {
+        @if (closingExampleText(closingDayDraft(), autoDelayDraft(), inputDeadlineDraft()); as ex) {
           <p class="ls-example">{{ ex }}</p>
         }
         @if (closingError()) {
@@ -932,27 +944,33 @@ export class LeaveSettingsAdminComponent {
     PAYROLL_CLOSE_PERIOD_PERMISSIONS.some(code => this.userStore.hasPermission(code)));
   readonly closingDayDraft = signal<number | null>(null);
   readonly autoDelayDraft = signal<number | null>(null);
+  readonly inputDeadlineDraft = signal<number | null>(null);
   readonly closingError = signal<string | null>(null);
   private readonly closingTpl = viewChild.required<TemplateRef<unknown>>('closingTpl');
   closingModal: ModalRef | null = null;
 
   /** « Novembre 2026 : objectif le 25/11/2026, clôture automatique dans la nuit suivant le 30/11/2026 ». */
-  closingExampleText(day: number | null, delay: number | null): string | null {
+  closingExampleText(day: number | null, delay: number | null, inputDeadlineDay: number | null = null): string | null {
     const now = new Date();
     const ex = autoCloseExample(day, delay, now.getFullYear(), now.getMonth() + 1);
-    if (!ex) return null;
+    const lock = inputDeadlineDate(inputDeadlineDay, now.getFullYear(), now.getMonth() + 1);
+    if (!ex && !lock) return null;
     const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(this.locale());
     const month = now.toLocaleDateString(this.locale(), { month: 'long', year: 'numeric' });
     const label = month.charAt(0).toUpperCase() + month.slice(1);
-    return ex.autoClose
+    const lockText = lock ? this.t('PAYROLL.LEAVE_SETTINGS.INPUT_LOCK_AFTER', { date: fmt(lock) }) : null;
+    if (!ex) return `${label}${this.translate.currentLang() === 'en' ? ': ' : ' : '}${lockText}`;
+    const base = ex.autoClose
       ? this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_EXAMPLE_AUTO', { month: label, target: fmt(ex.target), auto: fmt(ex.autoClose) })
       : this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_EXAMPLE', { month: label, target: fmt(ex.target) });
+    return lockText ? `${base}, ${lockText}` : base;
   }
 
   openClosing(): void {
     const s = this.settings();
     this.closingDayDraft.set(s?.closingDay ?? null);
     this.autoDelayDraft.set(s?.autoCloseDelayDays ?? null);
+    this.inputDeadlineDraft.set(s?.inputDeadlineDay ?? null);
     this.closingError.set(null);
     this.closingModal = this.modal.open({
       title: this.t('PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE'),
@@ -968,7 +986,7 @@ export class LeaveSettingsAdminComponent {
     if (id == null || this.saving()) return;
     this.saving.set(true);
     this.closingError.set(null);
-    this.api.saveLeaveClosing(id, this.closingDayDraft(), this.autoDelayDraft()).subscribe({
+    this.api.saveLeaveClosing(id, this.closingDayDraft(), this.autoDelayDraft(), this.inputDeadlineDraft()).subscribe({
       next: s => { this.saving.set(false); this.apply(s); this.closingModal?.close(); },
       error: err => { this.saving.set(false); this.closingError.set(errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR')); },
     });
