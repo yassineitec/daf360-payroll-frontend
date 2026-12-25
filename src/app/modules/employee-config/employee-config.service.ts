@@ -70,6 +70,10 @@ export interface EmployeePayrollConfigHistoryDto {
 
 export interface CalculateNetResponse {
   netInHand: number;
+  /** Mois d'imposition retenus pour l'IRPP (12 = année complète ; moins pour une embauche de l'année). */
+  taxMonths?: number | null;
+  /** Date d'embauche RH (ISO) qui a réduit la période ; null = année complète. */
+  hireDate?: string | null;
 }
 
 /** `CalculationFormValues` de daf360-payroll-service : ce que le formulaire affiche. */
@@ -87,6 +91,8 @@ export interface CalculateGrossResponse {
   grossSalary: number;
   netInHand: number;
   convergenceOk: boolean;
+  taxMonths?: number | null;
+  hireDate?: string | null;
 }
 
 export interface EmployeePayrollBonusDto {
