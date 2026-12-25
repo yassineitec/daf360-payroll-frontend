@@ -904,11 +904,31 @@ export class EmployeeConfigComponent implements OnInit {
     return Number.isFinite(n) ? n : null;
   }
 
-  /** Montants positifs uniquement : bloque « - », « + » et la notation « e » au clavier. */
-  blockNegativeKey(e: KeyboardEvent): void {
+  /** Champ numérique visé par un événement, sinon null. */
+  private numberInput(e: Event): HTMLInputElement | null {
     const el = e.target as HTMLInputElement | null;
-    if (el?.tagName !== 'INPUT' || el.type !== 'number') return;
-    if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+    return el?.tagName === 'INPUT' && el.type === 'number' ? el : null;
+  }
+
+  /**
+   * Montants positifs uniquement : bloque « - », « + » et la notation « e » au clavier, et
+   * les flèches haut / bas (sans ascenseur visible, la flèche bas passait encore de 0 à -1).
+   */
+  blockNegativeKey(e: KeyboardEvent): void {
+    if (!this.numberInput(e)) return;
+    if (['-', '+', 'e', 'E', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault();
+  }
+
+  /** Un collage contenant « - » (montant négatif) est ignoré : le champ garde sa valeur. */
+  blockNegativePaste(e: ClipboardEvent): void {
+    if (!this.numberInput(e)) return;
+    if ((e.clipboardData?.getData('text') ?? '').includes('-')) e.preventDefault();
+  }
+
+  /** La molette ne change pas un montant en cours de saisie (elle pouvait le rendre négatif). */
+  blockNumberWheel(e: WheelEvent): void {
+    const el = this.numberInput(e);
+    if (el && document.activeElement === el) e.preventDefault();
   }
 
   /** Comme toNumber, mais un montant négatif (collé) est ramené à sa valeur absolue. */
@@ -1422,7 +1442,9 @@ export class EmployeeConfigComponent implements OnInit {
     }).subscribe({
       next: created => {
         this.addingBonus.set(false);
-        this.bonuses.set([created, ...this.bonuses()]);
+        // Reclassé tout de suite (période puis id, décroissants), comme au chargement.
+        this.bonuses.set([created, ...this.bonuses()].sort((a, b) =>
+          (b.periodYear * 100 + b.periodMonth) - (a.periodYear * 100 + a.periodMonth) || b.id - a.id));
         this.bonusModalRef?.close();
         this.bonusModalRef = null;
         this.notify.success(this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_SAVE_SUCCESS'));

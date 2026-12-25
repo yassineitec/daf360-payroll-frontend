@@ -194,7 +194,7 @@ export class CandidateSimulationDetailComponent {
   }
 
   /**
-   * Fil de la négociation : une étape par proposition, la plus ancienne d'abord — ce que la
+   * Fil de la négociation : une étape par proposition, la plus récente d'abord — ce que la
    * RH a proposé, puis la réponse de la DAF (contre-proposition, décision, note). Un clic
    * ouvre le même détail que le tableau.
    */
@@ -216,7 +216,7 @@ export class CandidateSimulationDetailComponent {
       note:     r.sim.approvalNotes || null,
       status:   { label: this.statusLabel(r.sim.status), variant: this.statusVariant(r.sim.status) },
       kind:     this.kindLabel(r.sim),
-    })));
+    })).reverse());   // dernière proposition en tête ; les numéros R1…Rn restent chronologiques
 
   constructor() {
     // La pop-up est attachée à l'application, pas à la page : la fermer si on quitte la fiche.

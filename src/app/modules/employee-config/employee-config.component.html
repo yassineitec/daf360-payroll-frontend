@@ -302,7 +302,8 @@
   
               <!-- 2. Salaire — brut ou net se saisit, l'autre est calculé automatiquement par le
                    serveur : plus de brut et de net qui ne correspondent pas. -->
-              <div class="ec-block" data-guide="ec-detail-salary" (keydown)="blockNegativeKey($event)">
+              <div class="ec-block ec-no-spin" data-guide="ec-detail-salary" (keydown)="blockNegativeKey($event)"
+                   (paste)="blockNegativePaste($event)" (wheel)="blockNumberWheel($event)">
                 <daf-section-title [title]="'PAYROLL.EMPLOYEE_CONFIG.SALARY_SECTION' | translate" />
                 <div class="field-row">
                   <div class="flex-1 min-w-0">
@@ -432,7 +433,7 @@
       </daf-form-field>
     </div>
     <div class="field-row">
-      <daf-form-field (keydown)="blockNegativeKey($event)"
+      <daf-form-field class="ec-no-spin" (keydown)="blockNegativeKey($event)" (paste)="blockNegativePaste($event)" (wheel)="blockNumberWheel($event)"
         [options]="{ label: 'PAYROLL.EMPLOYEE_CONFIG.BONUS_AMOUNT' | translate, type: 'number', align: 'end', required: true, fullWidth: true, placeholder: '0.00', suffixText: newBonusCurrency(), error: bonusErrors().amount }"
         [value]="newBonusAmount()"
         (valueChange)="newBonusAmount.set(toAmount($event))">
