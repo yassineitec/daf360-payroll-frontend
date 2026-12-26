@@ -45,7 +45,7 @@ module.exports = withNativeFederation({
     '@khalilrebhiitec/daf360': {
       singleton: true,
       strictVersion: false,
-      requiredVersion: '^5.29.0',
+      requiredVersion: '^5.30.0',
     },
     '@ngrx/store': {
       singleton: true,
