@@ -1,0 +1,121 @@
+@if (loading()) {
+  <p class="pf-muted">{{ 'PAYROLL.FORMULAS.LOADING' | translate }}</p>
+} @else {
+  @if (error()) { <div class="pf-error" role="alert">{{ error() }}</div> }
+  @if (isActive()) { <div class="pf-warning">{{ 'PAYROLL.FORMULAS.ACTIVE_WARNING' | translate }}</div> }
+  <p class="pf-muted">{{ 'PAYROLL.FORMULAS.INTRO' | translate }}</p>
+
+  <section class="pf-list">
+    @for (f of formulas(); track f.code) {
+      <article class="pf-card">
+        <header class="pf-card__head">
+          <h3>{{ ('PAYROLL.FORMULAS.CODE.' + f.code) | translate }}</h3>
+          <span class="pf-badge" [class.pf-badge--custom]="f.custom || drafts()[f.code] !== undefined">
+            {{ (drafts()[f.code] !== undefined ? 'PAYROLL.FORMULAS.MODIFIED'
+                : f.custom ? 'PAYROLL.FORMULAS.CUSTOM' : 'PAYROLL.FORMULAS.DEFAULT') | translate }}
+          </span>
+          <button type="button" class="pf-link" (click)="startEdit(f)">{{ 'PAYROLL.FORMULAS.EDIT' | translate }}</button>
+        </header>
+        <p class="pf-formula">
+          <span class="pf-name">{{ f.code }}</span> =
+          @for (t of tokens(f); track $index) {
+            @if (t.kind === 'name' && varByCode().has(t.text)) {
+              <button type="button" class="pf-chip" (click)="showVar(t.text)">{{ t.text }}</button>
+            } @else if (t.kind === 'name') {
+              <span class="pf-name">{{ t.text }}</span>
+            } @else { <span class="pf-op">{{ t.text }}</span> }
+          }
+        </p>
+        @if (editing()?.code === f.code) {
+          <div class="pf-editor">
+            <textarea #area rows="3" [ngModel]="editing()!.text" (ngModelChange)="onEditText($event)"
+              [attr.aria-label]="('PAYROLL.FORMULAS.CODE.' + f.code) | translate"></textarea>
+            <div class="pf-chips">
+              @for (n of f.allowedNames; track n) {
+                <button type="button" class="pf-chip pf-chip--small" (click)="insert(n, area)">{{ n }}</button>
+              }
+            </div>
+            @for (i of issues()[f.code]; track $index) {
+              <p class="pf-issue">{{ ('PAYROLL.FORMULAS.ISSUE.' + i.key) | translate: { name: i.name } }}</p>
+            }
+            <div class="pf-actions">
+              <button type="button" class="pf-link" (click)="resetToDefault(f)">{{ 'PAYROLL.FORMULAS.RESET' | translate }}</button>
+              <button type="button" class="pf-link" (click)="closeEdit()">{{ 'PAYROLL.FORMULAS.CLOSE' | translate }}</button>
+            </div>
+          </div>
+        }
+      </article>
+    }
+    <article class="pf-card pf-card--readonly">
+      <header class="pf-card__head"><h3>{{ 'PAYROLL.FORMULAS.CODE.SALAIRE_BASE' | translate }}</h3></header>
+      @if (brutCustom()) {
+        <p class="pf-muted">{{ 'PAYROLL.FORMULAS.BASE_SOLVED' | translate }}</p>
+      } @else {
+        <p class="pf-formula"><span class="pf-name">SALAIRE_BASE</span> = <span class="pf-name">BRUT_MENSUEL</span>
+          <span class="pf-op">-</span> <button type="button" class="pf-chip" (click)="showVar('GAINS_SOUMIS_COTIS')">GAINS_SOUMIS_COTIS</button>
+          <span class="pf-op">-</span> <button type="button" class="pf-chip" (click)="showVar('TR_BRUT')">TR_BRUT</button></p>
+        <p class="pf-muted">{{ 'PAYROLL.FORMULAS.BASE_HINT' | translate }}</p>
+      }
+    </article>
+  </section>
+
+  @if (selectedVar(); as v) {
+    <aside class="pf-var" role="dialog" [attr.aria-label]="label(v)">
+      <h4>{{ v.code }} — {{ label(v) }}</h4>
+      <p>{{ v.definitionFr }}</p>
+      @if (v.configLink !== 'input') {
+        <button type="button" class="pf-link" (click)="goToConfig(v)">{{ 'PAYROLL.FORMULAS.SEE_CONFIG' | translate }}</button>
+      }
+      <button type="button" class="pf-link" (click)="selectedVar.set(null)">{{ 'PAYROLL.FORMULAS.CLOSE' | translate }}</button>
+    </aside>
+  }
+
+  <section class="pf-preview">
+    <h3>{{ 'PAYROLL.FORMULAS.PREVIEW_TITLE' | translate }}</h3>
+    <div class="pf-free">
+      <label>{{ 'PAYROLL.FORMULAS.DIRECTION' | translate }}
+        <select [ngModel]="freeCase().direction" (ngModelChange)="updateFreeCase({ direction: $event })">
+          <option value="BRUT_TO_NET">BRUT → NET</option><option value="NET_TO_BRUT">NET → BRUT</option>
+        </select></label>
+      <label>{{ 'PAYROLL.FORMULAS.AMOUNT' | translate }}
+        <input type="number" [ngModel]="freeCase().amount" (ngModelChange)="updateFreeCase({ amount: +$event })" /></label>
+      <label>{{ 'PAYROLL.FORMULAS.CONTRACT' | translate }}
+        <input type="text" [ngModel]="freeCase().contractType" (ngModelChange)="updateFreeCase({ contractType: $event })" /></label>
+      <label><input type="checkbox" [ngModel]="freeCase().married" (ngModelChange)="updateFreeCase({ married: $event })" />
+        {{ 'PAYROLL.FORMULAS.MARRIED' | translate }}</label>
+      <label>{{ 'PAYROLL.FORMULAS.CHILDREN' | translate }}
+        <input type="number" min="0" [ngModel]="freeCase().children" (ngModelChange)="updateFreeCase({ children: +$event })" /></label>
+      <button type="button" class="pf-btn" [disabled]="previewing() || hasIssues()" (click)="runPreview()">
+        {{ 'PAYROLL.FORMULAS.RUN_PREVIEW' | translate }}</button>
+    </div>
+    @if (preview(); as results) {
+      @if (previewStale()) { <p class="pf-warning">{{ 'PAYROLL.FORMULAS.PREVIEW_STALE' | translate }}</p> }
+      @for (r of results; track r.label) {
+        <h4>{{ ('PAYROLL.FORMULAS.CASE.' + r.label) | translate }}</h4>
+        @if (r.error) { <p class="pf-error">{{ r.error }}</p> }
+        @if (r.before) {
+          <div class="pf-table-wrap"><table class="pf-table">
+            <thead><tr><th></th><th>{{ 'PAYROLL.FORMULAS.BEFORE' | translate }}</th>
+              <th>{{ 'PAYROLL.FORMULAS.AFTER' | translate }}</th><th>{{ 'PAYROLL.FORMULAS.DELTA' | translate }}</th></tr></thead>
+            <tbody>
+              @for (row of resultRows(r); track row.key) {
+                <tr [class.pf-row--diff]="delta(row.before, row.after) !== 0">
+                  <th scope="row">{{ row.key }}</th>
+                  <td>{{ row.before | number: '1.3-3' }}</td>
+                  <td>{{ row.after | number: '1.3-3' }}</td>
+                  <td>{{ delta(row.before, row.after) | number: '1.3-3' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+        }
+      }
+    }
+  </section>
+
+  <footer class="pf-footer">
+    <button type="button" class="pf-link" [disabled]="!changed()" (click)="cancelAll()">{{ 'PAYROLL.FORMULAS.CANCEL' | translate }}</button>
+    <button type="button" class="pf-btn" [disabled]="!canSave()" (click)="save()">{{ 'PAYROLL.FORMULAS.SAVE' | translate }}</button>
+    @if (changed() && previewStale()) { <span class="pf-muted">{{ 'PAYROLL.FORMULAS.SAVE_NEEDS_PREVIEW' | translate }}</span> }
+  </footer>
+}
