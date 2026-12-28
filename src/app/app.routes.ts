@@ -11,6 +11,7 @@ import {
   PAYROLL_BUDGET_PERMISSIONS,
   PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS,
   PAYROLL_PAYSLIPS_PERMISSIONS,
+  PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS,
   PAYROLL_SALARY_ADVANCES_PERMISSIONS,
   PAYROLL_SIMULATOR_PERMISSIONS,
 } from './core/payroll-nav';
@@ -98,6 +99,13 @@ export const routes: Routes = [
         data: { permissions: PAYROLL_SALARY_ADVANCES_PERMISSIONS },
         loadChildren: () =>
           import('./modules/salary-advances/salary-advances.routes').then(m => m.SALARY_ADVANCES_ROUTES),
+      },
+      {
+        path: 'period-closure',
+        canActivate: [permissionGuard],
+        data: { permissions: PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS },
+        loadChildren: () =>
+          import('./modules/period-closure/period-closure.routes').then(m => m.PERIOD_CLOSURE_ROUTES),
       },
 
       // ── Keep in sync with core/payroll-nav.ts ─────────────────────────────────

@@ -52,6 +52,7 @@ const MODULE_TONE: Record<string, Tone> = {
   'employee-config':      'secondary',
   'cohort':               'tertiary',
   'engine-results':       'teal',
+  'period-closure':       'teal',
   'candidate-simulation': 'tertiary',
   'calibration':          'secondary',
   'admin':                'danger',

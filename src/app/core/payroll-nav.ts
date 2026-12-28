@@ -90,12 +90,19 @@ export const PAYROLL_SALARY_ADVANCES_PERMISSIONS = ['PAYROLL_MANAGE_SALARY_ADVAN
 
 /** Carte « Absences et période de paie » (V42) — mêmes codes que `PayrollLeaveSettingsController`. */
 export const PAYROLL_LEAVE_SETTINGS_PERMISSIONS = [
-  'PAYROLL_VIEW_PARAMSET', 'PAYROLL_MANAGE_RUBRIQUES', 'PAYROLL_APPROVE_PARAMSET', 'PAYROLL_SUPER_ADMIN',
+  'PAYROLL_VIEW_PARAMSET', 'PAYROLL_MANAGE_RUBRIQUES', 'PAYROLL_APPROVE_PARAMSET', 'PAYROLL_CLOSE_PERIOD', 'PAYROLL_SUPER_ADMIN',
 ];
 /** Modifier la période et les absences déduites. */
 export const PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS = [
   'PAYROLL_MANAGE_RUBRIQUES', 'PAYROLL_APPROVE_PARAMSET', 'PAYROLL_SUPER_ADMIN',
 ];
+
+/** Clôture de paie (V46) — mêmes codes que PeriodClosureController / PUT …/closing. */
+export const PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS = [
+  'PAYROLL_VIEW_RESULTS', 'PAYROLL_RUN_ENGINE', 'PAYROLL_CLOSE_PERIOD', 'PAYROLL_REOPEN_PERIOD', 'PAYROLL_SUPER_ADMIN',
+];
+export const PAYROLL_CLOSE_PERIOD_PERMISSIONS = ['PAYROLL_CLOSE_PERIOD', 'PAYROLL_SUPER_ADMIN'];
+export const PAYROLL_REOPEN_PERIOD_PERMISSIONS = ['PAYROLL_REOPEN_PERIOD', 'PAYROLL_SUPER_ADMIN'];
 
 /** Carte « Pays de paie » de l'administration — mêmes codes que `GET /admin/countries`. */
 export const PAYROLL_COUNTRIES_PERMISSIONS = [
@@ -253,6 +260,13 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
         icon:        'history',
         route:       'engine-results',
         permissions: ['PAYROLL_VIEW_RESULTS'],
+      },
+      {
+        id:          'period-closure',
+        labelKey:    'PAYROLL.layout.NAV.PERIOD_CLOSURE',
+        icon:        'event_available',
+        route:       'period-closure',
+        permissions: PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS,
       },
       {
         id:          'employee-config',
