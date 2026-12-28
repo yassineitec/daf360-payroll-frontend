@@ -99,6 +99,9 @@
         (sortChange)="onCandidateSort($event)"
         (resetClick)="onCandidateSort(null)"
         (rowClick)="openCandidateById($event['candidateId'])">
+        <ng-template dafCell="_actions" let-row>
+          <app-row-actions [actions]="candidateActions()" [row]="row" />
+        </ng-template>
       </daf-data-table>
     }
 

@@ -70,6 +70,8 @@ export interface EmployeePayrollConfigHistoryDto {
 
 export interface CalculateNetResponse {
   netInHand: number;
+  /** Brut du bulletin (salaire de base + primes et indemnités fixes du pays), devise de travail. */
+  grossTotal?: number | null;
   /** Mois d'imposition retenus pour l'IRPP (12 = année complète ; moins pour une embauche de l'année). */
   taxMonths?: number | null;
   /** Date d'embauche RH (ISO) qui a réduit la période ; null = année complète. */
@@ -91,6 +93,8 @@ export interface CalculateGrossResponse {
   grossSalary: number;
   netInHand: number;
   convergenceOk: boolean;
+  /** Brut du bulletin pour le salaire de base trouvé, devise de travail. */
+  grossTotal?: number | null;
   taxMonths?: number | null;
   hireDate?: string | null;
 }

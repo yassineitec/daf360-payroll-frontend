@@ -250,6 +250,8 @@ interface IrppBracketRow {
       display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #1a6b7c; line-height: 1.5;
     }
     .validation-hint .material-symbols-outlined { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+    /* Étape 1 incomplète : en rouge, mêmes couleurs que .error-banner. */
+    .validation-hint--error { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
     .error-banner {
       margin: 0 32px 16px; padding: 12px 16px; background: #fee2e2; border: 1px solid #fca5a5;
       border-radius: 12px; display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: #991b1b;
@@ -604,12 +606,29 @@ export class SimulatorComponent implements OnDestroy {
     if (this.subject() === 'EMPLOYEE' && this.formValue().profileUserId == null) {
       return this.t('PAYROLL.SIMULATOR.BLOCKING.NO_EMPLOYEE');
     }
+    const candidateMissing = this.candidateMissing();
+    if (candidateMissing) return this.t(`PAYROLL.SIMULATOR.BLOCKING.${candidateMissing}`);
     // A candidate has no RH profile to fall back on, so a contract the referential
     // actually prices must be chosen. A collaborator may leave it empty — the backend
     // then takes the one on the HR fiche.
     if (this.subject() === 'CANDIDATE' && !this.formValue().contractType) {
       return this.t('PAYROLL.SIMULATOR.BLOCKING.NO_CONTRACT');
     }
+    return null;
+  });
+
+  /**
+   * Étape 1, sujet « Candidat » : nom, poste, grade et discipline sont obligatoires. Grade et
+   * discipline ne le sont que si le pays en propose (liste vide = rien à choisir, la
+   * simulation ne doit pas rester bloquée). Renvoie la clé BLOCKING du premier manquant.
+   */
+  private readonly candidateMissing = computed((): string | null => {
+    if (this.subject() !== 'CANDIDATE') return null;
+    const v = this.formValue();
+    if (!v.candidateLabel?.trim()) return 'NO_CANDIDATE_LABEL';
+    if (!v.poste?.trim())          return 'NO_POSTE';
+    if (!v.grade && this.gradeOptions().length)           return 'NO_GRADE';
+    if (!v.discipline && this.disciplineOptions().length) return 'NO_DISCIPLINE';
     return null;
   });
 
@@ -1325,7 +1344,9 @@ export class SimulatorComponent implements OnDestroy {
 
   private readonly step1Done = computed(() =>
     this.psState() === 'READY' &&
-    (this.subject() === 'CANDIDATE' || this.formValue().profileUserId != null),
+    (this.subject() === 'CANDIDATE'
+      ? !this.candidateMissing()
+      : this.formValue().profileUserId != null),
   );
 
   private readonly step2Done = computed(() =>
@@ -1504,7 +1525,7 @@ export class SimulatorComponent implements OnDestroy {
     this.tabBeforeGuide = null;
   }
 
-  /** Les 4 indicateurs de la colonne droite — `daf-metric-card`, aide au survol (sans titre :
+  /** Les 5 indicateurs de la colonne droite — `daf-metric-card`, aide au survol (sans titre :
    *  il redirait celui de la tuile). Dans l'ordre du raisonnement d'un financier : ce que
    *  touche le salarié → son brut (et ce qui l'en sépare) → ce que paie l'entreprise → le
    *  rapport coût / net. L'annuel (× 12) seulement là où il sert : package net et budget. */
@@ -1518,12 +1539,26 @@ export class SimulatorComponent implements OnDestroy {
     };
     const net = this.netMonthly();
     const withheld = r.employeeCharges + r.irppAmount;
+    // Salaire de base = brut − gains ajoutés par le moteur (primes fixes soumises aux
+    // cotisations, ticket restaurant) : `typedGross`, même règle que « Modifier la simulation ».
+    const base = typedGross(r);
+    const added = Math.round((r.gross - base) * 100) / 100;
     return [
       {
         label: this.t('PAYROLL.SIMULATOR.RESULT.NET_MONTHLY'),
         value: net != null ? this.money(net, cur, 0) : '—', delta: perYear(net),
-        options: { icon: 'savings', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10',
+        options: { icon: 'paid', iconColor: 'text-success', iconBg: 'bg-success/10',
           help: this.t('PAYROLL.SIMULATOR.RESULT.NET_MONTHLY_HELP') } satisfies MetricCardOptions,
+      },
+      {
+        label: this.t('PAYROLL.SIMULATOR.RESULT.BASE_MONTHLY'),
+        value: this.money(base, cur, 2),
+        delta: { value: added > 0
+                   ? this.t('PAYROLL.SIMULATOR.RESULT.BASE_ADDED', { amount: this.money(added, cur, 0) })
+                   : this.t('PAYROLL.SIMULATOR.RESULT.BASE_NO_FIXED'),
+                 direction: 'neutral' } as MetricDelta,
+        options: { icon: 'request_quote', iconColor: 'text-primary', iconBg: 'bg-primary/10',
+          help: this.t('PAYROLL.SIMULATOR.RESULT.BASE_MONTHLY_HELP') } satisfies MetricCardOptions,
       },
       {
         label: this.t('PAYROLL.SIMULATOR.RESULT.GROSS_MONTHLY'),
@@ -1906,6 +1941,7 @@ export class SimulatorComponent implements OnDestroy {
     this.subject.set(isEmployee ? 'EMPLOYEE' : 'CANDIDATE');
     this.period.set('MONTHLY');
     this.currentStep.set(0);
+    this.step1Attempted.set(false);
 
     if (this.form.getRawValue().paysId === r.paysId && this.psState() === 'READY') {
       this.applyPendingPrefill();
@@ -2155,7 +2191,34 @@ export class SimulatorComponent implements OnDestroy {
     this.currentStep.set(Math.max(0, Math.min(this.steps().length - 1, index)));
   }
 
-  nextStep(): void { this.goToStep(this.currentStep() + 1); }
+  /**
+   * Ce qui manque à l'étape 1 (pays, collaborateur, ou nom / poste / grade / discipline du
+   * candidat) : tant que c'est le cas, on ne passe pas aux étapes suivantes.
+   */
+  readonly step1Blocking = computed((): string | null => {
+    if (this.selectedPaysId() == null) return this.t('PAYROLL.SIMULATOR.BLOCKING.NO_PAYS');
+    if (this.subject() === 'EMPLOYEE' && this.formValue().profileUserId == null) {
+      return this.t('PAYROLL.SIMULATOR.BLOCKING.NO_EMPLOYEE');
+    }
+    const missing = this.candidateMissing();
+    return missing ? this.t(`PAYROLL.SIMULATOR.BLOCKING.${missing}`) : null;
+  });
+
+  /** Vrai après un « Suivant » refusé : affiche le message sous l'étape 1. */
+  readonly step1Attempted = signal(false);
+
+  /** Navigation de l'utilisateur (« Suivant », clic sur le rail) : au-delà de l'étape 1
+   *  seulement si elle est complète. `goToStep` reste libre pour le guide de la page. */
+  requestStep(index: number): void {
+    if (index > 0 && this.step1Blocking()) {
+      this.step1Attempted.set(true);
+      this.goToStep(0);
+      return;
+    }
+    this.goToStep(index);
+  }
+
+  nextStep(): void { this.requestStep(this.currentStep() + 1); }
   prevStep(): void { this.goToStep(this.currentStep() - 1); }
 
   /** Browser print — no dedicated `@media print` stylesheet exists yet, so this prints
@@ -2393,6 +2456,7 @@ export class SimulatorComponent implements OnDestroy {
     this.mode.set('NET_TO_BRUT');
     this.period.set('MONTHLY');
     this.currentStep.set(0);
+    this.step1Attempted.set(false);
     this.resultView.set(false);
     this.result.set(null);
     this.error.set(null);

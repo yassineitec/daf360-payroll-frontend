@@ -33,6 +33,7 @@ import {
   type FilterField,
   type FilterResult,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableConfig,
   type BadgeVariant,
   type ButtonOptions,
@@ -58,6 +59,7 @@ import { monthKey } from '../../core/currency.service';
 import { MONTH_KEYS, PayslipHistoryEntry, PayslipHistoryStore, canDeleteBatch, isDeleted, isReplaced, batchAmounts, batchCounts, formatPayslipAmount } from './payslip-history';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (page: string, key: string, icon: string, target?: string): GuideStep => ({
@@ -107,7 +109,7 @@ type PageOutcome = 'FILED' | 'NOT_FILED' | 'UNIDENTIFIED' | 'UNKNOWN_MATRICULE' 
     MetricCardComponent, PageComponent, PageHeaderComponent, SectionCardComponent, SectionTitleComponent,
     LoadingComponent, PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent,
     PageGuideComponent,
-    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent, RowActionsMenuComponent,
   ],
   templateUrl: './payslip-batch.component.html',
   styleUrl: './payslip-batch.component.scss',
@@ -889,22 +891,24 @@ export class PayslipBatchComponent implements OnInit {
   readonly statusFilter = signal<PageOutcome | null>(null);
 
   /** Tableau de la lib, comme les listes Finance et le simulateur : nu (il porte son propre
-   *  cadre), sans en-tête de carte, lignes survolées, outils communs (`tableTools`), et
-   *  l'ouverture de la fiche en ACTION DE LIGNE (icône), affichée seulement si elle est
-   *  déposée. Tri local : le détail d'un import arrive entier. */
+   *  cadre), sans en-tête de carte, lignes survolées, outils communs (`tableTools`). Les
+   *  actions de ligne sont dans le menu ⋮ (`detailActions`). Tri local : le détail d'un
+   *  import arrive entier. */
   readonly detailConfig = computed((): TableConfig => ({
     showHeader: false,
     hoverable: true,
     emptyMessage: this.t(this.toFixOnly() ? 'PAYROLL.PAYSLIPS.TABLE.EMPTY_TO_FIX' : 'PAYROLL.PAYSLIPS.TABLE.EMPTY'),
     ...tableTools(this.translate),
-    actions: [{
-      id: 'open',
-      icon: 'open_in_new',
-      tooltip: this.t('PAYROLL.PAYSLIPS.TABLE.OPEN_PAYSLIP'),
-      hidden: row => !row['sharePointUrl'],
-      onClick: row => window.open(row['sharePointUrl'] as string, '_blank', 'noopener'),
-    }],
   }));
+
+  /** Menu ⋮ d'une ligne : ouvrir la fiche, seulement si elle est déposée. */
+  readonly detailActions = computed<TableAction[]>(() => [{
+    id: 'open',
+    icon: 'open_in_new',
+    tooltip: this.t('PAYROLL.PAYSLIPS.TABLE.OPEN_PAYSLIP'),
+    hidden: row => !row['sharePointUrl'],
+    onClick: row => window.open(row['sharePointUrl'] as string, '_blank', 'noopener'),
+  }]);
 
   /** Colonnes de la lib : page, collaborateur (avatar : nom + matricule dessous), statut
    *  (pastille), fichier SharePoint (modèle Prénom_NOM_Mois_Année.pdf), et ce qu'il faut faire
@@ -925,6 +929,7 @@ export class PayslipBatchComponent implements OnInit {
     { key: 'spName',     label: this.t('PAYROLL.PAYSLIPS.TABLE.SP_NAME'), sortable: true },
     { key: 'action',     label: this.t('PAYROLL.PAYSLIPS.TABLE.ACTION'), type: 'custom', sortable: true,
       sortAccessor: row => `${row['actionLabel'] ?? ''} ${row['actionDetail'] ?? ''}` },
+    rowMenuColumn(),
   ]);
 
   /**

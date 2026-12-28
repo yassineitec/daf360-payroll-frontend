@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inje
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
   SelectComponent,
   type BadgeCell, type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
-  type TableColumn, type TableConfig, type TableRow,
+  type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import {
   PayrollApiService, type BenefitCatalogueDto, type ParameterSetDto, type PaysDto,
@@ -14,6 +14,7 @@ import {
 import { PAYROLL_EDIT_PARAMSET_PERMISSIONS } from '../../../core/payroll-nav';
 import { distinctSorted, pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
 import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import {
@@ -46,8 +47,8 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
     AdminPaysPickerComponent,
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
-    AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent,
-    SearchToolbarComponent, SelectComponent,
+    AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent,
+    SearchToolbarComponent, SelectComponent, RowActionsMenuComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, pays + jeu + recherche + bouton
   // vert « Ajouter » à droite), puis le tableau — modifier / supprimer : actions de ligne.
@@ -109,7 +110,9 @@ const VALUATION_METHODS = ['TAX_AUTHORITY', 'ACTUAL_COST'] as const;
       } @else {
         <div class="admin-table-scroll">
           <daf-data-table [columns]="columns()" [rows]="pager.rows()" [config]="tableConfig()"
-            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)" />
+            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)">
+            <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rowActions()" [row]="row" /></ng-template>
+          </daf-data-table>
         </div>
         <app-admin-table-footer
           [total]="pager.total()" [page]="pager.current()" [totalPages]="pager.totalPages()"
@@ -362,6 +365,7 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
       { key: 'employee', label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_EMPLOYEE'), ...amount, sortable: true },
       { key: 'employer', label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_EMPLOYER'), ...amount, sortable: true },
       { key: 'taxable',  label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_TAXABLE'),  type: 'badge', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -421,15 +425,17 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
         : this.failed() ? 'PAYROLL.ADMIN_HOME.LOAD_ERROR'
         : !this.sets().length ? 'PAYROLL.ADMIN_HOME.BENEFITS.NO_SET'
         : 'PAYROLL.ADMIN_HOME.BENEFITS.EMPTY'),
-    actions: this.canEdit()
-      ? [
-          { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
-            onClick: row => this.openBenefit(row['_index'] as number) },
-          { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.ADMIN_HOME.DELETE'), variant: 'danger',
-            onClick: row => this.confirmDelete(row['_index'] as number) },
-        ]
-      : [],
   }));
+
+  /** Actions d'une ligne, dans le menu ⋮ de la colonne `_actions` (aucune sans droit de modification). */
+  readonly rowActions = computed<TableAction[]>(() => this.canEdit()
+    ? [
+        { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
+          onClick: row => this.openBenefit(row['_index'] as number) },
+        { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.ADMIN_HOME.DELETE'), variant: 'danger',
+          onClick: row => this.confirmDelete(row['_index'] as number) },
+      ]
+    : []);
 
   // ── Saisie ────────────────────────────────────────────────────────────────
   text(value: unknown): string {

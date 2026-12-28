@@ -6,7 +6,7 @@ import {
   RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent, SelectComponent,
   StepperComponent, TabsComponent, ToggleComponent, tabParam,
   type BadgeCell, type TabItem, type FilterField, type FilterResult, type ModalRef, type RadioOption, type SearchToolbarFilterConfig,
-  type SelectOption, type StepperStep, type TableColumn, type TableConfig, type TableRow,
+  type SelectOption, type StepperStep, type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { catchError, of } from 'rxjs';
 import {
@@ -20,6 +20,7 @@ import { UserStore } from '../../../core/user.store';
 import { autoCloseExample, inputDeadlineDate } from '../../period-closure/period-closure.util';
 import { pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
 import { AdminModalFooterComponent, AdminPager, AdminSpinnerComponent } from './admin-section-kit';
 import { rememberAdminState } from './admin-section-state';
@@ -58,7 +59,7 @@ const DEFAULT_PAGE_SIZE = 20;
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, PaginationComponent,
     RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent, SelectComponent,
-    StepperComponent, TabsComponent, ToggleComponent,
+    StepperComponent, TabsComponent, ToggleComponent, RowActionsMenuComponent,
   ],
   template: `
     <div class="admin-section">
@@ -269,7 +270,9 @@ const DEFAULT_PAGE_SIZE = 20;
             } @else {
               <div class="admin-table-scroll">
                 <daf-data-table [columns]="roleColumns()" [rows]="rolePager.rows()" [config]="roleTableConfig()"
-                  (sortChange)="rolePager.onSort($event)" (resetClick)="rolePager.onSort(null)" />
+                  (sortChange)="rolePager.onSort($event)" (resetClick)="rolePager.onSort(null)">
+                  <ng-template dafCell="_actions" let-row><app-row-actions [actions]="roleActions()" [row]="row" /></ng-template>
+                </daf-data-table>
               </div>
               <daf-pagination
                 [currentPage]="rolePager.current()"
@@ -773,6 +776,7 @@ export class LeaveSettingsAdminComponent {
     { key: 'role', label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_ROLE'), sortable: true },
     { key: 'cap',  label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_CAP'), type: 'badge', sortable: true,
       sortAccessor: row => (row['capValue'] as number | null) ?? -1 },
+    rowMenuColumn(),
   ]);
 
   readonly roleRows = computed<TableRow[]>(() => {
@@ -808,11 +812,13 @@ export class LeaveSettingsAdminComponent {
     ...delegatedSort(untracked(this.rolePager.sort)),
     rowId: row => (row['_source'] as { roleId: number }).roleId,
     emptyMessage: this.t('PAYROLL.LEAVE_SETTINGS.OT_NO_ROLES'),
-    actions: this.canEdit() ? [
-      { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.LEAVE_SETTINGS.OT_EDIT_ROLE'),
-        onClick: row => this.openRoleCap(row['_source'] as { roleId: number; labelFr: string; labelEn: string; capHours: number | null }) },
-    ] : [],
   }));
+
+  /** Actions d'une ligne de rôle, dans le menu ⋮ de la colonne `_actions` (aucune sans droit de modification). */
+  readonly roleActions = computed<TableAction[]>(() => this.canEdit() ? [
+    { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.LEAVE_SETTINGS.OT_EDIT_ROLE'),
+      onClick: row => this.openRoleCap(row['_source'] as { roleId: number; labelFr: string; labelEn: string; capHours: number | null }) },
+  ] : []);
 
   openRoleCap(r: { roleId: number; labelFr: string; labelEn: string; capHours: number | null }): void {
     this.editedRole = { roleId: r.roleId };

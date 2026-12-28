@@ -39,6 +39,7 @@ import {
   type RadioOption,
   type SearchToolbarFilterConfig,
   type SelectOption,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -67,6 +68,7 @@ import {
   AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent,
 } from './admin/admin-section-kit';
 import { delegatedSort, searchTableRows, tableTools } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { AdvanceRulesAdminComponent } from './admin/advance-rules-admin.component';
 import { BenefitsCatalogueAdminComponent } from './admin/benefits-catalogue-admin.component';
 import { EngineParamsAdminComponent } from './admin/engine-params-admin.component';
@@ -258,7 +260,7 @@ const SECTION_GUIDES: Partial<Record<ParamSetsSection, GuideStep[]>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, ReactiveFormsModule, TranslatePipe, ConfigHistoryComponent,
+    CommonModule, ReactiveFormsModule, TranslatePipe, ConfigHistoryComponent, RowActionsMenuComponent,
     AccordionCardComponent, AmountFieldComponent, ButtonComponent, CardComponent, HelpPopoverComponent, CheckboxComponent, DataTableComponent, DafCellDirective,
     FormFieldComponent, PageComponent, PageHeaderComponent, RadioGroupComponent,
     SearchToolbarComponent, SectionTitleComponent, SelectComponent, StatusBadgeComponent, TabsComponent,
@@ -839,6 +841,7 @@ export class ParameterSetsComponent implements OnInit {
     { key: 'benefits',  label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_BENEFITS'), type: 'number', sortable: true },
     { key: 'approval',  label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_APPROVAL'), sortable: true },
     { key: 'created',   label: this.t('PAYROLL.ADMIN_HOME.LIST.COL_CREATED'), type: 'date', format: { dateStyle: 'short' }, sortable: true },
+    rowMenuColumn(),
   ]);
 
   /** Approbations obtenues : Directeur Pays, DAF, les deux, ou aucune. */
@@ -891,11 +894,13 @@ export class ParameterSetsComponent implements OnInit {
     ...tableTools(this.translate),
     ...delegatedSort(untracked(this.setPager.sort)),
     rowId: row => row['id'],
-    actions: [{
-      id: 'manage', icon: 'settings', tooltip: this.t('PAYROLL.PARAMETER_SETS.MANAGE'),
-      onClick: row => this.openSet(row['_source'] as ParameterSetDto),
-    }],
   }));
+
+  /** Actions d'une ligne de la liste des jeux, dans le menu ⋮ de la colonne `_actions`. */
+  readonly setRowActions = computed<TableAction[]>(() => [{
+    id: 'manage', icon: 'settings', tooltip: this.t('PAYROLL.PARAMETER_SETS.MANAGE'),
+    onClick: row => this.openSet(row['_source'] as ParameterSetDto),
+  }]);
 
   // ── Charges sociales editor ───────────────────────────────────────────────
   readonly editingChargesId = signal<number | null>(null);
@@ -1742,7 +1747,7 @@ export class ParameterSetsComponent implements OnInit {
     else this.openChargesEditor(ps);
   }
 
-  private rowActions(edit: (i: number) => void, remove: (i: number) => void): NonNullable<TableConfig['actions']> {
+  private rowActions(edit: (i: number) => void, remove: (i: number) => void): TableAction[] {
     // Tous statuts (brouillon, soumis, actif, archivé) : le serveur accepte l'édition directe.
     return this.detailSet()
       ? [
@@ -1756,18 +1761,25 @@ export class ParameterSetsComponent implements OnInit {
 
   readonly chargesTableConfig = computed<TableConfig>(() => ({
     ...this.readTableConfig(this.chargesSearch().trim() ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.PARAMETER_SETS.CHARGES_EMPTY_READONLY'),
-    actions: this.rowActions(i => this.openChargesEditor(this.detailSet()!, i), i => this.confirmDeleteRow('charges', i)),
   }));
 
   readonly rubriquesTableConfig = computed<TableConfig>(() => ({
     ...this.readTableConfig(this.rubriquesSearch().trim() ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.PARAMETER_SETS.RUBRIQUES_EMPTY_READONLY'),
-    actions: this.rowActions(i => this.openRubriquesEditor(this.detailSet()!, i), i => this.confirmDeleteRow('rubriques', i)),
   }));
 
   readonly benefitsTableConfig = computed<TableConfig>(() => ({
     ...this.readTableConfig(this.benefitsSearch().trim() ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.PARAMETER_SETS.BENEFITS_EMPTY_READONLY'),
-    actions: this.rowActions(i => this.openBenefitEditor(this.detailSet()!, i), i => this.confirmDeleteRow('benefits', i)),
   }));
+
+  // Actions de ligne des tableaux du détail, dans le menu ⋮ de la colonne `_actions`.
+  readonly chargesRowActions = computed<TableAction[]>(() =>
+    this.rowActions(i => this.openChargesEditor(this.detailSet()!, i), i => this.confirmDeleteRow('charges', i)));
+
+  readonly rubriquesRowActions = computed<TableAction[]>(() =>
+    this.rowActions(i => this.openRubriquesEditor(this.detailSet()!, i), i => this.confirmDeleteRow('rubriques', i)));
+
+  readonly benefitsRowActions = computed<TableAction[]>(() =>
+    this.rowActions(i => this.openBenefitEditor(this.detailSet()!, i), i => this.confirmDeleteRow('benefits', i)));
 
   /** Confirmation puis suppression d'une ligne (charge, rubrique ou avantage). */
   private confirmDeleteRow(kind: 'charges' | 'rubriques' | 'benefits', index: number): void {
@@ -2099,6 +2111,7 @@ export class ParameterSetsComponent implements OnInit {
     { key: 'employeeShare', label: this.t('PAYROLL.PARAMETER_SETS.COL_EMPLOYEE_SHARE'), type: 'percent', format: { maximumFractionDigits: 2 }, sortable: true },
     { key: 'employerShare', label: this.t('PAYROLL.PARAMETER_SETS.COL_EMPLOYER_SHARE'), type: 'percent', format: { maximumFractionDigits: 2 }, sortable: true },
     { key: 'baseCalculation', label: this.t('PAYROLL.PARAMETER_SETS.COL_BASE'), sortable: true },
+    rowMenuColumn(),
   ]);
 
   chargesRows(ps: ParameterSetDto): TableRow[] {
@@ -2140,6 +2153,7 @@ export class ParameterSetsComponent implements OnInit {
     { key: 'benefitLabelFr', label: this.t('PAYROLL.PARAMETER_SETS.COL_LABEL'), sortable: true },
     { key: 'monthlyValue',  label: this.t('PAYROLL.PARAMETER_SETS.COL_MONTHLY_VALUE'), type: 'number', format: { minimumFractionDigits: 0, maximumFractionDigits: 0 }, sortable: true },
     { key: 'taxable',       label: this.t('PAYROLL.PARAMETER_SETS.COL_TAXABLE'), type: 'badge', sortable: true },
+    rowMenuColumn(),
   ]);
 
   benefitsRows(ps: ParameterSetDto): TableRow[] {
@@ -2165,6 +2179,7 @@ export class ParameterSetsComponent implements OnInit {
     { key: 'charges',       label: this.t('PAYROLL.PARAMETER_SETS.COL_CHARGES'), type: 'badge', sortable: true },
     { key: 'contractTypes', label: this.t('PAYROLL.PARAMETER_SETS.COL_CONTRACTS'), sortable: true },
     { key: 'active',        label: this.t('PAYROLL.PARAMETER_SETS.COL_ACTIVE'), type: 'badge', sortable: true },
+    rowMenuColumn(),
   ]);
 
   rubriquesRows(ps: ParameterSetDto): TableRow[] {
@@ -2228,6 +2243,7 @@ export class ParameterSetsComponent implements OnInit {
       sortAccessor: row => row['_lower'] as number },
     { key: 'rate',    label: this.t('PAYROLL.PARAMETER_SETS.COL_RATE'), sortable: true,
       sortAccessor: row => row['_rate'] as number },
+    rowMenuColumn(),
   ]);
 
   /** Tranches JSON `{lower,upper,rate}` (alias `{min,max}`) triées ; taux décimal (≥ 1 lu
@@ -2267,8 +2283,10 @@ export class ParameterSetsComponent implements OnInit {
 
   readonly irppTableConfig = computed<TableConfig>(() => ({
     ...this.readTableConfig('PAYROLL.PARAMETER_SETS.IRPP_EMPTY'),
-    actions: this.rowActions(i => this.openBracketEditor(this.detailSet()!, i), i => this.confirmDeleteBracket(i)),
   }));
+
+  readonly irppRowActions = computed<TableAction[]>(() =>
+    this.rowActions(i => this.openBracketEditor(this.detailSet()!, i), i => this.confirmDeleteBracket(i)));
 
   /** Corps complet de PUT /fields : le serveur remplace tout (barème, convergence,
    *  déductions) — on repart du jeu tel quel et on ne change que ce qui est passé. */
@@ -2818,6 +2836,8 @@ export class ParameterSetsComponent implements OnInit {
     { key: 'employerRate',    label: this.t('PAYROLL.PARAMETER_SETS.COL_EMPLOYER_SHARE'), width: '180px' },
     { key: 'baseCalculation', label: this.t('PAYROLL.PARAMETER_SETS.COL_BASE'),           width: '160px' },
     { key: 'capAmount',       label: this.t('PAYROLL.PARAMETER_SETS.COL_CAP_OR_ORDER'),   width: '130px' },
+    // Menu ⋮ (Retirer) : pas de colonne quand la pop-up ne montre qu'une ligne.
+    ...(this.chargesFocus() != null ? [] : [rowMenuColumn()]),
   ]);
 
   // Recherche du tableau de saisie. Une ligne garde l'index de SON FormGroup dans `id`
@@ -2931,9 +2951,11 @@ export class ParameterSetsComponent implements OnInit {
     // d'évaluation des charges (variables de formule des lignes précédentes). Chaque
     // cellule retrouve son FormGroup par `rowIndex(row)`.
     ...tableTools(this.translate),
-    actions: this.chargesFocus() != null ? [] : [{ id: 'remove', icon: 'close', tooltip: this.t('PAYROLL.PARAMETER_SETS.REMOVE'), variant: 'danger',
-                onClick: row => this.removeEditRate(this.rowIndex(row)) }],
   }));
+
+  readonly editRateRowActions = computed<TableAction[]>(() =>
+    this.chargesFocus() != null ? [] : [{ id: 'remove', icon: 'close', tooltip: this.t('PAYROLL.PARAMETER_SETS.REMOVE'), variant: 'danger',
+                onClick: row => this.removeEditRate(this.rowIndex(row)) }]);
 
   /** Tableaux en lecture seule de la page détail : en-têtes et message vide de la bibliothèque. */
   readTableConfig(emptyKey: string): TableConfig {

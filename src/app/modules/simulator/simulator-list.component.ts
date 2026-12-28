@@ -4,6 +4,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
 import {
   ButtonComponent,
+  DafCellDirective,
   DataTableComponent,
   EntityCardComponent,
   FieldMessageComponent,
@@ -22,6 +23,7 @@ import {
   type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -40,6 +42,7 @@ import { CurrencyService, monthOfDate } from '../../core/currency.service';
 import { NotificationService } from '../../core/notification.service';
 import { readBlobError, saveBlob } from '../../shared/blob-download';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { PAYROLL_SIMULATOR_PERMISSIONS } from '../../core/payroll-nav';
 import { SimulatorListStateService } from './simulator-list-state.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -76,9 +79,9 @@ const GUIDE_STEPS: GuideStep[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    ButtonComponent, DataTableComponent, EntityCardComponent, FieldMessageComponent, MetricCardComponent,
+    ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, FieldMessageComponent, MetricCardComponent,
     PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SkeletonComponent,
-    PageGuideComponent,
+    PageGuideComponent, RowActionsMenuComponent,
   ],
   templateUrl: './simulator-list.component.html',
 })
@@ -558,6 +561,7 @@ export class SimulatorListComponent implements OnInit {
       // Pas de clé de tri serveur pour ce champ.
       { key: 'convergence',  label: this.t('PAYROLL.SIMULATOR.LIST.COL.CONVERGENCE'), type: 'badge' },
       { key: 'author',       label: this.t('PAYROLL.SIMULATOR.LIST.COL.AUTHOR') },
+      rowMenuColumn(),
     ];
   });
 
@@ -601,7 +605,13 @@ export class SimulatorListComponent implements OnInit {
     skeletonRows: 5,
     ...tableTools(this.translate),
     ...delegatedSort(untracked(this.sort)),
-    actions: [
+  }));
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — ouvrir le menu ne
+   *  déclenche pas `rowClick`. Lit `exportingId` : l'entrée Excel se grise pendant l'export. */
+  readonly rowActions = computed((): TableAction[] => {
+    this.exportingId();
+    return [
       { id: 'open', icon: 'visibility', tooltip: this.t('PAYROLL.SIMULATOR.LIST.ACTION.OPEN'),
         onClick: row => this.open(row['id'] as number) },
       { id: 'duplicate', icon: 'content_copy', tooltip: this.t('PAYROLL.SIMULATOR.LIST.ACTION.DUPLICATE'),
@@ -610,8 +620,8 @@ export class SimulatorListComponent implements OnInit {
       { id: 'xlsx', icon: 'description', tooltip: this.t('PAYROLL.SIMULATOR.LIST.ACTION.EXPORT_XLSX'),
         disabled: row => this.exportingId() === row['id'],
         onClick: row => this.exportXlsx(row['id'] as number) },
-    ],
-  }));
+    ];
+  });
 
   // ── Vue cartes ─────────────────────────────────────────────────────────────
 

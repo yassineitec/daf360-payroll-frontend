@@ -8,10 +8,11 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type {
   BadgeCell, BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig,
-  SortDirection, TableColumn, TableConfig, TableRow,
+  SortDirection, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../row-actions-menu.component';
 import { saveBlob } from '../blob-download';
 import { ExcelExportButtonComponent } from '../excel-export-button.component';
 import { NotificationService } from '../../core/notification.service';
@@ -79,7 +80,7 @@ interface ChangeView { field: string; before: string; after: string; created: bo
   selector: 'app-history-table',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SearchToolbarComponent, DataTableComponent, DafCellDirective, PaginationComponent, ExcelExportButtonComponent],
+  imports: [SearchToolbarComponent, DataTableComponent, DafCellDirective, PaginationComponent, ExcelExportButtonComponent, RowActionsMenuComponent],
   host: { class: 'block' },
   // Styles du mode « fil » en CSS du composant (le CSS d'un remote ne contient que les
   // classes Tailwind déjà vues au build).
@@ -302,6 +303,8 @@ interface ChangeView { field: string; before: string; after: string; created: bo
             <span class="text-on-surface-variant">—</span>
           }
         </ng-template>
+
+        <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rowActions()" [row]="row" /></ng-template>
       </daf-data-table>
 
       @if (sortedRows().length > 0) {
@@ -511,6 +514,7 @@ export class HistoryTableComponent {
       { key: 'event',    label: l.colEvent,    type: 'custom', sortable: true, sortAccessor: row => row['_event'] as string },
       { key: 'user',     label: l.colUser,     type: 'text', sortable: true },
       { key: 'details',  label: this.label('COL_DETAILS'), type: 'custom' },
+      rowMenuColumn(),
     ];
   });
 
@@ -581,8 +585,13 @@ export class HistoryTableComponent {
       emptyMessage: this.label('EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(null),
-      actions: [{ id: 'view', icon: 'visibility', tooltip: this.label('VIEW'), onClick: (row: TableRow) => this.openDetail(row) }],
     };
+  });
+
+  /** Action d'une ligne, dans le menu ⋮ de la colonne `_actions` (le clic sur la ligne fait de même). */
+  readonly rowActions = computed<TableAction[]>(() => {
+    this.labels();
+    return [{ id: 'view', icon: 'visibility', tooltip: this.label('VIEW'), onClick: (row: TableRow) => this.openDetail(row) }];
   });
 
   // ── Fil d'activité (mode `feed`) ─────────────────────────────────────────

@@ -509,7 +509,9 @@
                       [table]="rubriquesTable" />
                   </div>
                   <daf-data-table #rubriquesTable [columns]="rubriquesColumns()" [rows]="rubriquesView()"
-                    [config]="rubriquesTableConfig()" />
+                    [config]="rubriquesTableConfig()">
+                    <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rubriquesRowActions()" [row]="row" /></ng-template>
+                  </daf-data-table>
                 </div>
             }
             @case ('irpp') {
@@ -544,7 +546,9 @@
                       }
                     </ul>
                   </section>
-                  <daf-data-table [columns]="irppColumns()" [rows]="irppView()" [config]="irppTableConfig()" />
+                  <daf-data-table [columns]="irppColumns()" [rows]="irppView()" [config]="irppTableConfig()">
+                    <ng-template dafCell="_actions" let-row><app-row-actions [actions]="irppRowActions()" [row]="row" /></ng-template>
+                  </daf-data-table>
                 </div>
             }
             @case ('benefits') {
@@ -558,7 +562,9 @@
                       [table]="benefitsTable" />
                   </div>
                   <daf-data-table #benefitsTable [columns]="benefitsColumns()" [rows]="benefitsView()"
-                    [config]="benefitsTableConfig()" />
+                    [config]="benefitsTableConfig()">
+                    <ng-template dafCell="_actions" let-row><app-row-actions [actions]="benefitsRowActions()" [row]="row" /></ng-template>
+                  </daf-data-table>
                 </div>
             }
             <!-- Historique : chaque modification du jeu, avant → après (payroll_config_history). -->
@@ -581,7 +587,9 @@
                       [table]="chargesTable" />
                   </div>
                   <daf-data-table #chargesTable [columns]="chargesColumns()" [rows]="chargesView()"
-                    [config]="chargesTableConfig()" />
+                    [config]="chargesTableConfig()">
+                    <ng-template dafCell="_actions" let-row><app-row-actions [actions]="chargesRowActions()" [row]="row" /></ng-template>
+                  </daf-data-table>
                 </div>
             }
           }
@@ -624,7 +632,9 @@
           } @else {
             <div class="admin-table-scroll">
               <daf-data-table data-guide="adm-rules-table" #setTable [columns]="setColumns()" [rows]="setPager.rows()" [config]="setTableConfig()"
-                (sortChange)="setPager.onSort($event)" (resetClick)="setPager.onSort(null)" />
+                (sortChange)="setPager.onSort($event)" (resetClick)="setPager.onSort(null)">
+                <ng-template dafCell="_actions" let-row><app-row-actions [actions]="setRowActions()" [row]="row" /></ng-template>
+              </daf-data-table>
             </div>
             <app-admin-table-footer
               [total]="setPager.total()" [page]="setPager.current()" [totalPages]="setPager.totalPages()"
@@ -760,6 +770,7 @@
                 </daf-form-field>
               }
             </ng-template>
+            <ng-template dafCell="_actions" let-row><app-row-actions [actions]="editRateRowActions()" [row]="row" /></ng-template>
           </daf-data-table>
 
           @if (hasFormulaRate()) {

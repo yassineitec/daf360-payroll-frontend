@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, effe
 import { catchError, of, type Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
   SectionTitleComponent, SelectComponent, StepperComponent,
   type BadgeCell, type ModalRef, type SelectOption, type StepperConfig, type StepperStep,
-  type TableColumn, type TableConfig, type TableRow,
+  type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { flagDataUri } from '../../../shared/country-flags';
 import { PaysNamesService } from '../../../core/pays-names.service';
@@ -26,6 +26,7 @@ import {
 } from './admin-section-kit';
 import { rememberAdminState } from './admin-section-state';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 type ParamKind = 'number' | 'text' | 'boolean' | 'bareme';
 
@@ -66,8 +67,9 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
     AdminPaysPickerComponent,
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
-    AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent,
+    AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
     FormFieldComponent, SearchToolbarComponent, SectionTitleComponent, SelectComponent, StepperComponent,
+    RowActionsMenuComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, bouton vert à droite ; le pays
   // est en haut de la page), pastilles des versions, puis la version ouverte dans une
@@ -193,7 +195,9 @@ const NEXT_STEP: Partial<Record<string, CircuitStep>> = {
         } @else {
           <div class="admin-table-scroll">
             <daf-data-table #paramTable [columns]="paramColumns()" [rows]="paramPager.rows()" [config]="paramConfig()"
-              (sortChange)="paramPager.onSort($event)" (resetClick)="paramPager.onSort(null)" />
+              (sortChange)="paramPager.onSort($event)" (resetClick)="paramPager.onSort(null)">
+              <ng-template dafCell="_actions" let-row><app-row-actions [actions]="paramActions()" [row]="row" /></ng-template>
+            </daf-data-table>
           </div>
           <app-admin-table-footer
             [total]="paramPager.total()" [page]="paramPager.current()" [totalPages]="paramPager.totalPages()"
@@ -611,6 +615,7 @@ export class EngineParamsAdminComponent implements OnInit {
     { key: 'kind',   label: this.t('PAYROLL.ADMIN_HOME.ENGINE_PARAMS.COL_TYPE'), type: 'badge', sortable: true },
     { key: 'value',  label: this.t('PAYROLL.ADMIN_HOME.ENGINE_PARAMS.COL_VALUE'), sortable: true },
     { key: 'usedBy', label: this.t('PAYROLL.ADMIN_HOME.ENGINE_PARAMS.COL_USED_BY'), sortable: true },
+    rowMenuColumn(),
   ]);
 
   readonly paramRows = computed<TableRow[]>(() => {
@@ -633,14 +638,16 @@ export class EngineParamsAdminComponent implements OnInit {
     ...delegatedSort(untracked(this.paramPager.sort)),
     rowId: row => row['id'],
     emptyMessage: this.t('PAYROLL.ADMIN_HOME.ENGINE_PARAMS.NO_PARAMS'),
-    actions: this.isEditable()
-      ? [
-          { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'), onClick: row => this.openParam(row['_key'] as string) },
-          { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.ADMIN_HOME.DELETE'), variant: 'danger',
-            onClick: row => this.confirmDeleteParam(row['_key'] as string) },
-        ]
-      : [],
   }));
+
+  /** Actions d'une ligne, dans le menu ⋮ de la colonne `_actions` (aucune hors version modifiable). */
+  readonly paramActions = computed<TableAction[]>(() => this.isEditable()
+    ? [
+        { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'), onClick: row => this.openParam(row['_key'] as string) },
+        { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.ADMIN_HOME.DELETE'), variant: 'danger',
+          onClick: row => this.confirmDeleteParam(row['_key'] as string) },
+      ]
+    : []);
 
   private display(e: ParamEntry): string {
     if (e.kind === 'boolean') return this.t(e.value === 'true' ? 'PAYROLL.ADMIN_HOME.YES' : 'PAYROLL.ADMIN_HOME.NO');

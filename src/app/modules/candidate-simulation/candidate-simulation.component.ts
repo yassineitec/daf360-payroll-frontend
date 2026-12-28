@@ -8,6 +8,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CandidateSimulationService, CandidateSimulationSummaryDto } from '../../core/candidate-simulation.service';
 import { CandidateSimulationListStateService } from './candidate-simulation-list-state.service';
 import {
+  DafCellDirective,
   DataTableComponent,
   CardComponent,
   EntityCardComponent,
@@ -23,6 +24,7 @@ import {
   type FilterResult,
   type SearchToolbarFilterConfig,
   type SelectOption,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -34,6 +36,7 @@ import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
@@ -63,9 +66,9 @@ const GUIDE_STEPS: GuideStep[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, TranslatePipe,
-    CardComponent, DataTableComponent, EntityCardComponent,
+    CardComponent, DafCellDirective, DataTableComponent, EntityCardComponent,
     MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
-    SearchToolbarComponent, SkeletonComponent, PageGuideComponent,
+    SearchToolbarComponent, SkeletonComponent, PageGuideComponent, RowActionsMenuComponent,
   ],
   templateUrl: './candidate-simulation.component.html',
   styleUrl: './candidate-simulation.component.scss',
@@ -436,6 +439,7 @@ export class CandidateSimulationComponent implements OnInit {
     { key: 'simulations', label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_SIMULATIONS'), type: 'number', sortable: true },
     { key: 'latest',      label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_LATEST'), type: 'date', format: { dateStyle: 'short' }, sortable: true },
     { key: 'status',      label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_STATUS'), type: 'badge', sortable: true },
+    rowMenuColumn(),
   ]);
 
   /**
@@ -456,7 +460,6 @@ export class CandidateSimulationComponent implements OnInit {
   readonly candidateTable = viewChild(DataTableComponent);
 
   readonly candidateTableConfig = computed<TableConfig>(() => ({
-    actions: this.candidateActions(),
     emptyMessage: this.emptyMessage(),
     hoverable: true,
     ...tableTools(this.translate, 'candidateId'),
@@ -501,10 +504,10 @@ export class CandidateSimulationComponent implements OnInit {
       .filter((card): card is NonNullable<typeof card> => card != null);
   });
 
-  /** `id: 'view'` gets the library's `visibility` icon for free (`resolveActionIcon`,
-   *  same convention as affaires/clients/suppliers) — the table renders the action icon
-   *  only, never `label`, so the text belongs in `tooltip`. */
-  readonly candidateActions = computed(() => [
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` (ouvrir le menu ne déclenche
+   *  pas `rowClick`). `id: 'view'` reçoit l'icône `visibility` par défaut ; l'ancienne bulle
+   *  (`tooltip`) sert de libellé à l'entrée du menu. */
+  readonly candidateActions = computed<TableAction[]>(() => [
     { id: 'view', tooltip: this.t('PAYROLL.CANDIDATE_SIMULATION.DETAIL_LINK'), onClick: (row: TableRow) => this.openCandidateById(row['candidateId']) },
   ]);
 

@@ -192,6 +192,7 @@
       },
       "TABLE": {
         "COLUMN_PICKER": "Choisir les colonnes",
+        "ROW_ACTIONS": "Actions de la ligne",
         "RESET": "Réinitialiser l'affichage du tableau",
         "SORT_BY": "Trier par {column}",
         "SEARCH": "Rechercher…"
@@ -694,7 +695,7 @@
       },
       "MODE": {
         "NET_TO_BRUT": "À partir du net",
-        "BRUT_TO_NET": "À partir du brut",
+        "BRUT_TO_NET": "À partir du salaire de base",
         "BRUT_TO_NET_OPTION": "À partir du salaire de base",
         "NET_TO_BRUT_HINT": "Je connais le net souhaité, je cherche le salaire de base",
         "BRUT_TO_NET_HINT": "Je connais le salaire de base, je cherche le net"
@@ -745,9 +746,9 @@
         "POSTE": "Poste",
         "POSTE_PLACEHOLDER": "ex : Ingénieur logiciel",
         "GRADE": "Grade",
-        "GRADE_PLACEHOLDER": "— Aucun —",
+        "GRADE_PLACEHOLDER": "Choisir un grade",
         "DISCIPLINE": "Discipline",
-        "DISCIPLINE_PLACEHOLDER": "— Aucune —"
+        "DISCIPLINE_PLACEHOLDER": "Choisir une discipline"
       },
       "STEP2": {
         "TITLE": "2 · Salaire",
@@ -756,7 +757,7 @@
         "PERIOD_LABEL": "Montant saisi",
         "NET_LABEL": "Net souhaité {{period}}",
         "NET_PLACEHOLDER": "ex : 2 500",
-        "GROSS_LABEL": "Salaire brut {{period}}",
+        "GROSS_LABEL": "Salaire de base {{period}}",
         "GROSS_PLACEHOLDER": "ex : 3 800",
         "GROSS_BASE_HINT": "Salaire de base (+ primes variables du mois), sans les primes fixes du pays (présence, transport) ni le ticket restaurant : le calcul les ajoute.",
         "AMOUNT_HINT_YEARLY": "Divisé par 12 avant calcul ; les résultats restent mensuels et annuels.",
@@ -817,6 +818,10 @@
         "LOADED_COST_HELP": "Ce que le poste coûte à l'entreprise chaque mois : salaire brut, avantages exonérés et cotisations patronales. Le montant annuel (× 12) est indiqué dessous.",
         "GROSS_MONTHLY_HELP": "Salaire brut mensuel, base des cotisations et de l'impôt. La ligne dessous donne ce qui sépare le brut du net : cotisations salariales + impôt (IRPP). Quand vous partez du net, c'est le brut nécessaire pour obtenir le net visé.",
         "NET_MONTHLY_HELP": "Ce que le salarié touche réellement chaque mois : brut − cotisations salariales − impôt (IRPP).",
+        "BASE_MONTHLY": "Salaire de base",
+        "BASE_ADDED": "+ {{amount}} de primes fixes dans le brut",
+        "BASE_NO_FIXED": "Aucune prime fixe : brut = base",
+        "BASE_MONTHLY_HELP": "Salaire mensuel fixe, avant les primes et indemnités fixes du pays (présence, transport…) et le ticket restaurant, que le moteur ajoute pour obtenir le brut.",
         "BREAKDOWN_TITLE": "Décomposition du coût chargé",
         "BREAKDOWN_ARIA": "Répartition du coût chargé",
         "SEG_NET": "Net versé",
@@ -838,6 +843,10 @@
         "LOADING": "Chargement des règles de paie du pays…",
         "NO_PARAMETER_SET": "Les règles de paie de ce pays ne sont pas encore validées : la simulation sera possible dès leur validation dans Administration.",
         "NO_EMPLOYEE": "Choisissez le collaborateur concerné (étape 1).",
+        "NO_CANDIDATE_LABEL": "Saisissez le nom du candidat (étape 1).",
+        "NO_POSTE": "Saisissez le poste du candidat (étape 1).",
+        "NO_GRADE": "Choisissez le grade du candidat (étape 1).",
+        "NO_DISCIPLINE": "Choisissez la discipline du candidat (étape 1).",
         "NO_CONTRACT": "Choisissez le type de contrat (étape 2).",
         "AMOUNT_REQUIRED": "Saisissez un montant (étape 2).",
         "AMOUNT_POSITIVE": "Le montant doit être supérieur à zéro (étape 2)."
@@ -915,8 +924,8 @@
           "loadedCost": "Coût employeur"
         },
         "VALUES": {
-          "NET_TO_BRUT": "Net → brut",
-          "BRUT_TO_NET": "Brut → net"
+          "NET_TO_BRUT": "Net → salaire de base",
+          "BRUT_TO_NET": "Salaire de base → net"
         }
       }
     },
@@ -935,7 +944,7 @@
       "OT_CLEAR": "Revenir au plafond du rôle / pays",
       "OT_ERR": "Le plafond doit être compris entre 0 et 24 heures.",
       "REASON_REQUIRED": "Indiquez le motif du changement pour enregistrer.",
-      "NET_AUTO_HINT": "Saisissez le brut ou le net : l’autre est calculé automatiquement par le moteur de paie (net du bulletin). Le brut est le salaire de base mensuel.",
+      "NET_AUTO_HINT": "Saisissez le salaire de base ou le net : l’autre est calculé automatiquement par le moteur de paie (net du bulletin).",
       "NET_TAX_PERIOD_FROM_HIRE": "IRPP calculé sur {{months}} mois cette année (embauche le {{date}}, dossier RH).",
       "NET_AFTER_SAVE": "Pays, contrat ou avantages modifiés : le net sera recalculé à l’enregistrement.",
       "NET_NEEDS_PAYS": "Choisissez le pays du collaborateur : le brut et le net seront ensuite calculés automatiquement.",
@@ -985,11 +994,13 @@
       "KPI_AWAY_HELP": "Collaborateurs actuellement en congé ou en mission.",
       "KPI_PAYS": "Pays paie",
       "KPI_PAYS_HELP": "Nombre de pays configurés dans le module paie.",
-      "KPI_GROSS": "Salaire de base mensuel",
+      "KPI_GROSS": "Salaire de base",
       "KPI_GROSS_HELP": "Salaire de base enregistré dans la configuration de paie, dans la devise du pays.",
       "KPI_LAST_GROSS": "Salaire brut",
       "KPI_LAST_GROSS_SUB": "Paie de {{month}}",
-      "KPI_LAST_GROSS_HELP": "Brut du dernier calcul de paie : salaire de base + primes, indemnités et heures sup. du mois − absences non payées. Vide tant qu’aucune paie n’a été calculée.",
+      "KPI_LAST_GROSS_NONE": "Aucune paie calculée",
+      "KPI_LAST_GROSS_ESTIMATED": "Estimé · configuration de paie",
+      "KPI_LAST_GROSS_HELP": "Brut du dernier calcul de paie : salaire de base + primes, indemnités et heures sup. du mois − absences non payées. Tant qu’aucune paie n’a été calculée : brut estimé de la configuration (salaire de base + primes et indemnités fixes du pays).",
       "KPI_NET": "Net estimé",
       "KPI_NET_HELP": "Net calculé à partir du brut enregistré, avec les règles de paie en vigueur du pays.",
       "KPI_BENEFITS": "Avantages",
@@ -1071,6 +1082,9 @@
       "EMPLOYEE_LIST_ERROR": "Impossible de charger la liste des employés.",
       "GROSS_SALARY": "Salaire brut",
       "GROSS_SALARY_FORM": "Salaire de base",
+      "GROSS_TOTAL_FORM": "Salaire brut",
+      "GROSS_TOTAL_HINT": "Calculé : salaire de base + primes et indemnités fixes du pays. Hors primes exceptionnelles et absences du mois.",
+      "GROSS_TOTAL_CALCULATING": "Calcul du brut…",
       "CURRENCY_LABEL": "Devise saisie",
       "CURRENCY_HINT": "Devise de travail du pays : {{working}}. Choisissez une autre devise si vous saisissez dans une devise différente.",
       "ENTERED_AS": "Saisi comme : {{amount}}",
@@ -1577,7 +1591,7 @@
         "PARAM_SET_VALUE": "n° {{id}} · v{{version}} · {{year}}",
         "WORKING_DAYS": "Jours ouvrés",
         "FX_SOURCE": "Source des taux",
-        "GROSS_SOURCE": "Brut actuel",
+        "GROSS_SOURCE": "Salaire de base actuel",
         "GROSS_SOURCE_CONFIG": "Configuration de paie",
         "GROSS_SOURCE_COMPUTED": "Recalculé depuis le net RH",
         "MATCHED": "Sélectionnés",
@@ -1687,12 +1701,12 @@
       "VALUE_AMOUNT_LABEL": "Montant (devise de paie)",
       "BASE_LABEL": "Appliquée au salaire",
       "BASE_NET": "Net",
-      "BASE_GROSS": "Brut",
-      "BASE_GROSS_OPTION": "Base",
+      "BASE_GROSS": "Salaire de base",
+      "BASE_GROSS_OPTION": "Salaire de base",
       "BASE_NET_HINT": "Ce que l'employé touche réellement",
-      "BASE_GROSS_HINT": "Avant charges sociales et IRPP",
+      "BASE_GROSS_HINT": "Avant primes fixes du pays, charges sociales et IRPP",
       "BASE_NET_OF": "du salaire net actuel",
-      "BASE_GROSS_OF": "du salaire brut actuel",
+      "BASE_GROSS_OF": "du salaire de base actuel",
       "HINT_PERCENT": "{{amount}} {{base}} de chaque employé ; le moteur recalcule le reste.",
       "HINT_AMOUNT": "{{amount}} ajouté(s) au montant {{base}} de chaque employé ; le moteur recalcule le reste.",
       "PAYROLL_CURRENCY": "en devise de paie",

@@ -94,6 +94,9 @@
           <span class="history-file__name">{{ row['fileName'] }}</span>
         </span>
       </ng-template>
+      <ng-template dafCell="_actions" let-row>
+        <app-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
     </daf-data-table>
   </div>
 </daf-page>

@@ -13,7 +13,7 @@ import {
   TabItem, TabsComponent, TableColumn, TableConfig, TableRow, tabParam, ButtonComponent, AccordionCardComponent, StatusBadgeComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig, SelectOption, BreadcrumbItem,
+  ActionMenuItem, BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig, SelectOption, BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
@@ -27,6 +27,7 @@ import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 
@@ -82,7 +83,7 @@ const MAX_MONTHS_AHEAD = 3;
     PageComponent, PageHeaderComponent, MetricCardComponent, TabsComponent, SearchToolbarComponent,
     SelectComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ButtonComponent, AccordionCardComponent,
     StatusBadgeComponent, PageGuideComponent, HistoryTableComponent, ExcelExportButtonComponent,
-    TranslatePipe,
+    RowActionsMenuComponent, TranslatePipe,
   ],
   templateUrl: './salary-advances.component.html',
 })
@@ -396,20 +397,8 @@ export class SalaryAdvancesComponent implements OnInit {
   }
 
   // ── Tables ───────────────────────────────────────────────────────────────
-  /**
-   * Largeur des colonnes `_actions`. `tableTools()` active `resizableColumns`, donc
-   * `table-layout: fixed` : un `width: '1%'` y vaut quelques pixels et les boutons débordaient
-   * sur la colonne « Montant ». La lib ne dimensionne que SA colonne d'actions intégrée, pas
-   * une colonne `dafCell="_actions"` — la largeur doit donc couvrir les boutons libellés
-   * (taille sm + icône), le plus long libellé FR/EN compris, plus le padding de la cellule.
-   */
-  private static readonly ACTIONS_WIDTH = {
-    payout:     '15rem',   // Détail + Verser
-    followup:   '8.5rem',  // Détail
-    deductions: '28rem',   // Prélevée + Reporter + Solder autrement
-  } as const;
-
-  private advanceColumns(actionsWidth: string): TableColumn[] {
+  /** Colonnes communes « À verser » / « Suivi » ; la dernière porte le menu ⋮ (`_menu`). */
+  private advanceColumns(): TableColumn[] {
     const t = (k: string) => this.translate.instant(k);
     // Tri local : ces listes arrivent entières et ne sont pas paginées, la lib trie donc
     // bien tout le résultat — sur les valeurs brutes, pas sur les libellés formatés.
@@ -421,7 +410,7 @@ export class SalaryAdvancesComponent implements OnInit {
       { key: 'status',   label: t('PAYROLL.SALARY_ADVANCES.COL.STATUS'), type: 'badge', sortable: true },
       { key: 'amount',   label: t('PAYROLL.SALARY_ADVANCES.COL.AMOUNT'), align: 'right', sortable: true,
         sortAccessor: row => src(row).amount },
-      { key: '_actions', label: '', align: 'right', width: actionsWidth },
+      rowMenuColumn(),
     ];
   }
 
@@ -445,7 +434,7 @@ export class SalaryAdvancesComponent implements OnInit {
 
   readonly payoutColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
-    const cols = this.advanceColumns(SalaryAdvancesComponent.ACTIONS_WIDTH.payout);
+    const cols = this.advanceColumns();
     // « Remboursement <période> » : les échéances de la période du filtre (sinon du mois en
     // cours), juste avant le montant — les mêmes valeurs que l'export.
     const at = cols.findIndex(c => c.key === 'amount');
@@ -454,11 +443,16 @@ export class SalaryAdvancesComponent implements OnInit {
       label: this.translate.instant('PAYROLL.SALARY_ADVANCES.COL.MONTH_REPAYMENT', { month: this.payoutPeriodLabel() }),
       sortAccessor: row => this.repaymentIn(row['_source'] as SalaryAdvance) ?? -1,
     });
+    // Dernière colonne élargie : le bouton « Verser » (action principale du flux) reste visible
+    // à côté du menu ⋮. table-layout fixe (colonnes redimensionnables) : largeur réelle,
+    // plus longue étiquette FR/EN comprise (« Contrat non signé »).
+    const last = cols.length - 1;
+    cols[last] = { ...cols[last], width: '13rem' };
     return cols;
   });
   readonly followupColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
-    return this.advanceColumns(SalaryAdvancesComponent.ACTIONS_WIDTH.followup);
+    return this.advanceColumns();
   });
   readonly payoutRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
@@ -478,8 +472,53 @@ export class SalaryAdvancesComponent implements OnInit {
         && (!installments || String(a.installments) === installments)
         && (!decidedBy || a.financeDecidedByName === decidedBy)
         && inRange(a.createdAt, reqFrom, reqTo))
-      .map(a => ({ ...this.advanceRow(a), repayment: this.repaymentCell(a) }));
+      .map(a => ({ ...this.advanceRow(a), repayment: this.repaymentCell(a), _menu: this.payoutMenu(a) }));
   });
+
+  /** Menu ⋮ d'une avance à verser : Détail. « Verser » reste un bouton visible à côté
+   *  (gabarit), grisé « Contrat non signé » tant que le contrat de dette n'est pas signé. */
+  private payoutMenu(_a: SalaryAdvance): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'view', icon: 'visibility', label: t('PAYROLL.SALARY_ADVANCES.ACTIONS.VIEW') },
+    ];
+  }
+
+  onPayoutMenu(row: TableRow, item: ActionMenuItem): void {
+    const a = row['_source'] as SalaryAdvance;
+    switch (item.id) {
+      case 'view': this.openDetail(a); break;
+    }
+  }
+
+  /** Menu ⋮ d'une retenue : seulement tant qu'elle est prévue (PLANNED). */
+  private deductionMenu(r: DeductionRow): ActionMenuItem[] {
+    if (r.status !== 'PLANNED') return [];
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'deducted', icon: 'task_alt',  label: t('PAYROLL.SALARY_ADVANCES.ACTIONS.DEDUCTED') },
+      { id: 'skip',     icon: 'redo',      label: t('PAYROLL.SALARY_ADVANCES.ACTIONS.SKIP') },
+      { id: 'waive',    icon: 'money_off', label: t('PAYROLL.SALARY_ADVANCES.ACTIONS.WAIVE') },
+    ];
+  }
+
+  onDeductionMenu(row: TableRow, item: ActionMenuItem): void {
+    const r = row['_source'] as DeductionRow;
+    switch (item.id) {
+      case 'deducted': this.markDeducted([r.installmentId]); break;
+      case 'skip':     this.openNote(r, 'skip'); break;
+      case 'waive':    this.openNote(r, 'waive'); break;
+    }
+  }
+
+  /** Menu ⋮ du suivi : Détail. */
+  private followupMenu(): ActionMenuItem[] {
+    return [{ id: 'view', icon: 'visibility', label: this.translate.instant('PAYROLL.SALARY_ADVANCES.ACTIONS.VIEW') }];
+  }
+
+  onFollowupMenu(row: TableRow, item: ActionMenuItem): void {
+    if (item.id === 'view') this.openDetail(row['_source'] as SalaryAdvance);
+  }
 
   /**
    * « 400 TND · 1/3 » pour une échéance dans la période, « 800 TND · 1-2/3 » pour plusieurs
@@ -509,7 +548,7 @@ export class SalaryAdvancesComponent implements OnInit {
         && (!method || a.disbursementMethod === method)
         && inRange(a.createdAt, reqFrom, reqTo)
         && (!outstandingOnly || (a.outstandingAmount ?? 0) > 0))
-      .map(a => this.advanceRow(a));
+      .map(a => ({ ...this.advanceRow(a), _menu: this.followupMenu() }));
   });
 
   readonly deductionColumns = computed<TableColumn[]>(() => {
@@ -525,7 +564,7 @@ export class SalaryAdvancesComponent implements OnInit {
       { key: 'status',      label: t('PAYROLL.SALARY_ADVANCES.COL.STATUS'), type: 'badge', sortable: true },
       { key: 'amount',      label: t('PAYROLL.SALARY_ADVANCES.COL.AMOUNT'), align: 'right', sortable: true,
         sortAccessor: row => src(row).amount },
-      { key: '_actions',    label: '', align: 'right', width: SalaryAdvancesComponent.ACTIONS_WIDTH.deductions },
+      rowMenuColumn(),
     ];
   });
 
@@ -564,6 +603,7 @@ export class SalaryAdvancesComponent implements OnInit {
         } satisfies BadgeCell,
         amount: this.money(r.amount, r.currency, r.month),
         _source: r,
+        _menu: this.deductionMenu(r),
       }));
   });
 
