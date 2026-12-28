@@ -1,0 +1,29 @@
+<article class="pf-card pf-tr-settings">
+  <header class="pf-card__head"><h3>{{ 'PAYROLL.FORMULAS.TR_SETTINGS_TITLE' | translate }}</h3></header>
+  <div class="pf-tr-grid">
+    <label>{{ 'PAYROLL.FORMULAS.TR_METHOD' | translate }}
+      <select id="tr-method" [ngModel]="value().grossUpMethod ?? ''" (ngModelChange)="patch({ grossUpMethod: $event || null })">
+        <option value="">{{ 'PAYROLL.FORMULAS.TR_DEFAULT_IS' | translate: { value: ('PAYROLL.FORMULAS.TR_METHOD_' + settings().defaults.grossUpMethod) | translate } }}</option>
+        @for (m of settings().methods; track m) { <option [value]="m">{{ ('PAYROLL.FORMULAS.TR_METHOD_' + m) | translate }}</option> }
+      </select></label>
+    <label>{{ 'PAYROLL.FORMULAS.TR_FULL_DAYS' | translate }}
+      <input id="tr-days" type="number" min="1" max="31" [placeholder]="settings().defaults.fullMonthDays"
+        [ngModel]="value().fullMonthDays" (ngModelChange)="patch({ fullMonthDays: $event === '' ? null : $event })" /></label>
+    <label>{{ 'PAYROLL.FORMULAS.TR_FACE_VALUE' | translate }}
+      <input id="tr-face" type="number" min="0" step="0.001" [placeholder]="'PAYROLL.FORMULAS.TR_FACE_AUTO' | translate"
+        [ngModel]="value().faceValuePerDay" (ngModelChange)="patch({ faceValuePerDay: $event === '' ? null : $event })" /></label>
+    <label>{{ 'PAYROLL.FORMULAS.TR_EXEMPT' | translate }}
+      <input id="tr-exempt" type="number" min="0" step="0.001" [placeholder]="settings().defaults.cnssExemptPerDay"
+        [ngModel]="value().cnssExemptPerDay" (ngModelChange)="patch({ cnssExemptPerDay: $event === '' ? null : $event })" /></label>
+    <label>{{ 'PAYROLL.FORMULAS.TR_CNSS_MODE' | translate }}
+      <select id="tr-cnss" [ngModel]="value().cnssExcessMode ?? ''" (ngModelChange)="patch({ cnssExcessMode: $event || null })">
+        <option value="">{{ 'PAYROLL.FORMULAS.TR_DEFAULT_IS' | translate: { value: ('PAYROLL.FORMULAS.TR_CNSS_' + settings().defaults.cnssExcessMode) | translate } }}</option>
+        @for (m of settings().cnssModes; track m) { <option [value]="m">{{ ('PAYROLL.FORMULAS.TR_CNSS_' + m) | translate }}</option> }
+      </select></label>
+    @if (accruedMode()) {
+      <label class="pf-toggle"><input id="tr-settle" type="checkbox" [ngModel]="!!value().settleCnssInDecember"
+        (ngModelChange)="patch({ settleCnssInDecember: $event ? true : null })" />
+        {{ 'PAYROLL.FORMULAS.TR_SETTLE_DEC' | translate }}</label>
+    }
+  </div>
+</article>

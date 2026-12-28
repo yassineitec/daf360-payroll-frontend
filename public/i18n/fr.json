@@ -2940,6 +2940,31 @@
       "ACTIVITY_TITLE": "Activité du jeu de paramètres"
     },
     "FORMULAS": {
+      "TR_RETENUE_DEFAULT_NOTE": "Le défaut suit la méthode : {{expr}}",
+      "TR_SETTINGS_UNAVAILABLE": "Réglages du ticket restaurant indisponibles",
+      "TR_CNSS_EXC_SAL_CALC": "CNSS salariale calculée sur l'excédent",
+      "TR_CNSS_EXC_PAT_CALC": "CNSS patronale calculée sur l'excédent",
+      "TR_TITLE": "Ticket restaurant",
+      "TR_INTRO": "Calcul de la rubrique en net garanti : réglages du jeu de paramètres et formules de chaque ligne.",
+      "TR_NO_RUBRIQUE": "Aucune rubrique en net garanti active dans ce jeu : les réglages et formules s'appliqueront dès qu'une rubrique sera ajoutée.",
+      "TR_SETTINGS_TITLE": "Réglages du ticket restaurant",
+      "TR_METHOD": "Méthode de calcul du brut TR",
+      "TR_METHOD_NET_CONTRACTUEL": "Net contractuel (Sage)",
+      "TR_METHOD_EXACT": "Exacte (net garanti)",
+      "TR_METHOD_ONE_PASS": "Un seul passage",
+      "TR_FULL_DAYS": "Jours d'un mois complet",
+      "TR_FACE_VALUE": "Valeur faciale par jour",
+      "TR_FACE_AUTO": "Automatique : montant ÷ jours",
+      "TR_EXEMPT": "Part exonérée de CNSS par jour",
+      "TR_CNSS_MODE": "CNSS sur l'excédent",
+      "TR_CNSS_NONE": "Aucune",
+      "TR_CNSS_MONTHLY": "Mensuelle (sur le bulletin)",
+      "TR_CNSS_ACCRUED_YEAR_END": "À régulariser en fin d'année",
+      "TR_SETTLE_DEC": "Régulariser la part salariale en décembre",
+      "TR_DEFAULT_IS": "Par défaut ({{value}})",
+      "TR_DETAIL": "Détail ticket restaurant",
+      "TR_IRPP_PART": "IRPP ajouté par le TR",
+      "TR_CSS_PART": "CSS ajoutée par le TR",
       "COPY_FAILED": "Le jeu a été créé, mais ses formules personnalisées n'ont pas pu être copiées.",
       "LOADING": "Chargement des formules…",
       "ERROR": "Les formules n'ont pas pu être chargées.",
@@ -2950,7 +2975,11 @@
         "BASE_IMPOSABLE": "Base imposable",
         "NET": "Net à payer",
         "COUT_CHARGE": "Coût chargé",
-        "SALAIRE_BASE": "Salaire de base"
+        "SALAIRE_BASE": "Salaire de base",
+        "TR_NET": "Net TR",
+        "TR_RETENUE": "Retenue TR (avance TR)",
+        "TR_BASE_EXCEDENT": "Base CNSS de l'excédent",
+        "TR_BRUT_LIGNE": "Brut TR"
       },
       "DEFAULT": "Par défaut",
       "CUSTOM": "Personnalisée",
@@ -2975,8 +3004,8 @@
       "CONTRACT": "Contrat",
       "MARRIED": "Marié(e)",
       "CHILDREN": "Enfants",
-      "RUN_PREVIEW": "Lancer l'aperçu",
-      "PREVIEW_STALE": "Les formules ont changé depuis l'aperçu : relancez-le.",
+      "PREVIEWING": "Calcul de l'aperçu…",
+      "PREVIEW_STALE": "Les formules ont changé : l'aperçu se met à jour.",
       "CASE": {
         "REF_A": "Référence A — brut 462, célibataire, CDI",
         "REF_B": "Référence B — brut 15 278,572, marié, 2 enfants, CDI",
@@ -2987,7 +3016,7 @@
       "DELTA": "Écart",
       "CANCEL": "Annuler les modifications",
       "SAVE": "Enregistrer",
-      "SAVE_NEEDS_PREVIEW": "Lancez l'aperçu après la dernière modification pour pouvoir enregistrer."
+      "SAVE_NEEDS_PREVIEW": "L'aperçu se met à jour après la dernière modification ; l'enregistrement sera possible ensuite."
     },
     "ADMIN_HOME": {
       "HELP_FAQ": {
