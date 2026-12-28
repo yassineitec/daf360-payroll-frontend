@@ -55,7 +55,7 @@ export interface PayrollTrSettingsResponse {
   parameterSetId: number; saved: PayrollTrSettingsValues; effective: PayrollTrSettingsValues; defaults: PayrollTrSettingsValues;
   methods: string[]; cnssModes: string[]; hasVoucherRubrique: boolean;
 }
-export interface PayrollTrLineSide { rubriqueCode: string | null; variables: Record<string, number>; irppPart: number; cssPart: number; }
+export interface PayrollTrLineSide { rubriqueCode: string | null; variables: Record<string, number>; irppPart: number; cssPart: number; cnssExcessEmployee: number; cnssExcessEmployer: number; }
 export interface PayrollFormulaPreviewSide { variables: Record<string, number>; brutMensuel: number; baseImposable: number; net: number; coutCharge: number; salaireBase: number; tr: PayrollTrLineSide[]; }
 export interface PayrollFormulaPreviewResult { label: string; before: PayrollFormulaPreviewSide | null; after: PayrollFormulaPreviewSide | null; error: string | null; }
 

@@ -15,6 +15,8 @@ describe('tr-settings', () => {
     expect(retenueDefault('NET_CONTRACTUEL')).toBe('TR_NET');
     expect(retenueDefault('EXACT')).toBe('TR_MONTANT');
     expect(retenueDefault('ONE_PASS')).toBe('TR_MONTANT');
-    expect(retenueDefault(null)).toBe('TR_MONTANT');
+    expect(retenueDefault('SAGE')).toBe('TR_MONTANT');
+    expect(retenueDefault(null)).toBe('TR_NET');
+    expect(retenueDefault('INCONNU')).toBe('TR_NET');
   });
 });

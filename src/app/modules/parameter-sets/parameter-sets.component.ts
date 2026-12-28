@@ -1282,6 +1282,7 @@ export class ParameterSetsComponent implements OnInit {
       : undefined;
 
     const sourceId = active?.id ?? null;
+    let copyWarned = false; // un seul avertissement même si réglages et formules échouent
 
     this.api.createParameterSet({
       paysId:                   raw.paysId!,
@@ -1307,7 +1308,7 @@ export class ParameterSetsComponent implements OnInit {
           ? this.api.saveTrSettings(created.id, tr.saved) : of(null)),
         // Un échec de copie des réglages ne doit pas empêcher la copie des formules.
         catchError(() => {
-          this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED'));
+          if (!copyWarned) { copyWarned = true; this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED')); }
           return of(null);
         }),
         switchMap(() => this.api.getFormulas(sourceId)),
@@ -1317,7 +1318,7 @@ export class ParameterSetsComponent implements OnInit {
           : of(created)),
         // Le jeu existe déjà : un échec de copie ne doit pas faire croire que la création a échoué.
         catchError(() => {
-          this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED'));
+          if (!copyWarned) { copyWarned = true; this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED')); }
           return of(created);
         }),
       )),

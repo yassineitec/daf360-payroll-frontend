@@ -75,6 +75,8 @@
     @if (trSettings(); as s) {
       @if (!s.hasVoucherRubrique) { <p class="pf-warning">{{ 'PAYROLL.FORMULAS.TR_NO_RUBRIQUE' | translate }}</p> }
       <app-tr-settings-card [settings]="s" [value]="trValue()" (valueChange)="onTrChange($event)" />
+    } @else if (trUnavailable()) {
+      <p class="pf-muted">{{ 'PAYROLL.FORMULAS.TR_SETTINGS_UNAVAILABLE' | translate }}</p>
     }
     @for (f of trFormulas(); track f.code) { <ng-container *ngTemplateOutlet="formulaCard; context: { $implicit: f }" /> }
   </section>

@@ -55,6 +55,8 @@ export class PayrollFormulasPanelComponent {
   /** Réglages du ticket restaurant du jeu (valeurs enregistrées, effectives, défauts). */
   readonly trSettings = signal<PayrollTrSettingsResponse | null>(null);
   /** Réglages TR en cours ; null = inchangés. */
+  /** Vrai quand /tr-settings a échoué au chargement. */
+  readonly trUnavailable = signal(false);
   readonly trDraft = signal<PayrollTrSettingsValues | null>(null);
 
   readonly assemblyFormulas = computed(() => this.formulas().filter(f => f.group !== 'TR'));
@@ -110,6 +112,7 @@ export class PayrollFormulasPanelComponent {
 
   private static readonly FORMULA_CODES = ['BRUT_MENSUEL', 'BASE_IMPOSABLE', 'NET', 'COUT_CHARGE', 'SALAIRE_BASE',
     'TR_NET', 'TR_RETENUE', 'TR_BASE_EXCEDENT', 'TR_BRUT_LIGNE'];
+  private static readonly TR_EXTRA = ['TR_IRPP_PART', 'TR_CSS_PART', 'TR_CNSS_EXC_SAL_CALC', 'TR_CNSS_EXC_PAT_CALC'];
   private static readonly TR_ROWS = ['TR_NET', 'TR_RETENUE', 'TR_BASE_EXCEDENT', 'TR_PART_IMPOSABLE',
     'TR_CNSS_EXC_SAL', 'TR_CNSS_EXC_PAT', 'TR_BRUT_LIGNE'];
 
@@ -118,7 +121,7 @@ export class PayrollFormulasPanelComponent {
     if (this.showCodes()) return code;
     const v = this.varByCode().get(code);
     if (v) return this.label(v);
-    if (code === 'TR_IRPP_PART' || code === 'TR_CSS_PART') return this.i18n.instant('PAYROLL.FORMULAS.' + code);
+    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.' + code);
     if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code);
     return code;
   }
@@ -127,7 +130,7 @@ export class PayrollFormulasPanelComponent {
   hintOf(code: string): string {
     const v = this.varByCode().get(code);
     if (v) return `${v.definitionFr} — ${code}`;
-    if (code === 'TR_IRPP_PART' || code === 'TR_CSS_PART') return this.i18n.instant('PAYROLL.FORMULAS.' + code) + ` — ${code}`;
+    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.' + code) + ` — ${code}`;
     if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code))
       return this.i18n.instant('PAYROLL.FORMULAS.FORMULA_HINT', { name: this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code) }) + ` — ${code}`;
     return code;
@@ -259,6 +262,8 @@ export class PayrollFormulasPanelComponent {
         code,
         rows: [
           ...PayrollFormulasPanelComponent.TR_ROWS.map(k => ({ key: k, before: b?.variables[k], after: a?.variables[k] })),
+          { key: 'TR_CNSS_EXC_SAL_CALC', before: b?.cnssExcessEmployee, after: a?.cnssExcessEmployee },
+          { key: 'TR_CNSS_EXC_PAT_CALC', before: b?.cnssExcessEmployer, after: a?.cnssExcessEmployer },
           { key: 'TR_IRPP_PART', before: b?.irppPart, after: a?.irppPart },
           { key: 'TR_CSS_PART', before: b?.cssPart, after: a?.cssPart },
         ],
@@ -271,7 +276,8 @@ export class PayrollFormulasPanelComponent {
     this.drafts.update(d => {
       const next = { ...d };
       // Inchangé : texte enregistré, ou défaut effectif pour une formule non personnalisée.
-      if (f && (text.trim() === f.expression.trim() && f.custom || (!f.custom && text.trim() === this.effectiveDefault(f)))) delete next[code]; else next[code] = text;
+      const tx = text.trim(), def = f ? this.effectiveDefault(f) : '';
+      if (f && (f.custom ? tx === f.expression.trim() && tx !== def : tx === def)) delete next[code]; else next[code] = text;
       return next;
     });
     this.previewStale.set(true);
@@ -290,7 +296,7 @@ export class PayrollFormulasPanelComponent {
     forkJoin({ f: this.api.getFormulas(id), tr: this.api.getTrSettings(id).pipe(catchError(() => of(null))) }).subscribe({
       next: ({ f, tr }) => {
         if (seq !== this.loadSeq) return;
-        this.formulas.set(f.formulas); this.variables.set(f.variables); this.trSettings.set(tr);
+        this.formulas.set(f.formulas); this.variables.set(f.variables); this.trSettings.set(tr); this.trUnavailable.set(tr === null);
         this.cancelAll(); this.loading.set(false);
       },
       error: err => { if (seq !== this.loadSeq) return; this.error.set(this.message(err)); this.loading.set(false); },

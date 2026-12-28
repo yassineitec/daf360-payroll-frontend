@@ -2927,6 +2927,9 @@
     },
     "FORMULAS": {
       "TR_RETENUE_DEFAULT_NOTE": "The default follows the method: {{expr}}",
+      "TR_SETTINGS_UNAVAILABLE": "Meal voucher settings unavailable",
+      "TR_CNSS_EXC_SAL_CALC": "Employee CNSS computed on the excess",
+      "TR_CNSS_EXC_PAT_CALC": "Employer CNSS computed on the excess",
       "TR_TITLE": "Meal voucher",
       "TR_INTRO": "Guaranteed-net computation of the voucher line: parameter-set settings and the formulas of each line.",
       "TR_NO_RUBRIQUE": "No active guaranteed-net rubrique in this set: the settings and formulas will apply as soon as one is added.",

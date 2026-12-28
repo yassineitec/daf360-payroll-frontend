@@ -23,5 +23,5 @@ export function sameTr(a: PayrollTrSettingsValues, b: PayrollTrSettingsValues): 
 
 /** Miroir de TrFormulas.defaultOf côté service : défaut de TR_RETENUE selon la méthode en vigueur. */
 export function retenueDefault(method: string | null): string {
-  return method === 'NET_CONTRACTUEL' ? 'TR_NET' : 'TR_MONTANT';
+  return method && ['EXACT', 'ONE_PASS', 'SAGE'].includes(method.trim().toUpperCase()) ? 'TR_MONTANT' : 'TR_NET';
 }

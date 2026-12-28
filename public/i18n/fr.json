@@ -2927,6 +2927,9 @@
     },
     "FORMULAS": {
       "TR_RETENUE_DEFAULT_NOTE": "Le défaut suit la méthode : {{expr}}",
+      "TR_SETTINGS_UNAVAILABLE": "Réglages du ticket restaurant indisponibles",
+      "TR_CNSS_EXC_SAL_CALC": "CNSS salariale calculée sur l'excédent",
+      "TR_CNSS_EXC_PAT_CALC": "CNSS patronale calculée sur l'excédent",
       "TR_TITLE": "Ticket restaurant",
       "TR_INTRO": "Calcul de la rubrique en net garanti : réglages du jeu de paramètres et formules de chaque ligne.",
       "TR_NO_RUBRIQUE": "Aucune rubrique en net garanti active dans ce jeu : les réglages et formules s'appliqueront dès qu'une rubrique sera ajoutée.",
