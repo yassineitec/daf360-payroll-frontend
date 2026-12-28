@@ -61,7 +61,7 @@
 
   @if (selectedVar(); as v) {
     <aside class="pf-var" role="dialog" tabindex="-1" [attr.aria-label]="label(v)" (keydown.escape)="closeVar()">
-      <h4>{{ v.code }} — {{ label(v) }}</h4>
+      <h4>{{ label(v) }}@if (label(v) !== v.code) { <span class="pf-muted"> ({{ v.code }})</span> }</h4>
       <p>{{ v.definitionFr }}</p>
       @if (v.configLink !== 'input') {
         <button type="button" class="pf-link" (click)="goToConfig(v)">{{ 'PAYROLL.FORMULAS.SEE_CONFIG' | translate }}</button>
