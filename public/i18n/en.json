@@ -2953,6 +2953,7 @@
         "UNKNOWN": "{{name}} cannot be used in this formula."
       },
       "PREVIEW_TITLE": "Before / after preview",
+      "PREVIEW_NOTE": "The net shown is the engine net, before the rounding to the dinar the simulator adds on the payslip (ARRONDI line).",
       "DIRECTION": "Direction",
       "AMOUNT": "Amount",
       "CONTRACT": "Contract",

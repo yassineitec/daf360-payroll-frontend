@@ -72,6 +72,7 @@
 
   <section class="pf-preview">
     <h3>{{ 'PAYROLL.FORMULAS.PREVIEW_TITLE' | translate }}</h3>
+    <p class="pf-muted">{{ 'PAYROLL.FORMULAS.PREVIEW_NOTE' | translate }}</p>
     <div class="pf-free">
       <label>{{ 'PAYROLL.FORMULAS.DIRECTION' | translate }}
         <select [ngModel]="freeCase().direction" (ngModelChange)="updateFreeCase({ direction: $event })">
