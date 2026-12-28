@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -22,6 +22,10 @@ interface EditState { code: string; text: string; }
 export class PayrollFormulasPanelComponent {
   private readonly api = inject(PayrollApiService);
   private readonly i18n = inject(TranslateService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private loadSeq = 0;
+  private previewSeq = 0;
 
   readonly set = input.required<{ id: number; status: string; version: number }>();
   readonly openConfig = output<ConfigLink>();
@@ -42,6 +46,7 @@ export class PayrollFormulasPanelComponent {
     label: 'LIBRE', direction: 'BRUT_TO_NET', amount: 2000, contractType: 'CDI', married: false, children: 0,
   });
 
+  readonly setId = computed(() => this.set().id);
   readonly varByCode = computed(() => new Map(this.variables().map(v => [v.code, v])));
   readonly isActive = computed(() => this.set().status === 'ACTIVE');
   readonly changed = computed(() => Object.keys(this.drafts()).length > 0);
@@ -62,7 +67,7 @@ export class PayrollFormulasPanelComponent {
   });
 
   constructor() {
-    effect(() => { const id = this.set().id; this.load(id); });
+    effect(() => { const id = this.setId(); this.load(id); });
   }
 
   textOf(f: PayrollFormulaView): string { return this.drafts()[f.code] ?? f.expression; }
@@ -84,7 +89,8 @@ export class PayrollFormulasPanelComponent {
     const start = area.selectionStart ?? e.text.length, end = area.selectionEnd ?? e.text.length;
     const text = e.text.slice(0, start) + name + e.text.slice(end);
     this.onEditText(text);
-    queueMicrotask(() => { area.focus(); area.selectionStart = area.selectionEnd = start + name.length; });
+    // Après le rendu : ngModel réécrit la valeur du textarea, ce qui ramènerait le curseur à la fin.
+    afterNextRender(() => { area.focus(); area.selectionStart = area.selectionEnd = start + name.length; }, { injector: this.injector });
   }
 
   resetToDefault(f: PayrollFormulaView): void {
@@ -98,15 +104,21 @@ export class PayrollFormulasPanelComponent {
     this.drafts.set({}); this.editing.set(null); this.preview.set(null); this.previewStale.set(true);
   }
 
-  showVar(name: string): void { this.selectedVar.set(this.varByCode().get(name) ?? null); }
+  showVar(name: string): void {
+    const v = this.varByCode().get(name) ?? null;
+    this.selectedVar.set(v);
+    if (v) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pf-var')?.focus(), { injector: this.injector });
+  }
+
+  closeVar(): void { this.selectedVar.set(null); }
 
   goToConfig(v: PayrollFormulaVariable): void {
     if (v.configLink !== 'input') this.openConfig.emit(v.configLink as ConfigLink);
   }
 
   updateFreeCase(patch: Partial<PayrollFormulaPreviewCase>): void {
+    // Ne rend pas l'aperçu périmé : le cas libre n'influe pas sur ce qui est enregistré.
     this.freeCase.update(c => ({ ...c, ...patch }));
-    this.previewStale.set(true);
   }
 
   runPreview(): void {
@@ -115,15 +127,27 @@ export class PayrollFormulasPanelComponent {
       { label: 'REF_B', direction: 'BRUT_TO_NET', amount: 15278.572, contractType: 'CDI', married: true, children: 2 },
       this.freeCase(),
     ];
+    if (this.previewing()) return;
+    this.error.set(null);
     this.previewing.set(true);
-    this.api.previewFormulas(this.set().id, this.inputs(), cases).subscribe({
-      next: r => { this.preview.set(r); this.previewStale.set(false); this.previewing.set(false); },
+    const inputs = this.inputs();
+    const snapshot = JSON.stringify(inputs);
+    const id = this.set().id;
+    this.api.previewFormulas(id, inputs, cases).subscribe({
+      next: r => {
+        if (id !== this.setId()) { this.previewing.set(false); return; }
+        this.preview.set(r);
+        // Périmé si les formules ont encore changé pendant l'appel.
+        if (JSON.stringify(this.inputs()) === snapshot) this.previewStale.set(false);
+        this.previewing.set(false);
+      },
       error: err => { this.error.set(this.message(err)); this.previewing.set(false); },
     });
   }
 
   save(): void {
     if (!this.canSave()) return;
+    this.error.set(null);
     this.saving.set(true);
     this.api.saveFormulas(this.set().id, this.inputs()).subscribe({
       next: r => {
@@ -171,9 +195,10 @@ export class PayrollFormulasPanelComponent {
 
   private load(id: number): void {
     this.loading.set(true); this.error.set(null);
+    const seq = ++this.loadSeq;
     this.api.getFormulas(id).subscribe({
-      next: r => { this.formulas.set(r.formulas); this.variables.set(r.variables); this.cancelAll(); this.loading.set(false); },
-      error: err => { this.error.set(this.message(err)); this.loading.set(false); },
+      next: r => { if (seq !== this.loadSeq) return; this.formulas.set(r.formulas); this.variables.set(r.variables); this.cancelAll(); this.loading.set(false); },
+      error: err => { if (seq !== this.loadSeq) return; this.error.set(this.message(err)); this.loading.set(false); },
     });
   }
 

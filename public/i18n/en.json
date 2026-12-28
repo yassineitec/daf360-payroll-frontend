@@ -2926,6 +2926,7 @@
       "ACTIVITY_TITLE": "Parameter set activity"
     },
     "FORMULAS": {
+      "COPY_FAILED": "The set was created, but its custom formulas could not be copied.",
       "LOADING": "Loading formulas…",
       "ERROR": "Formulas could not be loaded.",
       "INTRO": "Formulas that assemble the simulator's gross, taxable base, net and loaded cost. Click a variable to see where it comes from.",

@@ -60,13 +60,13 @@
   </section>
 
   @if (selectedVar(); as v) {
-    <aside class="pf-var" role="dialog" [attr.aria-label]="label(v)">
+    <aside class="pf-var" role="dialog" tabindex="-1" [attr.aria-label]="label(v)" (keydown.escape)="closeVar()">
       <h4>{{ v.code }} — {{ label(v) }}</h4>
       <p>{{ v.definitionFr }}</p>
       @if (v.configLink !== 'input') {
         <button type="button" class="pf-link" (click)="goToConfig(v)">{{ 'PAYROLL.FORMULAS.SEE_CONFIG' | translate }}</button>
       }
-      <button type="button" class="pf-link" (click)="selectedVar.set(null)">{{ 'PAYROLL.FORMULAS.CLOSE' | translate }}</button>
+      <button type="button" class="pf-link" (click)="closeVar()">{{ 'PAYROLL.FORMULAS.CLOSE' | translate }}</button>
     </aside>
   }
 

@@ -1306,6 +1306,11 @@ export class ParameterSetsComponent implements OnInit {
         switchMap(custom => custom.length
           ? this.api.saveFormulas(created.id, custom).pipe(map(() => created))
           : of(created)),
+        // Le jeu existe déjà : un échec de copie ne doit pas faire croire que la création a échoué.
+        catchError(() => {
+          this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED'));
+          return of(created);
+        }),
       )),
     ).subscribe({
       next: ps => {

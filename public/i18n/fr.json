@@ -2926,6 +2926,7 @@
       "ACTIVITY_TITLE": "Activité du jeu de paramètres"
     },
     "FORMULAS": {
+      "COPY_FAILED": "Le jeu a été créé, mais ses formules personnalisées n'ont pas pu être copiées.",
       "LOADING": "Chargement des formules…",
       "ERROR": "Les formules n'ont pas pu être chargées.",
       "INTRO": "Formules qui assemblent le brut, la base imposable, le net et le coût chargé du simulateur. Cliquez sur une variable pour voir d'où elle vient.",
