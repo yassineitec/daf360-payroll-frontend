@@ -74,6 +74,29 @@ export class PayrollFormulasPanelComponent {
   tokens(f: PayrollFormulaView) { return tokenize(this.textOf(f)); }
   label(v: PayrollFormulaVariable): string { return this.i18n.currentLang() === 'en' ? v.labelEn : v.labelFr; }
 
+  /** Afficher les codes techniques à la place des noms lisibles (case à cocher de l'écran). */
+  readonly showCodes = signal(false);
+
+  private static readonly FORMULA_CODES = ['BRUT_MENSUEL', 'BASE_IMPOSABLE', 'NET', 'COUT_CHARGE', 'SALAIRE_BASE'];
+
+  /** Nom lisible d'une variable ou d'une formule (le code reste ce qui est enregistré). */
+  nameOf(code: string): string {
+    if (this.showCodes()) return code;
+    const v = this.varByCode().get(code);
+    if (v) return this.label(v);
+    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code);
+    return code;
+  }
+
+  /** Bulle au survol : description + code technique. */
+  hintOf(code: string): string {
+    const v = this.varByCode().get(code);
+    if (v) return `${v.definitionFr} — ${code}`;
+    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code))
+      return this.i18n.instant('PAYROLL.FORMULAS.FORMULA_HINT', { name: this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code) }) + ` — ${code}`;
+    return code;
+  }
+
   startEdit(f: PayrollFormulaView): void { this.editing.set({ code: f.code, text: this.textOf(f) }); }
 
   onEditText(text: string): void {

@@ -2952,6 +2952,8 @@
         "PARENS": "Unbalanced parentheses.",
         "UNKNOWN": "{{name}} cannot be used in this formula."
       },
+      "SHOW_CODES": "Show technical codes",
+      "FORMULA_HINT": "Result of the « {{name}} » formula above",
       "PREVIEW_TITLE": "Before / after preview",
       "PREVIEW_NOTE": "The net shown is the engine net, before the rounding to the dinar the simulator adds on the payslip (ARRONDI line).",
       "DIRECTION": "Direction",

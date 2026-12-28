@@ -2952,6 +2952,8 @@
         "PARENS": "Parenthèses non équilibrées.",
         "UNKNOWN": "{{name}} n'est pas utilisable dans cette formule."
       },
+      "SHOW_CODES": "Afficher les codes techniques",
+      "FORMULA_HINT": "Résultat de la formule « {{name}} » ci-dessus",
       "PREVIEW_TITLE": "Aperçu avant / après",
       "PREVIEW_NOTE": "Le net affiché est celui du moteur, avant l'arrondi au dinar que le simulateur ajoute sur le bulletin (ligne ARRONDI).",
       "DIRECTION": "Sens",

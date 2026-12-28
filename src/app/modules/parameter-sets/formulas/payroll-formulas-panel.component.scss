@@ -8,7 +8,7 @@
 .pf-card__head { display: flex; align-items: center; gap: 12px; h3 { margin: 0; font-size: 15px; flex: 1; } }
 .pf-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eef1f3; }
 .pf-badge--custom { background: #ffe9a8; }
-.pf-formula { font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 2; margin: 8px 0 0; }
+.pf-formula { font-size: 14px; line-height: 2.2; margin: 8px 0 0; }
 .pf-name { font-weight: 600; }
 .pf-op { margin: 0 4px; }
 .pf-chip { border: 1px solid #9fb8c9; background: #eef5fa; border-radius: 6px; padding: 1px 6px; cursor: pointer; font: inherit; }
@@ -30,3 +30,13 @@
   th[scope=row] { text-align: left; font-weight: 500; } }
 .pf-row--diff td { background: #fff7e0; font-weight: 600; }
 .pf-var .pf-link { margin-right: 16px; }
+.pf-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+/* Bulle au survol / focus : description + code technique */
+.pf-hint { position: relative; }
+.pf-hint[data-hint]:hover::after, .pf-hint[data-hint]:focus-visible::after {
+  content: attr(data-hint); position: absolute; left: 0; top: calc(100% + 6px); z-index: 20;
+  width: max-content; max-width: 340px; white-space: normal; text-align: left;
+  background: #1f2a33; color: #fff; font: 400 12px/1.45 inherit; padding: 8px 10px; border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none;
+}
+.pf-table th .pf-hint[data-hint]:hover::after { top: auto; bottom: calc(100% + 6px); }
