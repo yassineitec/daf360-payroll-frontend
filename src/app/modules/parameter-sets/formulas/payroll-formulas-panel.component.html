@@ -28,6 +28,9 @@
           } @else { <span class="pf-op">{{ t.text }}</span> }
         }
       </p>
+      @if (retenueNote(f); as note) {
+        <p class="pf-muted">{{ 'PAYROLL.FORMULAS.TR_RETENUE_DEFAULT_NOTE' | translate: { expr: note } }}</p>
+      }
       @if (editing()?.code === f.code) {
         <div class="pf-editor">
           <textarea #area rows="3" [ngModel]="editing()!.text" (ngModelChange)="onEditText($event)"
@@ -127,13 +130,13 @@
             </tbody>
           </table></div>
         }
-        @if (trRows(r).length) {
-          <h5>{{ 'PAYROLL.FORMULAS.TR_DETAIL' | translate }}</h5>
+        @for (tbl of trTables(r); track $index) {
+          <h5>{{ 'PAYROLL.FORMULAS.TR_DETAIL' | translate }}@if (trTables(r).length > 1) { — {{ tbl.code }} }</h5>
           <div class="pf-table-wrap"><table class="pf-table">
             <thead><tr><th></th><th>{{ 'PAYROLL.FORMULAS.BEFORE' | translate }}</th>
               <th>{{ 'PAYROLL.FORMULAS.AFTER' | translate }}</th><th>{{ 'PAYROLL.FORMULAS.DELTA' | translate }}</th></tr></thead>
             <tbody>
-              @for (row of trRows(r); track row.key) {
+              @for (row of tbl.rows; track row.key) {
                 <tr [class.pf-row--diff]="delta(row.before, row.after) !== 0">
                   <th scope="row"><span class="pf-hint" tabindex="0" [attr.data-hint]="hintOf(row.key)">{{ nameOf(row.key) }}</span></th>
                   <td>{{ row.before | number: '1.3-3' }}</td><td>{{ row.after | number: '1.3-3' }}</td>

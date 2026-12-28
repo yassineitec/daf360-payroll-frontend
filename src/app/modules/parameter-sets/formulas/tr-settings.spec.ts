@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_TR, normalizeTr, sameTr } from './tr-settings';
+import { EMPTY_TR, normalizeTr, retenueDefault, sameTr } from './tr-settings';
 
 describe('tr-settings', () => {
   it('normalizes blanks and strings', () => {
@@ -10,5 +10,11 @@ describe('tr-settings', () => {
     expect(sameTr({ ...EMPTY_TR, cnssExemptPerDay: 8 }, { ...EMPTY_TR, cnssExemptPerDay: '8' as unknown as number })).toBe(true);
     expect(sameTr(EMPTY_TR, { ...EMPTY_TR, grossUpMethod: 'EXACT' })).toBe(false);
     expect(sameTr({ ...EMPTY_TR, settleCnssInDecember: false }, EMPTY_TR)).toBe(false);
+  });
+  it('retenue default follows the method', () => {
+    expect(retenueDefault('NET_CONTRACTUEL')).toBe('TR_NET');
+    expect(retenueDefault('EXACT')).toBe('TR_MONTANT');
+    expect(retenueDefault('ONE_PASS')).toBe('TR_MONTANT');
+    expect(retenueDefault(null)).toBe('TR_MONTANT');
   });
 });

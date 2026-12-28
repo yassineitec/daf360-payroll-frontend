@@ -1305,12 +1305,16 @@ export class ParameterSetsComponent implements OnInit {
       switchMap(created => !sourceId ? of(created) : this.api.getTrSettings(sourceId).pipe(
         switchMap(tr => Object.values(tr.saved).some(v => v !== null)
           ? this.api.saveTrSettings(created.id, tr.saved) : of(null)),
+        // Un échec de copie des réglages ne doit pas empêcher la copie des formules.
+        catchError(() => {
+          this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED'));
+          return of(null);
+        }),
         switchMap(() => this.api.getFormulas(sourceId)),
         map(r => r.formulas.filter(f => f.custom).map(f => ({ code: f.code, expression: f.expression }))),
         switchMap(custom => custom.length
           ? this.api.saveFormulas(created.id, custom).pipe(map(() => created))
           : of(created)),
-        map(() => created),
         // Le jeu existe déjà : un échec de copie ne doit pas faire croire que la création a échoué.
         catchError(() => {
           this.notification.warning(this.t('PAYROLL.FORMULAS.COPY_FAILED'));

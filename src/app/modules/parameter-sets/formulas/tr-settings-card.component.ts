@@ -8,6 +8,7 @@ import { PayrollTrSettingsResponse, PayrollTrSettingsValues } from '../../../cor
   standalone: true,
   imports: [FormsModule, TranslatePipe],
   templateUrl: './tr-settings-card.component.html',
+  styleUrl: './tr-settings-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrSettingsCardComponent {
@@ -16,7 +17,14 @@ export class TrSettingsCardComponent {
   readonly value = input.required<PayrollTrSettingsValues>();
   readonly valueChange = output<PayrollTrSettingsValues>();
 
-  patch(p: Partial<PayrollTrSettingsValues>): void { this.valueChange.emit({ ...this.value(), ...p }); }
+  patch(p: Partial<PayrollTrSettingsValues>): void {
+    const next = { ...this.value(), ...p };
+    // « Régulariser en décembre » n'a de sens que pour le mode « fin d'année ».
+    if ('cnssExcessMode' in p && (next.cnssExcessMode ?? this.settings().defaults.cnssExcessMode) !== 'ACCRUED_YEAR_END') {
+      next.settleCnssInDecember = null;
+    }
+    this.valueChange.emit(next);
+  }
 
   /** Le réglage « régulariser en décembre » n'a de sens que pour le mode « fin d'année ». */
   accruedMode(): boolean {

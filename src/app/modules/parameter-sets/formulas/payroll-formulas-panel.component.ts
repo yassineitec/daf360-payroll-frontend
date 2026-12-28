@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Observable, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap, tap } from 'rxjs';
 import {
   PayrollApiService, PayrollFormulaInput, PayrollFormulaPreviewCase, PayrollFormulaPreviewResult,
   PayrollFormulaVariable, PayrollFormulaView, PayrollTrSettingsResponse, PayrollTrSettingsValues,
 } from '../../../core/payroll-api.service';
 import { checkFormula, FormulaIssue, tokenize } from './formula-text';
-import { EMPTY_TR, normalizeTr, sameTr } from './tr-settings';
+import { EMPTY_TR, normalizeTr, retenueDefault, sameTr } from './tr-settings';
 import { TrSettingsCardComponent } from './tr-settings-card.component';
 
 type ConfigLink = 'charges' | 'rubriques' | 'benefits' | 'irpp';
@@ -64,6 +64,8 @@ export class PayrollFormulasPanelComponent {
     const d = this.trDraft(), s = this.trSettings();
     return !!d && !!s && !sameTr(d, s.saved);
   });
+  /** Méthode TR en vigueur : brouillon, sinon enregistrée, sinon défaut du moteur. */
+  readonly trMethod = computed(() => this.trValue().grossUpMethod ?? this.trSettings()?.defaults.grossUpMethod ?? null);
   readonly changed = computed(() => Object.keys(this.drafts()).length > 0 || this.trChanged());
   readonly issues = computed<Record<string, FormulaIssue[]>>(() => {
     const out: Record<string, FormulaIssue[]> = {};
@@ -85,7 +87,21 @@ export class PayrollFormulasPanelComponent {
     effect(() => { const id = this.setId(); this.load(id); });
   }
 
-  textOf(f: PayrollFormulaView): string { return this.drafts()[f.code] ?? f.expression; }
+  /** Défaut réel d'une formule : TR_RETENUE suit la méthode TR en vigueur (même changée, non enregistrée). */
+  effectiveDefault(f: PayrollFormulaView): string {
+    return f.code === 'TR_RETENUE' && this.trSettings() ? retenueDefault(this.trMethod()) : f.defaultExpression;
+  }
+
+  textOf(f: PayrollFormulaView): string {
+    return this.drafts()[f.code] ?? (f.custom ? f.expression : this.effectiveDefault(f));
+  }
+
+  /** Note sous TR_RETENUE quand un changement de méthode déplace son défaut. */
+  retenueNote(f: PayrollFormulaView): string | null {
+    if (f.code !== 'TR_RETENUE' || !this.trChanged()) return null;
+    const d = this.effectiveDefault(f);
+    return d !== f.defaultExpression ? d : null;
+  }
   tokens(f: PayrollFormulaView) { return tokenize(this.textOf(f)); }
   label(v: PayrollFormulaVariable): string { return this.i18n.currentLang() === 'en' ? v.labelEn : v.labelFr; }
 
@@ -137,8 +153,9 @@ export class PayrollFormulasPanelComponent {
   }
 
   resetToDefault(f: PayrollFormulaView): void {
-    this.editing.set({ code: f.code, text: f.defaultExpression });
-    this.setDraft(f.code, f.defaultExpression);
+    const d = this.effectiveDefault(f);
+    this.editing.set({ code: f.code, text: d });
+    this.setDraft(f.code, d);
   }
 
   closeEdit(): void { this.editing.set(null); }
@@ -198,10 +215,18 @@ export class PayrollFormulasPanelComponent {
     const id = this.set().id;
     const inputs = this.inputs();
     // Réglages d'abord : la valeur par défaut de TR_RETENUE dépend de la méthode enregistrée.
-    const tr$: Observable<unknown> = this.trChanged() ? this.api.saveTrSettings(id, this.trDraft()!) : of(null);
+    let trSaved = false;
+    const tr$: Observable<unknown> = this.trChanged()
+      ? this.api.saveTrSettings(id, this.trDraft()!).pipe(tap(() => { trSaved = true; })) : of(null);
     tr$.pipe(switchMap((): Observable<unknown> => inputs.length ? this.api.saveFormulas(id, inputs) : of(null))).subscribe({
       next: () => { this.saving.set(false); this.load(id); },
-      error: err => { this.error.set(this.message(err)); this.saving.set(false); },
+      error: err => {
+        this.error.set(this.message(err)); this.saving.set(false);
+        // Les réglages TR sont déjà enregistrés : l'écran doit le refléter (l'erreur reste affichée).
+        if (trSaved) this.api.getTrSettings(id).subscribe({
+          next: tr => { if (id === this.setId()) { this.trSettings.set(tr); this.trDraft.set(null); } },
+        });
+      },
     });
   }
 
@@ -223,22 +248,30 @@ export class PayrollFormulasPanelComponent {
     return [...main, ...vars];
   }
 
-  /** Détail de la ligne ticket restaurant (première ligne en net garanti). */
-  trRows(r: PayrollFormulaPreviewResult): { key: string; before?: number; after?: number }[] {
-    const b = r.before?.tr?.[0], a = r.after?.tr?.[0];
-    if (!b && !a) return [];
-    return [
-      ...PayrollFormulasPanelComponent.TR_ROWS.map(k => ({ key: k, before: b?.variables[k], after: a?.variables[k] })),
-      { key: 'TR_IRPP_PART', before: b?.irppPart, after: a?.irppPart },
-      { key: 'TR_CSS_PART', before: b?.cssPart, after: a?.cssPart },
-    ];
+  /** Détail ticket restaurant : un tableau par rubrique (lignes avant/après appariées par code). */
+  trTables(r: PayrollFormulaPreviewResult): { code: string | null; rows: { key: string; before?: number; after?: number }[] }[] {
+    const before = r.before?.tr ?? [], after = r.after?.tr ?? [];
+    const codes: (string | null)[] = [];
+    for (const l of [...before, ...after]) if (!codes.includes(l.rubriqueCode)) codes.push(l.rubriqueCode);
+    return codes.map(code => {
+      const b = before.find(l => l.rubriqueCode === code), a = after.find(l => l.rubriqueCode === code);
+      return {
+        code,
+        rows: [
+          ...PayrollFormulasPanelComponent.TR_ROWS.map(k => ({ key: k, before: b?.variables[k], after: a?.variables[k] })),
+          { key: 'TR_IRPP_PART', before: b?.irppPart, after: a?.irppPart },
+          { key: 'TR_CSS_PART', before: b?.cssPart, after: a?.cssPart },
+        ],
+      };
+    });
   }
 
   private setDraft(code: string, text: string): void {
     const f = this.formulas().find(x => x.code === code);
     this.drafts.update(d => {
       const next = { ...d };
-      if (f && text.trim() === f.expression.trim()) delete next[code]; else next[code] = text;
+      // Inchangé : texte enregistré, ou défaut effectif pour une formule non personnalisée.
+      if (f && (text.trim() === f.expression.trim() && f.custom || (!f.custom && text.trim() === this.effectiveDefault(f)))) delete next[code]; else next[code] = text;
       return next;
     });
     this.previewStale.set(true);
@@ -247,14 +280,14 @@ export class PayrollFormulasPanelComponent {
   private inputs(): PayrollFormulaInput[] {
     return Object.entries(this.drafts()).map(([code, text]) => {
       const f = this.formulas().find(x => x.code === code);
-      return { code, expression: f && text.trim() === f.defaultExpression ? null : text.trim() };
+      return { code, expression: f && text.trim() === this.effectiveDefault(f) ? null : text.trim() };
     });
   }
 
   private load(id: number): void {
     this.loading.set(true); this.error.set(null);
     const seq = ++this.loadSeq;
-    forkJoin({ f: this.api.getFormulas(id), tr: this.api.getTrSettings(id) }).subscribe({
+    forkJoin({ f: this.api.getFormulas(id), tr: this.api.getTrSettings(id).pipe(catchError(() => of(null))) }).subscribe({
       next: ({ f, tr }) => {
         if (seq !== this.loadSeq) return;
         this.formulas.set(f.formulas); this.variables.set(f.variables); this.trSettings.set(tr);

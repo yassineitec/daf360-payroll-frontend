@@ -41,8 +41,3 @@
 }
 .pf-table th .pf-hint[data-hint]:hover::after { top: auto; bottom: calc(100% + 6px); }
 .pf-tr { margin-top: 1.5rem; }
-.pf-tr-grid {
-  display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  label { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; }
-  .pf-toggle { flex-direction: row; align-items: center; }
-}

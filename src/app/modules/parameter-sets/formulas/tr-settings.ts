@@ -20,3 +20,8 @@ export function normalizeTr(v: PayrollTrSettingsValues): PayrollTrSettingsValues
 export function sameTr(a: PayrollTrSettingsValues, b: PayrollTrSettingsValues): boolean {
   return JSON.stringify(normalizeTr(a)) === JSON.stringify(normalizeTr(b));
 }
+
+/** Miroir de TrFormulas.defaultOf côté service : défaut de TR_RETENUE selon la méthode en vigueur. */
+export function retenueDefault(method: string | null): string {
+  return method === 'NET_CONTRACTUEL' ? 'TR_NET' : 'TR_MONTANT';
+}
