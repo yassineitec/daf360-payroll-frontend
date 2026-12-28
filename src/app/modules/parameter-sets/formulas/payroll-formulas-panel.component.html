@@ -29,7 +29,7 @@
         }
       </p>
       @if (retenueNote(f); as note) {
-        <p class="pf-muted">{{ 'PAYROLL.FORMULAS.TR_RETENUE_DEFAULT_NOTE' | translate: { expr: note } }}</p>
+        <p class="pf-muted">{{ 'PAYROLL.FORMULAS.TR_RETENUE_DEFAULT_NOTE' | translate: { expr: nameOf(note) } }}</p>
       }
       @if (editing()?.code === f.code) {
         <div class="pf-editor">
