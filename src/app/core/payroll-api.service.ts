@@ -41,12 +41,22 @@ export interface ParameterSetDto {
   rubriques: PayrollRubriqueDto[];
 }
 
-export interface PayrollFormulaView { code: string; expression: string; defaultExpression: string; custom: boolean; allowedNames: string[]; }
-export interface PayrollFormulaVariable { code: string; labelFr: string; labelEn: string; definitionFr: string; configLink: string; }
+export type PayrollFormulaGroup = 'ASSEMBLY' | 'TR';
+export interface PayrollFormulaView { code: string; expression: string; defaultExpression: string; custom: boolean; allowedNames: string[]; group: PayrollFormulaGroup; }
+export interface PayrollFormulaVariable { code: string; labelFr: string; labelEn: string; definitionFr: string; configLink: string; group: PayrollFormulaGroup; }
 export interface PayrollFormulasResponse { parameterSetId: number; status: string; formulas: PayrollFormulaView[]; variables: PayrollFormulaVariable[]; }
 export interface PayrollFormulaInput { code: string; expression: string | null; }
 export interface PayrollFormulaPreviewCase { label: string; direction: 'BRUT_TO_NET' | 'NET_TO_BRUT'; amount: number; contractType: string; married: boolean; children: number; }
-export interface PayrollFormulaPreviewSide { variables: Record<string, number>; brutMensuel: number; baseImposable: number; net: number; coutCharge: number; salaireBase: number; }
+export interface PayrollTrSettingsValues {
+  grossUpMethod: string | null; fullMonthDays: number | null; faceValuePerDay: number | null;
+  cnssExemptPerDay: number | null; cnssExcessMode: string | null; settleCnssInDecember: boolean | null;
+}
+export interface PayrollTrSettingsResponse {
+  parameterSetId: number; saved: PayrollTrSettingsValues; effective: PayrollTrSettingsValues; defaults: PayrollTrSettingsValues;
+  methods: string[]; cnssModes: string[]; hasVoucherRubrique: boolean;
+}
+export interface PayrollTrLineSide { rubriqueCode: string | null; variables: Record<string, number>; irppPart: number; cssPart: number; }
+export interface PayrollFormulaPreviewSide { variables: Record<string, number>; brutMensuel: number; baseImposable: number; net: number; coutCharge: number; salaireBase: number; tr: PayrollTrLineSide[]; }
 export interface PayrollFormulaPreviewResult { label: string; before: PayrollFormulaPreviewSide | null; after: PayrollFormulaPreviewSide | null; error: string | null; }
 
 export interface PayrollRubriqueDto {
@@ -1055,7 +1065,17 @@ export class PayrollApiService {
     return this.http.put<PayrollFormulasResponse>(`${this.base}/parameter-sets/${parameterSetId}/formulas`, formulas);
   }
 
-  previewFormulas(parameterSetId: number, formulas: PayrollFormulaInput[], cases: PayrollFormulaPreviewCase[]): Observable<PayrollFormulaPreviewResult[]> {
-    return this.http.post<PayrollFormulaPreviewResult[]>(`${this.base}/parameter-sets/${parameterSetId}/formulas/preview`, { formulas, cases });
+  getTrSettings(parameterSetId: number): Observable<PayrollTrSettingsResponse> {
+    return this.http.get<PayrollTrSettingsResponse>(`${this.base}/parameter-sets/${parameterSetId}/tr-settings`);
+  }
+
+  saveTrSettings(parameterSetId: number, values: PayrollTrSettingsValues): Observable<PayrollTrSettingsResponse> {
+    return this.http.put<PayrollTrSettingsResponse>(`${this.base}/parameter-sets/${parameterSetId}/tr-settings`, values);
+  }
+
+  previewFormulas(parameterSetId: number, formulas: PayrollFormulaInput[], cases: PayrollFormulaPreviewCase[],
+                  trSettings: PayrollTrSettingsValues | null = null): Observable<PayrollFormulaPreviewResult[]> {
+    return this.http.post<PayrollFormulaPreviewResult[]>(`${this.base}/parameter-sets/${parameterSetId}/formulas/preview`,
+      { formulas, cases, trSettings });
   }
 }
