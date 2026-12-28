@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -28,6 +28,9 @@ export class PayrollFormulasPanelComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private loadSeq = 0;
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Une modification est arrivée pendant un aperçu en cours : le relancer à la fin. */
+  private previewPending = false;
   private previewSeq = 0;
 
   readonly set = input.required<{ id: number; status: string; version: number }>();
@@ -87,6 +90,18 @@ export class PayrollFormulasPanelComponent {
 
   constructor() {
     effect(() => { const id = this.setId(); this.load(id); });
+    // Aperçu automatique (plus de bouton) : relancé 500 ms après chaque modification des formules, des réglages TR ou du cas libre.
+    effect(() => {
+      if (this.loading() || this.hasIssues()) return;
+      JSON.stringify([this.setId(), this.inputs(), this.trChanged() ? this.trDraft() : null, this.freeCase()]);
+      untracked(() => this.schedulePreview());
+    });
+    inject(DestroyRef).onDestroy(() => { if (this.previewTimer) clearTimeout(this.previewTimer); });
+  }
+
+  private schedulePreview(): void {
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => { this.previewTimer = null; this.runPreview(); }, 500);
   }
 
   /** Défaut réel d'une formule : TR_RETENUE suit la méthode TR en vigueur (même changée, non enregistrée). */
@@ -186,13 +201,13 @@ export class PayrollFormulasPanelComponent {
     this.freeCase.update(c => ({ ...c, ...patch }));
   }
 
-  runPreview(): void {
+  private runPreview(): void {
     const cases: PayrollFormulaPreviewCase[] = [
       { label: 'REF_A', direction: 'BRUT_TO_NET', amount: 462, contractType: 'CDI', married: false, children: 0 },
       { label: 'REF_B', direction: 'BRUT_TO_NET', amount: 15278.572, contractType: 'CDI', married: true, children: 2 },
       this.freeCase(),
     ];
-    if (this.previewing()) return;
+    if (this.previewing()) { this.previewPending = true; return; }
     this.error.set(null);
     this.previewing.set(true);
     const inputs = this.inputs();
@@ -206,9 +221,14 @@ export class PayrollFormulasPanelComponent {
         // Périmé si les formules ont encore changé pendant l'appel.
         if (JSON.stringify([this.inputs(), this.trChanged() ? this.trDraft() : null]) === snapshot) this.previewStale.set(false);
         this.previewing.set(false);
+        this.afterPreview();
       },
-      error: err => { this.error.set(this.message(err)); this.previewing.set(false); },
+      error: err => { this.error.set(this.message(err)); this.previewing.set(false); this.afterPreview(); },
     });
+  }
+
+  private afterPreview(): void {
+    if (this.previewPending) { this.previewPending = false; this.runPreview(); }
   }
 
   save(): void {

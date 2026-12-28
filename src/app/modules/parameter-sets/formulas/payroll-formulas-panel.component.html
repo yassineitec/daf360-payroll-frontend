@@ -108,8 +108,7 @@
         {{ 'PAYROLL.FORMULAS.MARRIED' | translate }}</label>
       <label>{{ 'PAYROLL.FORMULAS.CHILDREN' | translate }}
         <input type="number" min="0" [ngModel]="freeCase().children" (ngModelChange)="updateFreeCase({ children: +$event })" /></label>
-      <button type="button" class="pf-btn" [disabled]="previewing() || hasIssues()" (click)="runPreview()">
-        {{ 'PAYROLL.FORMULAS.RUN_PREVIEW' | translate }}</button>
+      @if (previewing()) { <span class="pf-muted">{{ 'PAYROLL.FORMULAS.PREVIEWING' | translate }}</span> }
     </div>
     @if (preview(); as results) {
       @if (previewStale()) { <p class="pf-warning">{{ 'PAYROLL.FORMULAS.PREVIEW_STALE' | translate }}</p> }

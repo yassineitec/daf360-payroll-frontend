@@ -2990,8 +2990,8 @@
       "CONTRACT": "Contrat",
       "MARRIED": "Marié(e)",
       "CHILDREN": "Enfants",
-      "RUN_PREVIEW": "Lancer l'aperçu",
-      "PREVIEW_STALE": "Les formules ont changé depuis l'aperçu : relancez-le.",
+      "PREVIEWING": "Calcul de l'aperçu…",
+      "PREVIEW_STALE": "Les formules ont changé : l'aperçu se met à jour.",
       "CASE": {
         "REF_A": "Référence A — brut 462, célibataire, CDI",
         "REF_B": "Référence B — brut 15 278,572, marié, 2 enfants, CDI",
@@ -3002,7 +3002,7 @@
       "DELTA": "Écart",
       "CANCEL": "Annuler les modifications",
       "SAVE": "Enregistrer",
-      "SAVE_NEEDS_PREVIEW": "Lancez l'aperçu après la dernière modification pour pouvoir enregistrer."
+      "SAVE_NEEDS_PREVIEW": "L'aperçu se met à jour après la dernière modification ; l'enregistrement sera possible ensuite."
     },
     "ADMIN_HOME": {
       "HELP_FAQ": {

@@ -2990,8 +2990,8 @@
       "CONTRACT": "Contract",
       "MARRIED": "Married",
       "CHILDREN": "Children",
-      "RUN_PREVIEW": "Run preview",
-      "PREVIEW_STALE": "Formulas changed since the preview: run it again.",
+      "PREVIEWING": "Computing the preview…",
+      "PREVIEW_STALE": "Formulas changed: the preview is updating.",
       "CASE": {
         "REF_A": "Reference A — gross 462, single, CDI",
         "REF_B": "Reference B — gross 15,278.572, married, 2 children, CDI",
@@ -3002,7 +3002,7 @@
       "DELTA": "Difference",
       "CANCEL": "Discard changes",
       "SAVE": "Save",
-      "SAVE_NEEDS_PREVIEW": "Run the preview after the last change to save."
+      "SAVE_NEEDS_PREVIEW": "The preview updates after the last change; saving is possible then."
     },
     "ADMIN_HOME": {
       "HELP_FAQ": {
