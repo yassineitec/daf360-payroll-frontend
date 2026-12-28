@@ -3,7 +3,8 @@ import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { CountryPickerService } from '../../core/country-picker.service';
-import { forkJoin, of, catchError } from 'rxjs';
+import { forkJoin, of, catchError, map, switchMap } from 'rxjs';
+import { PayrollFormulasPanelComponent } from './formulas/payroll-formulas-panel.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -264,7 +265,7 @@ const SECTION_GUIDES: Partial<Record<ParamSetsSection, GuideStep[]>> = {
     AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent, AdminTableFooterComponent,
     AdvanceRulesAdminComponent, BenefitsCatalogueAdminComponent, EngineParamsAdminComponent, EngineRubriquesAdminComponent,
     PayrollAuditAdminComponent, PayrollCountriesAdminComponent, HelpFaqAdminComponent, LeaveSettingsAdminComponent,
-    PageGuideComponent, DrawerComponent, BodyPortalDirective,
+    PageGuideComponent, DrawerComponent, BodyPortalDirective, PayrollFormulasPanelComponent,
   ],
   templateUrl: './parameter-sets.component.html',
   styleUrl: './parameter-sets.component.scss',
@@ -600,6 +601,7 @@ export class ParameterSetsComponent implements OnInit {
       { id: 'rubriques', label: this.t('PAYROLL.PARAMETER_SETS.TAB_RUBRIQUES'), icon: 'receipt_long', count: ps.rubriques.length },
       { id: 'benefits', label: this.t('PAYROLL.PARAMETER_SETS.TAB_BENEFITS'), icon: 'redeem', count: ps.benefits.length },
       { id: 'irpp',     label: this.t('PAYROLL.PARAMETER_SETS.TAB_IRPP'),     icon: 'stacked_line_chart', count: this.irppScaleRows(ps).length },
+      { id: 'formulas', label: this.t('PAYROLL.PARAMETER_SETS.TAB_FORMULAS'), icon: 'function' },
       // L'historique du jeu n'est plus un onglet : panneau « Activité » (bouton de l'en-tête).
     ];
   });
@@ -1279,6 +1281,8 @@ export class ParameterSetsComponent implements OnInit {
       ? active.rubriques.map(({ id: _id, createdAt: _c, ...r }) => r as SavePayrollRubriqueRequest)
       : undefined;
 
+    const sourceId = active?.id ?? null;
+
     this.api.createParameterSet({
       paysId:                   raw.paysId!,
       fiscalYear:               raw.fiscalYear!,
@@ -1295,7 +1299,15 @@ export class ParameterSetsComponent implements OnInit {
       socialChargeRates:        rates as unknown as SocialChargeRateDto[],
       benefits:                 benefits as BenefitCatalogueDto[],
       ...(rubriques ? { rubriques: rubriques as unknown as PayrollRubriqueDto[] } : {}),
-    } as Partial<ParameterSetDto>).subscribe({
+    } as Partial<ParameterSetDto>).pipe(
+      // Les formules personnalisées du jeu source suivent le nouveau jeu (appel séparé).
+      switchMap(created => !sourceId ? of(created) : this.api.getFormulas(sourceId).pipe(
+        map(r => r.formulas.filter(f => f.custom).map(f => ({ code: f.code, expression: f.expression }))),
+        switchMap(custom => custom.length
+          ? this.api.saveFormulas(created.id, custom).pipe(map(() => created))
+          : of(created)),
+      )),
+    ).subscribe({
       next: ps => {
         const n = ps.socialChargeRates?.length ?? 0;
         this.notification.success(
