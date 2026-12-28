@@ -465,7 +465,7 @@
                    du tableau porte Modifier / Supprimer. « Tout modifier » garde l'éditeur
                    complet (ordre d'évaluation, saisie en masse). -->
               <div class="ps-detail-tabs__actions">
-                @if (detailTab() !== 'benefits' && detailTab() !== 'history') {
+                @if (detailTab() !== 'benefits' && detailTab() !== 'history' && detailTab() !== 'formulas') {
                   <daf-button class="admin-desktop-only"
                     [label]="'PAYROLL.PARAMETER_SETS.EDIT_ALL' | translate"
                     variant="secondary"
@@ -477,7 +477,7 @@
                     [options]="{ iconStart: 'edit_note', size: 'sm' }"
                     (onClick)="editAllDetailRows(ps)" />
                 }
-                @if (detailTab() !== 'history') {
+                @if (detailTab() !== 'history' && detailTab() !== 'formulas') {
                   <daf-button class="admin-desktop-only"  
                     [label]="'PAYROLL.PARAMETER_SETS.ADD_ROW' | translate"  
                     variant="teal"  
@@ -566,6 +566,9 @@
                 <app-config-history
                   [source]="{ kind: 'parameter-set', id: ps.id, fileStem: 'jeu_v' + ps.version + '_' + ps.fiscalYear }"
                   [version]="ps" />
+            }
+            @case ('formulas') {
+                <app-payroll-formulas-panel [set]="ps" (openConfig)="detailTab.set($event)" />
             }
             @default {
                 <div class="ps-field-block" data-guide="adm-set-table">

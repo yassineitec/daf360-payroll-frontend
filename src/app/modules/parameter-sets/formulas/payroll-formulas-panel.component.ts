@@ -1,0 +1,232 @@
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  PayrollApiService, PayrollFormulaInput, PayrollFormulaPreviewCase, PayrollFormulaPreviewResult,
+  PayrollFormulaVariable, PayrollFormulaView,
+} from '../../../core/payroll-api.service';
+import { checkFormula, FormulaIssue, tokenize } from './formula-text';
+
+type ConfigLink = 'charges' | 'rubriques' | 'benefits' | 'irpp';
+interface EditState { code: string; text: string; }
+
+@Component({
+  selector: 'app-payroll-formulas-panel',
+  standalone: true,
+  imports: [FormsModule, TranslatePipe, DecimalPipe],
+  templateUrl: './payroll-formulas-panel.component.html',
+  styleUrl: './payroll-formulas-panel.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PayrollFormulasPanelComponent {
+  private readonly api = inject(PayrollApiService);
+  private readonly i18n = inject(TranslateService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private loadSeq = 0;
+  private previewSeq = 0;
+
+  readonly set = input.required<{ id: number; status: string; version: number }>();
+  readonly openConfig = output<ConfigLink>();
+
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly formulas = signal<PayrollFormulaView[]>([]);
+  readonly variables = signal<PayrollFormulaVariable[]>([]);
+  /** code → texte en cours (formules modifiées seulement). */
+  readonly drafts = signal<Record<string, string>>({});
+  readonly editing = signal<EditState | null>(null);
+  readonly selectedVar = signal<PayrollFormulaVariable | null>(null);
+  readonly preview = signal<PayrollFormulaPreviewResult[] | null>(null);
+  readonly previewStale = signal(true);
+  readonly previewing = signal(false);
+  readonly saving = signal(false);
+  readonly freeCase = signal<PayrollFormulaPreviewCase>({
+    label: 'LIBRE', direction: 'BRUT_TO_NET', amount: 2000, contractType: 'CDI', married: false, children: 0,
+  });
+
+  readonly setId = computed(() => this.set().id);
+  readonly varByCode = computed(() => new Map(this.variables().map(v => [v.code, v])));
+  readonly isActive = computed(() => this.set().status === 'ACTIVE');
+  readonly changed = computed(() => Object.keys(this.drafts()).length > 0);
+  readonly issues = computed<Record<string, FormulaIssue[]>>(() => {
+    const out: Record<string, FormulaIssue[]> = {};
+    for (const f of this.formulas()) {
+      const text = this.drafts()[f.code];
+      if (text !== undefined) out[f.code] = checkFormula(text, f.allowedNames);
+    }
+    return out;
+  });
+  readonly hasIssues = computed(() => Object.values(this.issues()).some(l => l.length > 0));
+  readonly canSave = computed(() => this.changed() && !this.hasIssues() && !this.previewStale() && !this.saving());
+  readonly brutCustom = computed(() => {
+    const brut = this.formulas().find(f => f.code === 'BRUT_MENSUEL');
+    const draft = this.drafts()['BRUT_MENSUEL'];
+    return draft !== undefined ? draft.trim() !== brut?.defaultExpression : !!brut?.custom;
+  });
+
+  constructor() {
+    effect(() => { const id = this.setId(); this.load(id); });
+  }
+
+  textOf(f: PayrollFormulaView): string { return this.drafts()[f.code] ?? f.expression; }
+  tokens(f: PayrollFormulaView) { return tokenize(this.textOf(f)); }
+  label(v: PayrollFormulaVariable): string { return this.i18n.currentLang() === 'en' ? v.labelEn : v.labelFr; }
+
+  /** Afficher les codes techniques à la place des noms lisibles (case à cocher de l'écran). */
+  readonly showCodes = signal(false);
+
+  private static readonly FORMULA_CODES = ['BRUT_MENSUEL', 'BASE_IMPOSABLE', 'NET', 'COUT_CHARGE', 'SALAIRE_BASE'];
+
+  /** Nom lisible d'une variable ou d'une formule (le code reste ce qui est enregistré). */
+  nameOf(code: string): string {
+    if (this.showCodes()) return code;
+    const v = this.varByCode().get(code);
+    if (v) return this.label(v);
+    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code);
+    return code;
+  }
+
+  /** Bulle au survol : description + code technique. */
+  hintOf(code: string): string {
+    const v = this.varByCode().get(code);
+    if (v) return `${v.definitionFr} — ${code}`;
+    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code))
+      return this.i18n.instant('PAYROLL.FORMULAS.FORMULA_HINT', { name: this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code) }) + ` — ${code}`;
+    return code;
+  }
+
+  startEdit(f: PayrollFormulaView): void { this.editing.set({ code: f.code, text: this.textOf(f) }); }
+
+  onEditText(text: string): void {
+    const e = this.editing();
+    if (!e) return;
+    this.editing.set({ ...e, text });
+    this.setDraft(e.code, text);
+  }
+
+  insert(name: string, area: HTMLTextAreaElement): void {
+    const e = this.editing();
+    if (!e) return;
+    const start = area.selectionStart ?? e.text.length, end = area.selectionEnd ?? e.text.length;
+    const text = e.text.slice(0, start) + name + e.text.slice(end);
+    this.onEditText(text);
+    // Après le rendu : ngModel réécrit la valeur du textarea, ce qui ramènerait le curseur à la fin.
+    afterNextRender(() => { area.focus(); area.selectionStart = area.selectionEnd = start + name.length; }, { injector: this.injector });
+  }
+
+  resetToDefault(f: PayrollFormulaView): void {
+    this.editing.set({ code: f.code, text: f.defaultExpression });
+    this.setDraft(f.code, f.defaultExpression);
+  }
+
+  closeEdit(): void { this.editing.set(null); }
+
+  cancelAll(): void {
+    this.drafts.set({}); this.editing.set(null); this.preview.set(null); this.previewStale.set(true);
+  }
+
+  showVar(name: string): void {
+    const v = this.varByCode().get(name) ?? null;
+    this.selectedVar.set(v);
+    if (v) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pf-var')?.focus(), { injector: this.injector });
+  }
+
+  closeVar(): void { this.selectedVar.set(null); }
+
+  goToConfig(v: PayrollFormulaVariable): void {
+    if (v.configLink !== 'input') this.openConfig.emit(v.configLink as ConfigLink);
+  }
+
+  updateFreeCase(patch: Partial<PayrollFormulaPreviewCase>): void {
+    // Ne rend pas l'aperçu périmé : le cas libre n'influe pas sur ce qui est enregistré.
+    this.freeCase.update(c => ({ ...c, ...patch }));
+  }
+
+  runPreview(): void {
+    const cases: PayrollFormulaPreviewCase[] = [
+      { label: 'REF_A', direction: 'BRUT_TO_NET', amount: 462, contractType: 'CDI', married: false, children: 0 },
+      { label: 'REF_B', direction: 'BRUT_TO_NET', amount: 15278.572, contractType: 'CDI', married: true, children: 2 },
+      this.freeCase(),
+    ];
+    if (this.previewing()) return;
+    this.error.set(null);
+    this.previewing.set(true);
+    const inputs = this.inputs();
+    const snapshot = JSON.stringify(inputs);
+    const id = this.set().id;
+    this.api.previewFormulas(id, inputs, cases).subscribe({
+      next: r => {
+        if (id !== this.setId()) { this.previewing.set(false); return; }
+        this.preview.set(r);
+        // Périmé si les formules ont encore changé pendant l'appel.
+        if (JSON.stringify(this.inputs()) === snapshot) this.previewStale.set(false);
+        this.previewing.set(false);
+      },
+      error: err => { this.error.set(this.message(err)); this.previewing.set(false); },
+    });
+  }
+
+  save(): void {
+    if (!this.canSave()) return;
+    this.error.set(null);
+    this.saving.set(true);
+    this.api.saveFormulas(this.set().id, this.inputs()).subscribe({
+      next: r => {
+        this.formulas.set(r.formulas); this.variables.set(r.variables);
+        this.cancelAll(); this.saving.set(false);
+      },
+      error: err => { this.error.set(this.message(err)); this.saving.set(false); },
+    });
+  }
+
+  delta(before: number | undefined, after: number | undefined): number {
+    return (after ?? 0) - (before ?? 0);
+  }
+
+  resultRows(r: PayrollFormulaPreviewResult): { key: string; before?: number; after?: number }[] {
+    const main = [
+      { key: 'BRUT_MENSUEL', before: r.before?.brutMensuel, after: r.after?.brutMensuel },
+      { key: 'BASE_IMPOSABLE', before: r.before?.baseImposable, after: r.after?.baseImposable },
+      { key: 'NET', before: r.before?.net, after: r.after?.net },
+      { key: 'COUT_CHARGE', before: r.before?.coutCharge, after: r.after?.coutCharge },
+      { key: 'SALAIRE_BASE', before: r.before?.salaireBase, after: r.after?.salaireBase },
+    ];
+    const vars = this.variables().filter(v => v.code !== 'SALAIRE_BASE').map(v => ({
+      key: v.code, before: r.before?.variables[v.code], after: r.after?.variables[v.code],
+    }));
+    return [...main, ...vars];
+  }
+
+  private setDraft(code: string, text: string): void {
+    const f = this.formulas().find(x => x.code === code);
+    this.drafts.update(d => {
+      const next = { ...d };
+      if (f && text.trim() === f.expression.trim()) delete next[code]; else next[code] = text;
+      return next;
+    });
+    this.previewStale.set(true);
+  }
+
+  private inputs(): PayrollFormulaInput[] {
+    return Object.entries(this.drafts()).map(([code, text]) => {
+      const f = this.formulas().find(x => x.code === code);
+      return { code, expression: f && text.trim() === f.defaultExpression ? null : text.trim() };
+    });
+  }
+
+  private load(id: number): void {
+    this.loading.set(true); this.error.set(null);
+    const seq = ++this.loadSeq;
+    this.api.getFormulas(id).subscribe({
+      next: r => { if (seq !== this.loadSeq) return; this.formulas.set(r.formulas); this.variables.set(r.variables); this.cancelAll(); this.loading.set(false); },
+      error: err => { if (seq !== this.loadSeq) return; this.error.set(this.message(err)); this.loading.set(false); },
+    });
+  }
+
+  private message(err: unknown): string {
+    const e = err as { error?: { message?: string; detail?: string } ; message?: string };
+    return e?.error?.message ?? e?.error?.detail ?? e?.message ?? this.i18n.instant('PAYROLL.FORMULAS.ERROR');
+  }
+}

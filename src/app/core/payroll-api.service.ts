@@ -41,6 +41,14 @@ export interface ParameterSetDto {
   rubriques: PayrollRubriqueDto[];
 }
 
+export interface PayrollFormulaView { code: string; expression: string; defaultExpression: string; custom: boolean; allowedNames: string[]; }
+export interface PayrollFormulaVariable { code: string; labelFr: string; labelEn: string; definitionFr: string; configLink: string; }
+export interface PayrollFormulasResponse { parameterSetId: number; status: string; formulas: PayrollFormulaView[]; variables: PayrollFormulaVariable[]; }
+export interface PayrollFormulaInput { code: string; expression: string | null; }
+export interface PayrollFormulaPreviewCase { label: string; direction: 'BRUT_TO_NET' | 'NET_TO_BRUT'; amount: number; contractType: string; married: boolean; children: number; }
+export interface PayrollFormulaPreviewSide { variables: Record<string, number>; brutMensuel: number; baseImposable: number; net: number; coutCharge: number; salaireBase: number; }
+export interface PayrollFormulaPreviewResult { label: string; before: PayrollFormulaPreviewSide | null; after: PayrollFormulaPreviewSide | null; error: string | null; }
+
 export interface PayrollRubriqueDto {
   id?: number;
   code: string;
@@ -1037,5 +1045,17 @@ export class PayrollApiService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<CalibrationCycleDto>(`${this.base}/calibration/${cycleId}/upload-actuals`, formData);
+  }
+
+  getFormulas(parameterSetId: number): Observable<PayrollFormulasResponse> {
+    return this.http.get<PayrollFormulasResponse>(`${this.base}/parameter-sets/${parameterSetId}/formulas`);
+  }
+
+  saveFormulas(parameterSetId: number, formulas: PayrollFormulaInput[]): Observable<PayrollFormulasResponse> {
+    return this.http.put<PayrollFormulasResponse>(`${this.base}/parameter-sets/${parameterSetId}/formulas`, formulas);
+  }
+
+  previewFormulas(parameterSetId: number, formulas: PayrollFormulaInput[], cases: PayrollFormulaPreviewCase[]): Observable<PayrollFormulaPreviewResult[]> {
+    return this.http.post<PayrollFormulaPreviewResult[]>(`${this.base}/parameter-sets/${parameterSetId}/formulas/preview`, { formulas, cases });
   }
 }

@@ -2666,6 +2666,7 @@
       "ERR_ABATTEMENT_RATE": "Le taux d'abattement doit être compris entre 0 et 100 %.",
       "ERR_MAX_CHILDREN": "Le nombre d'enfants maximum doit être un entier positif ou nul.",
       "TAB_IRPP": "Barème IRPP",
+      "TAB_FORMULAS": "Formules",
       "COL_BRACKET": "Tranche",
       "COL_RATE": "Taux",
       "BRACKET_ABOVE": "{{lower}} et plus",
@@ -2923,6 +2924,56 @@
       "RUBRIQUE_FALLBACK_LABEL": "Rubrique #{{n}}",
       "ACTIVITY": "Activité",
       "ACTIVITY_TITLE": "Activité du jeu de paramètres"
+    },
+    "FORMULAS": {
+      "COPY_FAILED": "Le jeu a été créé, mais ses formules personnalisées n'ont pas pu être copiées.",
+      "LOADING": "Chargement des formules…",
+      "ERROR": "Les formules n'ont pas pu être chargées.",
+      "INTRO": "Formules qui assemblent le brut, la base imposable, le net et le coût chargé du simulateur. Cliquez sur une variable pour voir d'où elle vient.",
+      "ACTIVE_WARNING": "Ce jeu est actif : une formule enregistrée s'applique aux prochaines simulations.",
+      "CODE": {
+        "BRUT_MENSUEL": "Brut mensuel",
+        "BASE_IMPOSABLE": "Base imposable",
+        "NET": "Net à payer",
+        "COUT_CHARGE": "Coût chargé",
+        "SALAIRE_BASE": "Salaire de base"
+      },
+      "DEFAULT": "Par défaut",
+      "CUSTOM": "Personnalisée",
+      "MODIFIED": "Modifiée (non enregistrée)",
+      "EDIT": "Modifier",
+      "RESET": "Revenir au défaut",
+      "CLOSE": "Fermer",
+      "SEE_CONFIG": "Voir la configuration",
+      "BASE_HINT": "Le salaire de base est saisi (brut → net) ou trouvé par le moteur (net → brut) ; il se modifie via le brut mensuel.",
+      "BASE_SOLVED": "Le brut mensuel est personnalisé : le salaire de base est l'inconnue résolue par le moteur.",
+      "ISSUE": {
+        "EMPTY": "La formule est vide.",
+        "PARENS": "Parenthèses non équilibrées.",
+        "UNKNOWN": "{{name}} n'est pas utilisable dans cette formule."
+      },
+      "SHOW_CODES": "Afficher les codes techniques",
+      "FORMULA_HINT": "Résultat de la formule « {{name}} » ci-dessus",
+      "PREVIEW_TITLE": "Aperçu avant / après",
+      "PREVIEW_NOTE": "Le net affiché est celui du moteur, avant l'arrondi au dinar que le simulateur ajoute sur le bulletin (ligne ARRONDI).",
+      "DIRECTION": "Sens",
+      "AMOUNT": "Montant",
+      "CONTRACT": "Contrat",
+      "MARRIED": "Marié(e)",
+      "CHILDREN": "Enfants",
+      "RUN_PREVIEW": "Lancer l'aperçu",
+      "PREVIEW_STALE": "Les formules ont changé depuis l'aperçu : relancez-le.",
+      "CASE": {
+        "REF_A": "Référence A — brut 462, célibataire, CDI",
+        "REF_B": "Référence B — brut 15 278,572, marié, 2 enfants, CDI",
+        "LIBRE": "Cas libre"
+      },
+      "BEFORE": "Avant",
+      "AFTER": "Après",
+      "DELTA": "Écart",
+      "CANCEL": "Annuler les modifications",
+      "SAVE": "Enregistrer",
+      "SAVE_NEEDS_PREVIEW": "Lancez l'aperçu après la dernière modification pour pouvoir enregistrer."
     },
     "ADMIN_HOME": {
       "HELP_FAQ": {

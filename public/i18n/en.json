@@ -2666,6 +2666,7 @@
       "ERR_ABATTEMENT_RATE": "The allowance rate must be between 0 and 100%.",
       "ERR_MAX_CHILDREN": "The maximum number of children must be a whole number, zero or more.",
       "TAB_IRPP": "Income tax scale",
+      "TAB_FORMULAS": "Formulas",
       "COL_BRACKET": "Bracket",
       "COL_RATE": "Rate",
       "BRACKET_ABOVE": "{{lower}} and above",
@@ -2923,6 +2924,56 @@
       "RUBRIQUE_FALLBACK_LABEL": "Line item #{{n}}",
       "ACTIVITY": "Activity",
       "ACTIVITY_TITLE": "Parameter set activity"
+    },
+    "FORMULAS": {
+      "COPY_FAILED": "The set was created, but its custom formulas could not be copied.",
+      "LOADING": "Loading formulas…",
+      "ERROR": "Formulas could not be loaded.",
+      "INTRO": "Formulas that assemble the simulator's gross, taxable base, net and loaded cost. Click a variable to see where it comes from.",
+      "ACTIVE_WARNING": "This set is active: a saved formula applies to the next simulations.",
+      "CODE": {
+        "BRUT_MENSUEL": "Monthly gross",
+        "BASE_IMPOSABLE": "Taxable base",
+        "NET": "Net pay",
+        "COUT_CHARGE": "Loaded cost",
+        "SALAIRE_BASE": "Base salary"
+      },
+      "DEFAULT": "Default",
+      "CUSTOM": "Custom",
+      "MODIFIED": "Modified (not saved)",
+      "EDIT": "Edit",
+      "RESET": "Reset to default",
+      "CLOSE": "Close",
+      "SEE_CONFIG": "See configuration",
+      "BASE_HINT": "The base salary is entered (gross → net) or found by the engine (net → gross); change it through the monthly gross.",
+      "BASE_SOLVED": "The monthly gross is custom: the base salary is the unknown solved by the engine.",
+      "ISSUE": {
+        "EMPTY": "The formula is empty.",
+        "PARENS": "Unbalanced parentheses.",
+        "UNKNOWN": "{{name}} cannot be used in this formula."
+      },
+      "SHOW_CODES": "Show technical codes",
+      "FORMULA_HINT": "Result of the « {{name}} » formula above",
+      "PREVIEW_TITLE": "Before / after preview",
+      "PREVIEW_NOTE": "The net shown is the engine net, before the rounding to the dinar the simulator adds on the payslip (ARRONDI line).",
+      "DIRECTION": "Direction",
+      "AMOUNT": "Amount",
+      "CONTRACT": "Contract",
+      "MARRIED": "Married",
+      "CHILDREN": "Children",
+      "RUN_PREVIEW": "Run preview",
+      "PREVIEW_STALE": "Formulas changed since the preview: run it again.",
+      "CASE": {
+        "REF_A": "Reference A — gross 462, single, CDI",
+        "REF_B": "Reference B — gross 15,278.572, married, 2 children, CDI",
+        "LIBRE": "Free case"
+      },
+      "BEFORE": "Before",
+      "AFTER": "After",
+      "DELTA": "Difference",
+      "CANCEL": "Discard changes",
+      "SAVE": "Save",
+      "SAVE_NEEDS_PREVIEW": "Run the preview after the last change to save."
     },
     "ADMIN_HOME": {
       "HELP_FAQ": {
