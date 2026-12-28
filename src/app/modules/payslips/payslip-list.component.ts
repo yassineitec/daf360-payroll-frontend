@@ -20,6 +20,7 @@ import {
   type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -36,6 +37,7 @@ import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { NotificationService } from '../../core/notification.service';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (page: string, key: string, icon: string, target?: string): GuideStep => ({
@@ -69,7 +71,7 @@ type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED' | 'ALL';
   imports: [
     TranslatePipe,
     ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent,
-    PageComponent, PageHeaderComponent, SearchToolbarComponent, PageGuideComponent,
+    PageComponent, PageHeaderComponent, SearchToolbarComponent, PageGuideComponent, RowActionsMenuComponent,
   ],
   templateUrl: './payslip-list.component.html',
   styleUrl: './payslip-batch.component.scss',
@@ -349,6 +351,8 @@ export class PayslipListComponent implements OnInit {
     // Trié sur le nombre à corriger (complet = 0), pas sur le texte de la pastille.
     { key: 'status',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.STATUS'), type: 'badge', sortable: true,
       sortAccessor: row => row['toFix'] as number },
+    // Menu ⋮ des actions de ligne (`rowActions`).
+    rowMenuColumn(),
   ]);
 
   private readonly rows = computed((): TableRow[] => this.filtered().map(h => {
@@ -388,21 +392,23 @@ export class PayslipListComponent implements OnInit {
     emptyMessage: this.t(this.history().length ? 'PAYROLL.PAYSLIPS.LIST.EMPTY_FILTERED' : 'PAYROLL.PAYSLIPS.HISTORY.EMPTY'),
     ...tableTools(this.translate),
     defaultSort: { key: 'processedAt', dir: 'desc' as const },
-    actions: [{
-      id: 'view',
-      icon: 'visibility',
-      tooltip: this.t('PAYROLL.PAYSLIPS.LIST.OPEN'),
-      onClick: (row: TableRow) => this.open(String(row['id'])),
-    }, {
-      id: 'delete',
-      icon: 'delete',
-      tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
-      variant: 'danger',
-      hidden: (row: TableRow) => !this.canDelete(String(row['id'])),
-      disabled: () => this.deleting(),
-      onClick: (row: TableRow) => this.confirmDelete(String(row['id'])),
-    }],
   }));
+
+  /** Actions d'une ligne, dans le menu ⋮ : ouvrir le rapport, supprimer le lot. */
+  readonly rowActions = computed<TableAction[]>(() => [{
+    id: 'view',
+    icon: 'visibility',
+    tooltip: this.t('PAYROLL.PAYSLIPS.LIST.OPEN'),
+    onClick: (row: TableRow) => this.open(String(row['id'])),
+  }, {
+    id: 'delete',
+    icon: 'delete',
+    tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
+    variant: 'danger',
+    hidden: (row: TableRow) => !this.canDelete(String(row['id'])),
+    disabled: () => this.deleting(),
+    onClick: (row: TableRow) => this.confirmDelete(String(row['id'])),
+  }]);
 
   // ── Vue cartes ─────────────────────────────────────────────────────────────
   readonly cards = computed(() => {
@@ -411,9 +417,13 @@ export class PayslipListComponent implements OnInit {
     return this.filtered().filter(h => ids.has(h.id)).map(h => {
       const c = batchCounts(h.result);
       const a = this.amounts(h);
+      // Pendant une suppression, comme l'entrée grisée du menu ⋮ du tableau : EntityCardAction
+      // n'a pas d'état désactivé, l'icône devient un sablier et le clic est ignoré.
+      const deleting = this.deleting();
       const actions: EntityCardAction[] = canDeleteBatch(h)
-        ? [{ id: 'delete', icon: 'delete', variant: 'danger', tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
-             callback: () => this.confirmDelete(h.id) }]
+        ? [{ id: 'delete', icon: deleting ? 'hourglass_top' : 'delete', variant: 'danger',
+             tooltip: this.t('PAYROLL.PAYSLIPS.DELETE.BTN'),
+             callback: () => { if (!this.deleting()) this.confirmDelete(h.id); } }]
         : [];
       return {
         id: h.id,

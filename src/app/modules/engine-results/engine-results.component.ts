@@ -31,6 +31,7 @@ import {
   ModalService,
   SelectComponent,
   type SelectOption,
+  DafCellDirective,
   DataTableComponent,
   EntityCardComponent,
   MetricCardComponent,
@@ -46,6 +47,7 @@ import {
   type FilterResult,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -54,6 +56,7 @@ import {
 import { dayRange, distinctSorted, inDayRange, monthName, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { EmployeeDetailsCardComponent } from '../../shared/employee-details/employee-details-card.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
 /** Net à payer d'un résultat : `aggregateNet` (brut − cotisations salariales − impôts). Plus
  *  `strate5` : depuis le 2026-11-06 la strate 5 porte les impôts, plus le net — un pays sans
@@ -98,12 +101,12 @@ const GUIDE_PAYSLIP = guideStep('PAYSLIP', 'receipt_long', 'res-detail-payslip')
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, TranslatePipe,
-    EmployeeDetailsCardComponent, ButtonComponent, CardComponent, DataTableComponent, EntityCardComponent,
+    EmployeeDetailsCardComponent, ButtonComponent, CardComponent, DafCellDirective, DataTableComponent, EntityCardComponent,
     FormFieldComponent, SelectComponent,
     MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
     SearchToolbarComponent, SectionCardComponent,
     EngineResultDetailComponent, PageGuideComponent, VariableInputsCardComponent, LeaveBalanceCardsComponent,
-    DrawerComponent, BodyPortalDirective, HistoryTableComponent,
+    DrawerComponent, BodyPortalDirective, HistoryTableComponent, RowActionsMenuComponent,
   ],
   templateUrl: './engine-results.component.html',
   styleUrl: './engine-results.component.scss',
@@ -653,8 +656,13 @@ export class EngineResultsComponent {
     this.router.navigate([], { relativeTo: this.route, queryParams: { result: null }, queryParamsHandling: 'merge' });
   }
 
-  /** Montant de colonne : en devise quand on la connaît (`type: 'currency'` de la lib). */
-  private moneyColumn(): Pick<TableColumn, 'type' | 'format'> {
+  /**
+   * Montant de colonne : en devise quand on la connaît (`type: 'currency'` de la lib).
+   * Taux provisoire (`fxApproximate`) : la cellule devient le texte de `money()`, préfixé
+   * « ≈ » comme sur les cartes ; le tri reste numérique (`_n_<clé>`, voir `resultRows`).
+   */
+  private moneyColumn(key: string): Pick<TableColumn, 'type' | 'format' | 'sortAccessor'> {
+    if (this.fxApproximate()) return { type: 'text', sortAccessor: row => row['_n_' + key] as number | null };
     const digits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
     const currency = this.displayCurrency();
     return currency ? { type: 'currency', format: { currency, ...digits } } : { type: 'number', format: digits };
@@ -666,37 +674,47 @@ export class EngineResultsComponent {
    * toutes les lignes diraient « Dernier calcul ».
    */
   readonly resultColumns = computed<TableColumn[]>(() => {
-    const money = this.moneyColumn();
+    const money = (key: string) => this.moneyColumn(key);
     return [
       { key: 'period',       label: this.t('PAYROLL.ENGINE_RESULTS.COL_PERIOD'), sortable: true,
         sortAccessor: row => row['_periodKey'] as number },
-      { key: 'gross',        label: this.t('PAYROLL.ENGINE_RESULTS.COL_GROSS'),            ...money, align: 'right', sortable: true },
-      { key: 'employeeCharges', label: this.t('PAYROLL.ENGINE_RESULTS.COL_EMPLOYEE_CHARGES'), ...money, align: 'right', sortable: true },
-      { key: 'irpp',         label: this.t('PAYROLL.ENGINE_RESULTS.COL_IRPP'),             ...money, align: 'right', sortable: true },
-      { key: 'netPay',       label: this.t('PAYROLL.ENGINE_RESULTS.COL_NET_PAY'),          ...money, align: 'right', sortable: true },
+      { key: 'gross',        label: this.t('PAYROLL.ENGINE_RESULTS.COL_GROSS'),            ...money('gross'), align: 'right', sortable: true },
+      { key: 'employeeCharges', label: this.t('PAYROLL.ENGINE_RESULTS.COL_EMPLOYEE_CHARGES'), ...money('employeeCharges'), align: 'right', sortable: true },
+      { key: 'irpp',         label: this.t('PAYROLL.ENGINE_RESULTS.COL_IRPP'),             ...money('irpp'), align: 'right', sortable: true },
+      { key: 'netPay',       label: this.t('PAYROLL.ENGINE_RESULTS.COL_NET_PAY'),          ...money('netPay'), align: 'right', sortable: true },
       ...(this.showOld()
         ? [{ key: 'calc', label: this.t('PAYROLL.ENGINE_RESULTS.COL_CALC'), type: 'badge' as const, sortable: true }]
         : []),
       { key: 'calculatedAt', label: this.t('PAYROLL.ENGINE_RESULTS.COL_CALCULATED_AT'), type: 'date', format: { dateStyle: 'short', timeStyle: 'short' }, sortable: true },
+      // Menu ⋮ des actions de ligne (`resultActions`).
+      rowMenuColumn(),
     ];
   });
 
   readonly resultRows = computed<TableRow[]>(() => {
     const latest = this.latestIds();
+    const approx = this.fxApproximate();
+    // Taux provisoire : texte « ≈ … » (comme les cartes), valeur brute gardée pour le tri.
+    const cell = (v: number | null | undefined) => (approx ? this.money(v) : v);
     return this.filteredResults().map(r => {
       const isLatest = latest.has(r.resultId);
+      const irpp = r.aggregateIrpp ?? r.strate4;
       return {
         id:           r.resultId,
         resultId:     r.resultId,
         period:       this.periodText(r),
         // L'année puis le mois, en un nombre ; à mois égal, le calcul le plus récent d'abord.
         _periodKey:   (r.periodYear * 100 + r.periodMonth) * 1e7 + r.resultId,
-        gross:        r.aggregateGross,
+        gross:        cell(r.aggregateGross),
+        _n_gross:     r.aggregateGross,
         // Strates réelles : S3 = CNSS salariale, S4 = IRPP (le résultat ne porte ni net
         // imposable ni coût employeur).
-        employeeCharges: r.strate3,
-        irpp:         r.aggregateIrpp ?? r.strate4,
-        netPay:       netOf(r),
+        employeeCharges: cell(r.strate3),
+        _n_employeeCharges: r.strate3,
+        irpp:         cell(irpp),
+        _n_irpp:      irpp,
+        netPay:       cell(netOf(r)),
+        _n_netPay:    netOf(r),
         calc: {
           label: this.t(isLatest ? 'PAYROLL.ENGINE_RESULTS.CALC_LATEST' : 'PAYROLL.ENGINE_RESULTS.CALC_OLD'),
           options: { variant: (isLatest ? 'success' : 'neutral') as BadgeVariant, size: 'sm' as const },
@@ -733,7 +751,6 @@ export class EngineResultsComponent {
 
   /** Outils de tableau communs (`tableTools`), comme sur `/finance/affaires`. */
   readonly resultTableConfig = computed<TableConfig>(() => ({
-    actions: this.resultActions(),
     emptyMessage: this.t('PAYROLL.ENGINE_RESULTS.EMPTY_FILTERED'),
     hoverable: true,
     ...tableTools(this.translate, 'resultId'),
@@ -744,10 +761,9 @@ export class EngineResultsComponent {
     return this.resultCards().slice(start, start + this.pageSize());
   });
 
-  /** `id: 'view'` gets the library's `visibility` icon for free (`resolveActionIcon`,
-   *  same convention as affaires/clients/suppliers) — the table renders the action icon
-   *  only, never `label`, so the text belongs in `tooltip`. */
-  readonly resultActions = computed(() => [
+  /** Actions de ligne, dans le menu ⋮ (`id: 'view'` → icône `visibility` ; le libellé de
+   *  l'entrée est le `tooltip`). */
+  readonly resultActions = computed<TableAction[]>(() => [
     { id: 'view', tooltip: this.t('PAYROLL.ENGINE_RESULTS.DETAIL_LINK'), onClick: (row: TableRow) => this.openDetail(row['resultId']) },
   ]);
 

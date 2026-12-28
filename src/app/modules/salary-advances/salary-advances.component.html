@@ -65,10 +65,8 @@
         </daf-search-toolbar>
         <daf-data-table #payoutTable [columns]="payoutColumns()" [rows]="payoutRows()" [config]="payoutConfig()">
           <ng-template dafCell="_actions" let-row>
+            <!-- « Verser » : l'action principale du flux, gardée visible ; le reste dans le menu ⋮. -->
             <div class="flex items-center justify-end gap-2">
-              <daf-button
-                [options]="{ variant: 'ghost', size: 'sm', iconStart: 'visibility', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.VIEW' | translate) }"
-                (onClick)="openDetail(row['_source'])" />
               @if (payoutBlocked(row['_source'])) {
                 <daf-button
                   [title]="'PAYROLL.SALARY_ADVANCES.PAYOUT.CONTRACT_BLOCK' | translate"
@@ -78,6 +76,7 @@
                   [options]="{ variant: 'teal', size: 'sm', iconStart: 'account_balance', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.PAY' | translate) }"
                   (onClick)="openPayout(row['_source'])" />
               }
+              <app-row-actions [items]="row['_menu']" (itemClick)="onPayoutMenu(row, $event)" />
             </div>
           </ng-template>
         </daf-data-table>
@@ -172,19 +171,7 @@
         </daf-search-toolbar>
         <daf-data-table #deductionTable [columns]="deductionColumns()" [rows]="deductionRows()" [config]="deductionConfig()">
           <ng-template dafCell="_actions" let-row>
-            @if (row['_source'].status === 'PLANNED') {
-              <div class="flex items-center justify-end gap-1">
-                <daf-button
-                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'task_alt', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.DEDUCTED' | translate) }"
-                  (onClick)="markDeducted([row['_source'].installmentId])" />
-                <daf-button
-                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'redo', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.SKIP' | translate) }"
-                  (onClick)="openNote(row['_source'], 'skip')" />
-                <daf-button
-                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'money_off', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.WAIVE' | translate) }"
-                  (onClick)="openNote(row['_source'], 'waive')" />
-              </div>
-            }
+            <app-row-actions [items]="row['_menu']" (itemClick)="onDeductionMenu(row, $event)" />
           </ng-template>
         </daf-data-table>
       }
@@ -208,11 +195,7 @@
         </daf-search-toolbar>
         <daf-data-table #followupTable [columns]="followupColumns()" [rows]="followupRows()" [config]="followupConfig()">
           <ng-template dafCell="_actions" let-row>
-            <div class="flex items-center justify-end">
-              <daf-button
-                [options]="{ variant: 'ghost', size: 'sm', iconStart: 'visibility', label: ('PAYROLL.SALARY_ADVANCES.ACTIONS.VIEW' | translate) }"
-                (onClick)="openDetail(row['_source'])" />
-            </div>
+            <app-row-actions [items]="row['_menu']" (itemClick)="onFollowupMenu(row, $event)" />
           </ng-template>
         </daf-data-table>
       }

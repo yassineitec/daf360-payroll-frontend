@@ -3,13 +3,14 @@ import { DatePipe } from '@angular/common';
 import { catchError, forkJoin, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  DataTableComponent, ModalRef, ModalService, SearchToolbarComponent, TabsComponent,
+  DafCellDirective, DataTableComponent, ModalRef, ModalService, SearchToolbarComponent, TabsComponent,
   type BadgeCell, type FilterField, type FilterResult, type SearchToolbarFilterConfig, type SelectOption,
-  type TabItem, type TableColumn, type TableConfig, type TableRow,
+  type TabItem, type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type AuditEntryDto, type PaysDto } from '../../../core/payroll-api.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
 import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import { AdminPager, AdminSpinnerComponent, AdminTableFooterComponent } from './admin-section-kit';
@@ -40,7 +41,7 @@ import { flagDataUri } from '../../../shared/country-flags';
   imports: [
     AdminPaysPickerComponent,
     TranslatePipe, DatePipe, AdminSectionHeaderComponent, AdminSpinnerComponent, AdminTableFooterComponent,
-    DataTableComponent, SearchToolbarComponent, TabsComponent,
+    DafCellDirective, DataTableComponent, SearchToolbarComponent, TabsComponent, RowActionsMenuComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, pays + recherche à droite), puis
   // le tableau.
@@ -92,6 +93,7 @@ import { flagDataUri } from '../../../shared/country-flags';
                 {{ row['at'] | date:'short' }}
               </span>
             </ng-template>
+            <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rowActions()" [row]="row" /></ng-template>
           </daf-data-table>
         </div>
         <app-admin-table-footer
@@ -402,6 +404,7 @@ export class PayrollAuditAdminComponent implements OnInit {
     { key: 'action',  label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_ACTION'), type: 'badge', sortable: true },
     { key: 'detail',  label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_DETAIL'), sortable: true },
     { key: 'actor',   label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_ACTOR'), sortable: true },
+    rowMenuColumn(),
   ]);
 
   readonly rows = computed<TableRow[]>(() => {
@@ -566,15 +569,17 @@ export class PayrollAuditAdminComponent implements OnInit {
     // Tableau triable : identité de ligne stable (règle de `daf-data-table`), sinon un tri
     // ré-affiche chaque ligne et déplace son état sur celle qui prend sa place.
     rowId: row => row['id'],
-    actions: [{
-      id: 'view', icon: 'visibility', tooltip: this.t('PAYROLL.ADMIN_HOME.AUDIT.VIEW_DETAIL'),
-      onClick: row => this.onRowClick(row),
-    }],
     emptyMessage: this.t(
       !this.paysId() ? 'PAYROLL.ADMIN_HOME.AUDIT.NO_PAYS'
         : this.failed() ? 'PAYROLL.ADMIN_HOME.LOAD_ERROR'
         : 'PAYROLL.ADMIN_HOME.AUDIT.EMPTY'),
   }));
+
+  /** Action d'une ligne, dans le menu ⋮ de la colonne `_actions` (le clic sur la ligne fait de même). */
+  readonly rowActions = computed<TableAction[]>(() => [{
+    id: 'view', icon: 'visibility', tooltip: this.t('PAYROLL.ADMIN_HOME.AUDIT.VIEW_DETAIL'),
+    onClick: row => this.onRowClick(row),
+  }]);
 }
 
 /** Amorce d'un `select` de `daf-filter` (`string[]`) depuis le filtre appliqué. */

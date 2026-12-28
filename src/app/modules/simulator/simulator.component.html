@@ -240,6 +240,7 @@
                           placeholder:
                             'PAYROLL.SIMULATOR.STEP1.CANDIDATE_LABEL_PLACEHOLDER'
                             | translate,
+                          required: true,
                         }"
                         [value]="fieldValue('candidateLabel')"
                         (valueChange)="setTextValue('candidateLabel', $event)"
@@ -252,6 +253,7 @@
                           placeholder:
                             'PAYROLL.SIMULATOR.STEP1.POSTE_PLACEHOLDER'
                             | translate,
+                          required: true,
                         }"
                         [value]="fieldValue('poste')"
                         (valueChange)="setTextValue('poste', $event)"
@@ -268,6 +270,7 @@
                             'PAYROLL.SIMULATOR.STEP1.GRADE_PLACEHOLDER'
                             | translate,
                           searchable: true,
+                          required: gradeOptions().length > 0,
                         }"
                         [selected]="gradeSelection()"
                         (selectedChange)="setSelection('grade', $event)"
@@ -283,6 +286,7 @@
                             'PAYROLL.SIMULATOR.STEP1.DISCIPLINE_PLACEHOLDER'
                             | translate,
                           searchable: true,
+                          required: disciplineOptions().length > 0,
                         }"
                         [selected]="disciplineSelection()"
                         (selectedChange)="setSelection('discipline', $event)"
@@ -571,6 +575,15 @@
              affaire. Ce qui manque pour simuler ne s'affiche qu'à la dernière étape, celle
              du bouton « Simuler » : les étapes sont libres, un rappel à chaque étape
              signalerait des champs que l'utilisateur n'a pas encore atteints. -->
+        <!-- Étape 1 incomplète après un « Suivant » refusé : ce qui manque pour avancer. -->
+        @if (currentStep() === 0 && step1Attempted()) {
+          @if (step1Blocking(); as missing) {
+            <div class="validation-hint validation-hint--error" role="alert">
+              <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">error</span>
+              <span>{{ missing }}</span>
+            </div>
+          }
+        }
         @if (currentStep() === steps().length - 1 && !loading() && !error()) {
           @if (blockingReason() ?? amountError(); as missing) {
             <div class="validation-hint">
@@ -621,7 +634,7 @@
               [steps]="steps()"
               [currentStep]="currentStep()"
               [config]="stepperConfig()"
-              (stepClick)="goToStep($event)" />
+              (stepClick)="requestStep($event)" />
           </div>
 
           <div class="action-bar__side action-bar__side--end" data-guide="sim-form-next">

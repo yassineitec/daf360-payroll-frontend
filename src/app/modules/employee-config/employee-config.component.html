@@ -234,6 +234,9 @@
             [columns]="bonusColumns()"
             [rows]="filteredBonusRows()"
             [config]="bonusTableConfig()">
+            <ng-template dafCell="_actions" let-row>
+              <app-row-actions [actions]="bonusActions()" [row]="row" />
+            </ng-template>
           </daf-data-table>
         }
 
@@ -315,8 +318,26 @@
                       [value]="cfg.currentGrossSalary"
                       (valueChange)="onGrossSalaryChange(toAmount($event))">
                     </daf-form-field>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <!-- Brut du bulletin = salaire de base + primes et indemnités fixes du pays,
+                         calculé par le moteur avec le net. Lecture seule, jamais enregistré. -->
+                    <daf-form-field
+                      [options]="{
+                        label: 'PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_FORM' | translate, type: 'number', align: 'end',
+                        suffixText: currentCurrency(), placeholder: '—', fullWidth: true, readonly: true,
+                        hint: (calculatingNet() || calculatingGross())
+                          ? ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_CALCULATING' | translate)
+                          : ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_HINT' | translate)
+                      }"
+                      [value]="grossTotalInCurrentCurrency()">
+                    </daf-form-field>
+                  </div>
+                </div>
+                <!-- 2e rangée : devise de saisie en face du net. -->
+                <div class="field-row mt-2">
+                  <div class="flex-1 min-w-0">
                     <daf-select
-                      class="mt-2 block"
                       [options]="salaryCurrencyOptions()"
                       [config]="{
                         label: 'PAYROLL.EMPLOYEE_CONFIG.CURRENCY_LABEL' | translate,
@@ -326,15 +347,17 @@
                       (selectedChange)="setCurrency($event)">
                     </daf-select>
                   </div>
-                  <daf-form-field
-                    [options]="{
-                      label: 'PAYROLL.EMPLOYEE_CONFIG.CURRENT_SALARY' | translate, type: 'number', align: 'end',
-                      suffixText: currentCurrency(), placeholder: '0', fullWidth: true,
-                      hint: calculatingNet() ? ('PAYROLL.EMPLOYEE_CONFIG.NET_CALCULATING' | translate) : netHint()
-                    }"
-                    [value]="netInCurrentCurrency()"
-                    (valueChange)="onNetSalaryChange(toAmount($event))">
-                  </daf-form-field>
+                  <div class="flex-1 min-w-0">
+                    <daf-form-field
+                      [options]="{
+                        label: 'PAYROLL.EMPLOYEE_CONFIG.CURRENT_SALARY' | translate, type: 'number', align: 'end',
+                        suffixText: currentCurrency(), placeholder: '0', fullWidth: true,
+                        hint: calculatingNet() ? ('PAYROLL.EMPLOYEE_CONFIG.NET_CALCULATING' | translate) : netHint()
+                      }"
+                      [value]="netInCurrentCurrency()"
+                      (valueChange)="onNetSalaryChange(toAmount($event))">
+                    </daf-form-field>
+                  </div>
                 </div>
                 @if (cfg.inputCurrency && cfg.inputAmountOriginal != null) {
                   <p class="text-[12.5px] text-on-surface-variant mt-1">

@@ -2,13 +2,14 @@ import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
 import { EMPTY, Observable } from 'rxjs';
-import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent,
   CardComponent,
   CheckboxComponent,
+  DafCellDirective,
   DataTableComponent,
   FormFieldComponent,
   MetricCardComponent,
@@ -53,6 +54,7 @@ import { recallEmployee } from './employee-config-employee';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { flagDataUri } from '../../shared/country-flags';
 
 const BONUS_CURRENCIES = ['TND', 'EUR', 'USD', 'EGP', 'SAR', 'AED'];
@@ -94,10 +96,11 @@ const GUIDE_STEPS: GuideStep[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    ButtonComponent, CardComponent, CheckboxComponent, DataTableComponent, FormFieldComponent,
+    ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
     EmployeeDetailsCardComponent, MetricCardComponent, PageComponent, PageHeaderComponent, SearchToolbarComponent, SectionCardComponent,
     SectionTitleComponent, SelectComponent, SkeletonComponent, TabsComponent, PageGuideComponent,
     MultiDatePickerComponent, DrawerComponent, BodyPortalDirective, HistoryTableComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './employee-config.component.html',
   styleUrl: './employee-config.component.scss',
@@ -537,16 +540,30 @@ export class EmployeeConfigComponent implements OnInit {
    *  Rounded to a whole number for display — the stored value itself keeps full precision. */
   readonly netInCurrentCurrency = computed((): number | null => {
     const net = this.config()?.currentNetSalary;
-    if (net == null) return null;
+    return net == null ? null : Math.round(this.toCurrentCurrency(net));
+  });
+
+  /** Montant de la devise de travail → devise affichée dans le formulaire. */
+  private toCurrentCurrency(amount: number): number {
     const trueCurrency = this.salaryRealCurrency();
     const target = this.currentCurrency();
-    let value = net;
     if (trueCurrency && target && target !== trueCurrency) {
       const fromRate = this.rateToEur(trueCurrency);
       const toRate = this.rateToEur(target);
-      if (fromRate != null && toRate != null) value = net * fromRate / toRate;
+      if (fromRate != null && toRate != null) return amount * fromRate / toRate;
     }
-    return Math.round(value);
+    return amount;
+  }
+
+  /**
+   * Salaire brut du bulletin, calculé par le moteur (salaire de base + primes et indemnités
+   * fixes du pays), en devise de travail. Lecture seule, jamais enregistré : recalculé avec
+   * le net. null = pas encore calculé.
+   */
+  readonly grossTotal = signal<number | null>(null);
+  readonly grossTotalInCurrentCurrency = computed((): number | null => {
+    const g = this.grossTotal();
+    return g == null ? null : Math.round(this.toCurrentCurrency(g) * 100) / 100;
   });
 
   setCurrency(selected: string[]): void {
@@ -764,6 +781,8 @@ export class EmployeeConfigComponent implements OnInit {
   /** Dernier calcul de paie ENREGISTRÉ (GET /results/{id}, du plus récent au plus ancien) :
    *  son brut = salaire de base + primes, indemnités, heures sup. − absences du mois. */
   readonly lastResult = signal<RunPayrollResponse | null>(null);
+  /** Vrai une fois la liste des calculs reçue (même vide) — pour « Aucune paie calculée ». */
+  readonly lastResultLoaded = signal(false);
   readonly bonusesLoading = signal(false);
   readonly addingBonus = signal(false);
   readonly newBonusAmount = signal<number | null>(null);
@@ -818,6 +837,8 @@ export class EmployeeConfigComponent implements OnInit {
       key: 'amount', label: this.t('PAYROLL.EMPLOYEE_CONFIG.BONUS_AMOUNT'), align: 'right', sortable: true,
       sortAccessor: row => row['_amountValue'] as number,
     },
+    // Menu ⋮ des actions de ligne (`bonusActions`), projeté par le gabarit.
+    rowMenuColumn(),
   ]);
 
   readonly bonusRows = computed<TableRow[]>(() =>
@@ -851,7 +872,6 @@ export class EmployeeConfigComponent implements OnInit {
 
   /** Outils de tableau communs (`tableTools`) sur le tableau des primes. */
   readonly bonusTableConfig = computed<TableConfig>(() => ({
-    actions: this.bonusActions(),
     loading: this.bonusesLoading(),
     skeletonRows: 3,
     emptyMessage: this.t('PAYROLL.EMPLOYEE_CONFIG.NO_BONUSES'),
@@ -984,24 +1004,55 @@ export class EmployeeConfigComponent implements OnInit {
   /** Sans droit de lecture des résultats ou en erreur : la carte reste à « — ». */
   private loadLastResult(userId: number): void {
     this.engine.getResults(userId).subscribe({
-      next: list => this.lastResult.set(list[0] ?? null),
-      error: () => this.lastResult.set(null),
+      next: list => { this.lastResult.set(list[0] ?? null); this.lastResultLoaded.set(true); },
+      error: () => { this.lastResult.set(null); this.lastResultLoaded.set(false); },
     });
   }
 
-  /** Carte « Salaire brut » : brut du dernier bulletin calculé, au taux de son mois. */
+  /**
+   * Brut estimé de la configuration ENREGISTRÉE (salaire de base + primes et indemnités fixes
+   * du pays), par le même aperçu moteur que la pop-up. Sert à la carte « Salaire brut » tant
+   * qu'aucune paie n'a été calculée. Devise de travail. Recalculé à chaque nouvelle version
+   * enregistrée (chargement, enregistrement, contrat RH).
+   */
+  readonly savedGrossTotal = signal<number | null>(null);
+  private savedGrossSeq = 0;
+  private readonly followSavedGross = effect(() => {
+    const cfg = this.savedConfig();
+    untracked(() => {
+      const seq = ++this.savedGrossSeq;
+      this.savedGrossTotal.set(null);
+      if (!this.canCalculate(cfg) || cfg.currentGrossSalary == null || cfg.currentGrossSalary <= 0) return;
+      // Montant enregistré = devise de travail : pas de devise de saisie à convertir.
+      this.svc.calculateNet(this.userId, cfg.currentGrossSalary, null, this.formValues(cfg)).subscribe({
+        next: res => { if (seq === this.savedGrossSeq) this.savedGrossTotal.set(res.grossTotal ?? null); },
+        error: () => { /* carte laissée à « — » */ },
+      });
+    });
+  });
+
+  /** Carte « Salaire brut » : brut du dernier bulletin calculé, au taux de son mois ; sans
+   *  bulletin, le brut estimé de la configuration enregistrée. */
   private lastGrossTile(): { label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions } {
     const r = this.lastResult();
     const gross = r ? (r.aggregateGross ?? r.strate1) : null;
     const paysId = r?.paysId ?? this.savedConfig()?.paysId;
     const cur = EmployeeConfigComponent.realCurrencyFor(paysId, this.paysList().find(p => p.id === paysId)?.devise ?? '');
     const value = r && gross != null ? this.money(gross, cur, monthKey(r.periodYear, r.periodMonth)) : null;
+    const estimated = !r && this.lastResultLoaded() && this.savedGrossTotal() != null
+      ? this.money(this.savedGrossTotal()!, cur) : null;
     return {
       label: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS'),
-      value: value ?? '—',
+      value: value ?? estimated ?? '—',
       delta: r && value
         ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_SUB', { month: `${this.monthLabel(r.periodMonth)} ${r.periodYear}` }), direction: 'neutral' }
-        : null,
+        : estimated
+          ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_ESTIMATED'), direction: 'neutral' }
+          // Réponse reçue, aucun bulletin ni estimation : on dit pourquoi la carte est vide
+          // (pas pendant le chargement, ni si le service n'a pas répondu).
+          : !r && this.lastResultLoaded()
+            ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_NONE'), direction: 'neutral' }
+            : null,
       options: { icon: 'receipt_long', help: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_HELP') },
     };
   }
@@ -1100,6 +1151,7 @@ export class EmployeeConfigComponent implements OnInit {
     if (!cfg) return;
     if (cfg.currentGrossSalary == null || cfg.currentGrossSalary <= 0) {
       this.config.set({ ...cfg, currentNetSalary: null });
+      this.grossTotal.set(null);
       return;
     }
     this.grossTimer = setTimeout(() => this.calculateNet(), 600);
@@ -1132,6 +1184,7 @@ export class EmployeeConfigComponent implements OnInit {
         const current = this.config();
         if (!current || this.netTyped !== net || this.formKey(current) !== key) return;
         this.config.set({ ...current, currentGrossSalary: res.grossSalary, currentNetSalary: res.netInHand });
+        this.grossTotal.set(res.grossTotal ?? null);
         this.grossApproximate.set(!res.convergenceOk);
         this.taxPeriod.set(res);
       },
@@ -1158,6 +1211,7 @@ export class EmployeeConfigComponent implements OnInit {
         const current = this.config();
         if (current && current.currentGrossSalary === gross && this.formKey(current) === key) {
           this.config.set({ ...current, currentNetSalary: res.netInHand });
+          this.grossTotal.set(res.grossTotal ?? null);
           this.taxPeriod.set(res);
         }
       },
@@ -1233,6 +1287,25 @@ export class EmployeeConfigComponent implements OnInit {
       maximizable: true,
       body: tpl,
       buttons: [],
+    });
+    this.refreshGrossTotal();
+  }
+
+  /** À l'ouverture : brut du bulletin pour le salaire de base affiché. Ne touche qu'au brut —
+   *  le net reste celui enregistré, la saisie n'est donc pas marquée comme modifiée. */
+  private refreshGrossTotal(): void {
+    const cfg = this.config();
+    if (!this.canCalculate(cfg) || cfg.currentGrossSalary == null || cfg.currentGrossSalary <= 0) return;
+    const gross = cfg.currentGrossSalary;
+    const key = this.formKey(cfg);
+    this.svc.calculateNet(this.userId, gross, cfg.inputCurrency, this.formValues(cfg)).subscribe({
+      next: res => {
+        const current = this.config();
+        if (current && current.currentGrossSalary === gross && this.formKey(current) === key) {
+          this.grossTotal.set(res.grossTotal ?? null);
+        }
+      },
+      error: () => { /* champ laissé vide : le net et la saisie restent utilisables */ },
     });
   }
 

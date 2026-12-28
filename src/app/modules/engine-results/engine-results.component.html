@@ -195,6 +195,9 @@
           (sortChange)="onResultSort($event)"
           (resetClick)="onResultSort(null)"
           (rowClick)="openDetail($event['resultId'])">
+          <ng-template dafCell="_actions" let-row>
+            <app-row-actions [actions]="resultActions()" [row]="row" />
+          </ng-template>
         </daf-data-table>
       }
 

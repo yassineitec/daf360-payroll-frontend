@@ -91,6 +91,9 @@
             (rowClick)="open($any($event)['id'])"
             (sortChange)="onEmployeeSort($event)"
             (resetClick)="onEmployeeSort(null)">
+            <ng-template dafCell="_actions" let-row>
+              <app-row-actions [actions]="employeeActions()" [row]="row" />
+            </ng-template>
           </daf-data-table>
         }
       </div>

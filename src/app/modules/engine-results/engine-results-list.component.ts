@@ -16,6 +16,7 @@ import {
   ButtonComponent,
   CardComponent,
   CheckboxComponent,
+  DafCellDirective,
   DataTableComponent,
   FormFieldComponent,
   ModalService,
@@ -35,6 +36,7 @@ import {
   type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -51,6 +53,7 @@ import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (key: string, icon: string, target?: string): GuideStep => ({
@@ -94,9 +97,10 @@ const ALL_EMPLOYEES = 2000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule, TranslatePipe,
-    ButtonComponent, CardComponent, CheckboxComponent, DataTableComponent, EntityCardComponent,
+    ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective, DataTableComponent, EntityCardComponent,
     FormFieldComponent, MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
     SearchToolbarComponent, SelectComponent, PageGuideComponent, ExcelExportButtonComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './engine-results-list.component.html',
   styleUrl: './engine-results-list.component.scss',
@@ -770,6 +774,8 @@ export class EngineResultsListComponent implements OnInit {
     { key: 'pays',       label: this.t('PAYROLL.ENGINE_RESULTS.COL_PAYS'),       sortable: true },
     // Statut du collaborateur, la pastille de la carte. Même colonne que /payroll/employee-config.
     { key: 'status',     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_STATUS'), type: 'badge', sortable: true },
+    // Menu ⋮ des actions de ligne (`employeeActions`).
+    rowMenuColumn(),
   ]);
 
   /**
@@ -802,7 +808,6 @@ export class EngineResultsListComponent implements OnInit {
 
   /** Outils de tableau communs (`tableTools`), comme sur `/finance/affaires`. */
   readonly employeeTableConfig = computed<TableConfig>(() => ({
-    actions: this.employeeActions(),
     emptyMessage: this.t('PAYROLL.ENGINE_RESULTS.EMPTY_EMPLOYEES'),
     showHeader: false,
     ...tableTools(this.translate),
@@ -852,8 +857,8 @@ export class EngineResultsListComponent implements OnInit {
     return name === key ? code : name;
   });
 
-  /** `id: 'view'` → icône `visibility` de la lib ; le tableau n'affiche que l'icône. */
-  readonly employeeActions = computed(() => [
+  /** Actions de ligne, dans le menu ⋮ (`id: 'view'` → icône `visibility`). */
+  readonly employeeActions = computed<TableAction[]>(() => [
     { id: 'view', tooltip: this.t('PAYROLL.ENGINE_RESULTS.VIEW_HISTORY'), onClick: (row: TableRow) => this.open(row['id']) },
   ]);
 

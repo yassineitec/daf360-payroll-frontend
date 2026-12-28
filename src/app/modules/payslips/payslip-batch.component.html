@@ -311,6 +311,9 @@
                 <span class="cell-2l__sub">{{ row['actionLabel'] }}</span>
               }
             </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <app-row-actions [actions]="detailActions()" [row]="row" />
+            </ng-template>
           </daf-data-table>
 
           @if (filteredDetailRows().length > detailPageSize()) {

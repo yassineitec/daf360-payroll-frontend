@@ -74,7 +74,11 @@
         [config]="tableConfig()"
         (rowClick)="open($any($event['_sim']))"
         (sortChange)="onTableSort(toTableSort($event))"
-        (resetClick)="onTableSort(null)" />
+        (resetClick)="onTableSort(null)">
+        <ng-template dafCell="_actions" let-row>
+          <app-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
+      </daf-data-table>
     }
   </div>
 

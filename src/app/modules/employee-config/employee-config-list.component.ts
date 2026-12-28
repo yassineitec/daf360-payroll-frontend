@@ -9,6 +9,7 @@ import {
 import { PayrollApiService, type PaysDto } from '../../core/payroll-api.service';
 import {
   CardComponent,
+  DafCellDirective,
   DataTableComponent,
   EntityCardComponent,
   MetricCardComponent,
@@ -24,6 +25,7 @@ import {
   type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -31,6 +33,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { rememberEmployee } from './employee-config-employee';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { EmployeeConfigListStateService } from './employee-config-list-state.service';
 import { EmployeeConfigService } from './employee-config.service';
@@ -76,8 +79,9 @@ interface KpiTile { label: string; value: string; delta: MetricDelta | null; opt
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    CardComponent, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
+    CardComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent, PageComponent,
     PageHeaderComponent, PaginationComponent, SearchToolbarComponent, PageGuideComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './employee-config-list.component.html',
   styleUrl: './employee-config-list.component.scss',
@@ -552,6 +556,7 @@ export class EmployeeConfigListComponent implements OnInit {
     { key: 'status',     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_STATUS'), type: 'badge', sortable: true },
     // État de la configuration de paie : pas une colonne du service RH, donc pas triable.
     { key: 'config',     label: this.t('PAYROLL.EMPLOYEE_CONFIG.COL_CONFIG'),    type: 'badge' },
+    rowMenuColumn(),
   ]);
 
   /**
@@ -672,11 +677,14 @@ export class EmployeeConfigListComponent implements OnInit {
     emptyMessage: this.t('PAYROLL.ENGINE_RESULTS.EMPTY_EMPLOYEES'),
     ...tableTools(this.translate),
     ...delegatedSort(untracked(this.employeeSort)),
-    actions: [{
-      id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.EMPLOYEE_CONFIG.OPEN_CONFIG'),
-      onClick: row => this.open(row['id']),
-    }],
   }));
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — ouvrir le menu ne
+   *  déclenche pas `rowClick`. */
+  readonly rowActions = computed<TableAction[]>(() => [{
+    id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.EMPLOYEE_CONFIG.OPEN_CONFIG'),
+    onClick: row => this.open(row['id']),
+  }]);
 
   open(userId: number): void {
     const e = this.employees().find(x => x.userId === userId);

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent,
+  DafCellDirective,
   DataTableComponent,
   EntityCardComponent,
   MetricCardComponent,
@@ -21,6 +22,7 @@ import {
   type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
+  type TableAction,
   type TableColumn,
   type TableConfig,
   type TableRow,
@@ -32,6 +34,7 @@ import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { monthOfDate } from '../../core/currency.service';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { type TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { CohortHistoryService, type CohortEntryFigures, type CohortHistoryEntry } from './cohort-history.service';
 
 /** Une simulation : sa version la plus récente (`e`), son numéro (1re version) et son nombre de versions. */
@@ -62,8 +65,9 @@ interface SummaryCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    ButtonComponent, DataTableComponent, EntityCardComponent, MetricCardComponent,
+    ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent,
     PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent, TabsComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './cohort-list.component.html',
 })
@@ -418,6 +422,7 @@ export class CohortListComponent implements OnInit {
       // Fiabilité : la carte la signale par sa couleur (« pending » quand le résultat est partiel).
       { key: 'reliability', label: this.t('PAYROLL.COHORT.LIST.FILTER.RELIABILITY'), type: 'badge', sortable: true,
         sortAccessor: row => (fig(row).partial ? 1 : 0) },
+      rowMenuColumn(),
     ];
   });
 
@@ -458,15 +463,18 @@ export class CohortListComponent implements OnInit {
     ...tableTools(this.translate),
     // Tri fait par la page sur tout l'onglet (`sorted`) ; la flèche est reposée au retour.
     ...delegatedSort(untracked(this.tableSort)),
-    actions: [
-      { id: 'open', icon: 'visibility', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.OPEN'),
-        onClick: row => this.open(row['_sim'] as number) },
-      { id: 'duplicate', icon: 'content_copy', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.DUPLICATE'),
-        onClick: row => this.duplicate(row['id'] as number) },
-      { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.DELETE'),
-        onClick: row => this.remove(row['_sim'] as number) },
-    ],
   }));
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — ouvrir le menu ne
+   *  déclenche pas `rowClick`. */
+  readonly rowActions = computed((): TableAction[] => [
+    { id: 'open', icon: 'visibility', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.OPEN'),
+      onClick: row => this.open(row['_sim'] as number) },
+    { id: 'duplicate', icon: 'content_copy', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.DUPLICATE'),
+      onClick: row => this.duplicate(row['id'] as number) },
+    { id: 'delete', icon: 'delete', tooltip: this.t('PAYROLL.COHORT.LIST.ACTION.DELETE'),
+      onClick: row => this.remove(row['_sim'] as number) },
+  ]);
 
   // ── Vue cartes ─────────────────────────────────────────────────────────────
   readonly cards = computed(() => {

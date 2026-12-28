@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inje
 import { catchError, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService, SearchToolbarComponent,
   SelectComponent,
   type BadgeCell, type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
-  type TableColumn, type TableConfig, type TableRow,
+  type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import {
   PayrollApiService, type PayrollCountryDto, type PaysDto, type SavePayrollCountryRequest,
@@ -15,6 +15,7 @@ import { PAYROLL_MANAGE_COUNTRIES_PERMISSIONS } from '../../../core/payroll-nav'
 import { UserStore } from '../../../core/user.store';
 import { monthName, pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
 import {
   AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent,
@@ -40,8 +41,8 @@ import { flagDataUri } from '../../../shared/country-flags';
   imports: [
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
-    AdminTableFooterComponent, ButtonComponent, DataTableComponent, FieldMessageComponent, FormFieldComponent,
-    SearchToolbarComponent, SelectComponent,
+    AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent,
+    SearchToolbarComponent, SelectComponent, RowActionsMenuComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, bouton vert « Ajouter » à
   // droite), barre de recherche, puis le tableau — modifier : action de ligne.
@@ -88,7 +89,9 @@ import { flagDataUri } from '../../../shared/country-flags';
       } @else {
         <div class="admin-table-scroll">
           <daf-data-table [columns]="columns()" [rows]="pager.rows()" [config]="tableConfig()"
-            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)" />
+            (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)">
+            <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rowActions()" [row]="row" /></ng-template>
+          </daf-data-table>
         </div>
         <app-admin-table-footer
           [total]="pager.total()" [page]="pager.current()" [totalPages]="pager.totalPages()"
@@ -253,6 +256,7 @@ export class PayrollCountriesAdminComponent implements OnInit {
       sortAccessor: row => (row['_source'] as PayrollCountryDto).fiscalYearStartMonth },
     { key: 'state',    label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_STATE'), type: 'badge', sortable: true },
     { key: 'created',  label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CREATED'), type: 'date', format: { dateStyle: 'short' }, sortable: true },
+    rowMenuColumn(),
   ]);
 
   readonly rows = computed<TableRow[]>(() => {
@@ -295,11 +299,13 @@ export class PayrollCountriesAdminComponent implements OnInit {
     ...delegatedSort(untracked(this.pager.sort)),
     rowId: row => row['id'],
     emptyMessage: this.t(this.failed() ? 'PAYROLL.ADMIN_HOME.LOAD_ERROR' : 'PAYROLL.ADMIN_HOME.COUNTRIES.EMPTY'),
-    actions: this.canManage()
-      ? [{ id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
-           onClick: row => this.openCountry(row['_source'] as PayrollCountryDto) }]
-      : [],
   }));
+
+  /** Action d'une ligne, dans le menu ⋮ de la colonne `_actions` (aucune sans droit de gestion). */
+  readonly rowActions = computed<TableAction[]>(() => this.canManage()
+    ? [{ id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
+         onClick: row => this.openCountry(row['_source'] as PayrollCountryDto) }]
+    : []);
 
   // ── Saisie ────────────────────────────────────────────────────────────────
   text(value: unknown): string {

@@ -6,7 +6,7 @@ import {
   ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalService,
   SearchToolbarComponent, SectionTitleComponent, SelectComponent,
   type BadgeCell, type FilterField, type FilterResult, type ModalRef, type SearchToolbarFilterConfig, type SelectOption,
-  type TableColumn, type TableConfig, type TableRow,
+  type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type PaysDto } from '../../../core/payroll-api.service';
 import {
@@ -16,6 +16,7 @@ import { HrProfileService, type HrContractType } from '../../../core/hr-profile.
 import { PAYROLL_MANAGE_RUBRIQUES_PERMISSIONS } from '../../../core/payroll-nav';
 import { distinctSorted, pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
 import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import {
@@ -60,7 +61,7 @@ const NONE = '__none__';
     ConfigActivityButtonComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
     AdminTableFooterComponent, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
-    FormFieldComponent, SearchToolbarComponent, SectionTitleComponent, SelectComponent,
+    FormFieldComponent, SearchToolbarComponent, SectionTitleComponent, SelectComponent, RowActionsMenuComponent,
   ],
   // Comme une section de /rh/admin : en-tête (titre, aide, bouton vert « Ajouter » à
   // droite ; le pays est en haut de la page), barre de recherche, puis le tableau —
@@ -118,6 +119,7 @@ const NONE = '__none__';
                 <span class="rub-el__code">{{ row['code'] }}</span>
               </span>
             </ng-template>
+            <ng-template dafCell="_actions" let-row><app-row-actions [actions]="rowActions()" [row]="row" /></ng-template>
           </daf-data-table>
         </div>
         <app-admin-table-footer
@@ -636,6 +638,7 @@ export class EngineRubriquesAdminComponent implements OnInit {
     { key: 'calc',      label: this.t('PAYROLL.ADMIN_HOME.RUBRIQUES.COL_CALC'), sortable: true },
     { key: 'contracts', label: this.t('PAYROLL.ADMIN_HOME.RUBRIQUES.COL_CONTRACTS'), sortable: true },
     { key: 'state',     label: this.t('PAYROLL.ADMIN_HOME.RUBRIQUES.COL_STATE'), type: 'badge', sortable: true },
+    rowMenuColumn(),
   ]);
 
   /** « 9,18 % de Salaire de base », « Montant fixe : 1 200 », « = Étape 1 + … » — le calcul en une phrase. */
@@ -731,13 +734,15 @@ export class EngineRubriquesAdminComponent implements OnInit {
       !this.paysId() ? 'PAYROLL.ADMIN_HOME.NO_PAYS'
         : this.failed() ? 'PAYROLL.ADMIN_HOME.LOAD_ERROR'
         : 'PAYROLL.ADMIN_HOME.RUBRIQUES.EMPTY'),
-    // Sans le droit de modifier : la même pop-up, en lecture seule.
-    actions: [this.canManage()
-      ? { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
-          onClick: row => this.openRubrique(row['_source'] as EngineRubriqueDefDto) }
-      : { id: 'view', icon: 'visibility', tooltip: this.t('PAYROLL.ADMIN_HOME.RUBRIQUES.VIEW'),
-          onClick: row => this.openRubrique(row['_source'] as EngineRubriqueDefDto) }],
   }));
+
+  /** Action d'une ligne, dans le menu ⋮ de la colonne `_actions`. Sans le droit de
+   *  modifier : la même pop-up, en lecture seule. */
+  readonly rowActions = computed<TableAction[]>(() => [this.canManage()
+    ? { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.ADMIN_HOME.EDIT'),
+        onClick: row => this.openRubrique(row['_source'] as EngineRubriqueDefDto) }
+    : { id: 'view', icon: 'visibility', tooltip: this.t('PAYROLL.ADMIN_HOME.RUBRIQUES.VIEW'),
+        onClick: row => this.openRubrique(row['_source'] as EngineRubriqueDefDto) }]);
 
   // ── Saisie ────────────────────────────────────────────────────────────────
   text(value: unknown): string {
