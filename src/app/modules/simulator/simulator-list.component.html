@@ -12,14 +12,17 @@
   [kpis]="4">
 
   <daf-page-header
-    [title]="'PAYROLL.SIMULATOR.LIST.TITLE' | translate"
+    [title]="'PAYROLL.SIM_HISTORY.TITLE' | translate"
     [subtitle]="'PAYROLL.SIMULATOR.LIST.SUBTITLE' | translate">
     @if (canCreate()) {
       <daf-button pageActions data-guide="sim-list-new"
-        [options]="{ variant: 'teal', label: ('PAYROLL.SIMULATOR.LIST.NEW_BTN' | translate), iconStart: 'add' }"
+        [options]="{ variant: 'teal', label: ('PAYROLL.SIM_HISTORY.NEW_BTN' | translate), iconStart: 'add' }"
         (onClick)="newSimulation()" />
     }
   </daf-page-header>
+
+  <!-- Onglets de l'historique : Individuelle (ici) | Cohorte | Offres. -->
+  <app-simulation-history-tabs active="individual" />
 
   <!-- KPI — une rangée de RÉSULTATS, sur tout le périmètre filtré (pas seulement la page
        affichée), aucune tuile cliquable : le filtrage passe par le panneau Filtres. Ordre
@@ -127,3 +130,6 @@
 </daf-page>
 
 <app-page-guide storageKey="simulator" [steps]="guideSteps" />
+
+<!-- Calculatrices « Nouvelle simulation » (pop-up). -->
+<app-new-simulation-host (saved)="load()" />

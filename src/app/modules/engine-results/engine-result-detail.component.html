@@ -2,6 +2,7 @@
   <!-- En-tête du bulletin : titre à gauche, date de calcul à droite — même titre que
        celui de /payroll/engine-run (icône + titre). Le retour à la liste passe par le fil
        d'Ariane de la page (nom du collaborateur, cliquable quand un bulletin est ouvert). -->
+  @if (!tabbed()) {
   <header class="result-head">
     <span class="material-symbols-outlined result-head__icon" style="font-variation-settings:'FILL' 1">receipt_long</span>
     <h2 class="result-head__title">{{ title() }}</h2>
@@ -9,6 +10,7 @@
       <span class="result-head__date">{{ c }}</span>
     }
   </header>
+  }
 
   <!-- Ancien calcul : le mois a été relancé depuis — le dire, et ouvrir le dernier. -->
   @if (newerResult(); as n) {
@@ -27,19 +29,31 @@
   <!-- Bulletin partagé (`app-payslip-bulletin`). Pas d'export dans sa barre : « Exporter
        Excel » / « Exporter PDF » sont dans la carte Actions de la page, qui appelle
        `exportXlsx()` / `exportPdf()` ci-dessous quand un bulletin est ouvert. -->
+  @if (tabbed()) {
+    <daf-tabs
+      variant="pill"
+      [tabs]="tabs()"
+      [active]="tab()"
+      (activeChange)="setTab($event)"
+      [tabsLabel]="title()"
+      idPrefix="payslip-tabs" />
+  }
+
   @if (totals(); as k) {
     <app-payslip-bulletin
+      [part]="part()"
       [details]="r.rubriqueDetails"
       [totals]="k"
       [currency]="currency()"
       [employerCost]="employerCost()"
+      [showKpis]="showKpis()"
       [(search)]="rubriqueSearch" />
   }
 
   <!-- Éléments variables du mois (V41) : heures sup. de week-end jour par jour, absences,
        entrée/sortie, autorisations, primes, avances — dans la devise du pays. Absent des
        résultats calculés avant. -->
-  @if (r.variableInputs; as vi) {
+  @if ((!tabbed() || tab() === 'inputs') && r.variableInputs; as vi) {
     <app-variable-inputs-card [inputs]="vi" />
   }
 } @else {

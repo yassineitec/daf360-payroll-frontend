@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlMatcher, UrlMatchResult } from '@angular/router';
 import { PermissionService } from '@khalilrebhiitec/daf360';
+import { toSimulationHistoryGuard } from '../../shared/simulation-history/simulation-history';
 
 /** Codes qui ouvrent la liste — ceux de `GET /simulations/individual` côté backend. */
 export const SIMULATION_HISTORY_PERMISSIONS = ['PAYROLL_VIEW_INDIVIDUAL', 'PAYROLL_VIEW_AGGREGATE'];
@@ -46,9 +47,9 @@ export const SIMULATOR_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    canActivate: [simulationListGuard],
-    loadComponent: () =>
-      import('./simulator-list.component').then(m => m.SimulatorListComponent),
+    // Liste → historique unique /payroll/simulations (2026-12-28).
+    canActivate: [simulationListGuard, toSimulationHistoryGuard],
+    children: [],
   },
   {
     matcher: simulatorMatcher,

@@ -61,7 +61,19 @@
     <!-- ══ COLONNE DROITE — KPI, onglets et leur contenu ═══════════════════════ -->
     <div class="detail-main">
       <!-- Même grille et même taille de tuile que /payroll/engine-results/:id. -->
-      @if (config()) {
+      <!-- Onglet « Paie calculée » : SES tuiles (bulletin ouvert, sinon cumul de l'année), à la
+           même place, au-dessus des onglets. -->
+      @if (activeTab() === 'paie') {
+        @if (payTab()?.headerTiles(); as tiles) {
+          @if (tiles.length) {
+            <section class="kpi-row" data-guide="res-detail-kpis">
+              @for (tile of tiles; track tile.label) {
+                <daf-metric-card class="kpi-cell" [label]="tile.label" [value]="tile.value" [delta]="tile.delta" [options]="tile.options" />
+              }
+            </section>
+          }
+        }
+      } @else if (config()) {
         <section class="kpi-row" data-guide="ec-detail-kpis">
           @for (tile of kpiTiles(); track tile.label) {
             <daf-metric-card class="kpi-cell" [label]="tile.label" [value]="tile.value" [delta]="tile.delta" [options]="tile.options" />
@@ -250,6 +262,12 @@
             [config]="historyTableConfig()">
           </daf-data-table>
         }
+
+        <!-- ══ Onglet « Paie calculée » (2026-12-28) — l'ex-fiche « Charge salariale » du
+             collaborateur : mois calculés, bulletin, exports, activité des calculs. ══ -->
+        @case ('paie') {
+          <app-engine-results [embedded]="true" />
+        }
         }
       }
     </div>
@@ -320,17 +338,21 @@
                     </daf-form-field>
                   </div>
                   <div class="flex-1 min-w-0">
-                    <!-- Brut du bulletin = salaire de base + primes et indemnités fixes du pays,
-                         calculé par le moteur avec le net. Lecture seule, jamais enregistré. -->
+                    <!-- Brut du bulletin = salaire de base + primes et indemnités fixes du pays.
+                         Saisissable : le moteur retrouve alors la base (et le net). Jamais
+                         enregistré tel quel — c'est la base qui l'est. -->
                     <daf-form-field
                       [options]="{
                         label: 'PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_FORM' | translate, type: 'number', align: 'end',
-                        suffixText: currentCurrency(), placeholder: '—', fullWidth: true, readonly: true,
-                        hint: (calculatingNet() || calculatingGross())
-                          ? ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_CALCULATING' | translate)
-                          : ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_HINT' | translate)
+                        suffixText: currentCurrency(), placeholder: '0.00', fullWidth: true,
+                        hint: calculatingBase()
+                          ? ('PAYROLL.EMPLOYEE_CONFIG.BASE_FROM_GROSS_CALCULATING' | translate)
+                          : (calculatingNet() || calculatingGross())
+                            ? ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_CALCULATING' | translate)
+                            : ('PAYROLL.EMPLOYEE_CONFIG.GROSS_TOTAL_HINT' | translate)
                       }"
-                      [value]="grossTotalInCurrentCurrency()">
+                      [value]="grossTotalInCurrentCurrency()"
+                      (valueChange)="onGrossTotalChange(toAmount($event))">
                     </daf-form-field>
                   </div>
                 </div>

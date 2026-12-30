@@ -220,16 +220,18 @@
         "ENGINE_RUN": "Calcul de paie",
         "ENGINE_RESULTS": "Charge salariale",
         "PERIOD_CLOSURE": "Clôture de paie",
-        "CANDIDATE_SIMULATION": "Historique",
+        "CANDIDATE_SIMULATION": "Offres candidats",
         "CALIBRATION": "Calibration",
         "PARAMETER_SETS": "Paramètres",
         "SETTINGS_GROUP": "Administration",
-        "SIMULATION_GROUP": "Simulation de rémunération",
+        "SIMULATION_GROUP": "Simulation de paie",
         "PAY_GROUP": "Paie & Rémunération",
         "SIMULATOR_FULL": "Simulation individuelle",
         "COHORT_FULL": "Simulation cohorte",
-        "CANDIDATE_SIMULATION_FULL": "Historique",
-        "BUDGET": "Budget prévisionnel"
+        "CANDIDATE_SIMULATION_FULL": "Offres candidats",
+        "BUDGET": "Budget prévisionnel",
+        "SIMULATION_HISTORY": "Historique",
+        "REMUNERATIONS": "Rémunérations"
       },
       "SECTION": "Gestion de la paie"
     },
@@ -256,6 +258,18 @@
     },
     "PERIOD_CLOSURE": {
       "TITLE": "Clôture de paie",
+      "VIEW_LABEL": "Affichage",
+      "VIEW_CARDS": "Cartes",
+      "VIEW_TABLE": "Tableau",
+      "PAYSLIPS_TITLE": "Fiches de paie",
+      "PAYSLIPS_NONE": "Aucun lot importé pour ce mois.",
+      "PAYSLIPS_FILED": "{{filed}} / {{total}} fiches distribuées",
+      "ACTION_IMPORT": "Importer les fiches",
+      "ACTION_VIEW_BATCH": "Voir le lot",
+      "IMPORT_NOW": "Importer maintenant",
+      "TAB_CLOSURE": "Clôture",
+      "TAB_PAYSLIPS": "Fiches de paie",
+      "PAYSLIPS_LOADING": "Chargement des lots de fiches de paie…",
       "SUBTITLE": "Un mois clôturé ne peut plus être recalculé. La réouverture demande un motif.",
       "SUBTITLE_PAYS": "{{pays}} — Un mois clôturé ne peut plus être recalculé. La réouverture demande un motif.",
       "YEAR": "Année",
@@ -277,7 +291,11 @@
       "CHECKLIST_SOME_UNKNOWN": "Certains contrôles n'ont pas pu être faits (source indisponible).",
       "SHOW_DETAILS": "Détails",
       "HIDE_DETAILS": "Masquer",
-      "CHECK_STATUS": { "OK": "Conforme", "ISSUE": "À vérifier", "UNKNOWN": "Non vérifiable" },
+      "CHECK_STATUS": {
+        "OK": "Conforme",
+        "ISSUE": "À vérifier",
+        "UNKNOWN": "Non vérifiable"
+      },
       "COL_STATE": "État",
       "COL_CLOSED": "Clôturé par / le",
       "COL_RESULTS": "Salariés calculés",
@@ -944,7 +962,7 @@
       "OT_CLEAR": "Revenir au plafond du rôle / pays",
       "OT_ERR": "Le plafond doit être compris entre 0 et 24 heures.",
       "REASON_REQUIRED": "Indiquez le motif du changement pour enregistrer.",
-      "NET_AUTO_HINT": "Saisissez le salaire de base ou le net : l’autre est calculé automatiquement par le moteur de paie (net du bulletin).",
+      "NET_AUTO_HINT": "Saisissez le salaire de base, le brut ou le net : les autres sont calculés automatiquement par le moteur de paie (net du bulletin).",
       "NET_TAX_PERIOD_FROM_HIRE": "IRPP calculé sur {{months}} mois cette année (embauche le {{date}}, dossier RH).",
       "NET_AFTER_SAVE": "Pays, contrat ou avantages modifiés : le net sera recalculé à l’enregistrement.",
       "NET_NEEDS_PAYS": "Choisissez le pays du collaborateur : le brut et le net seront ensuite calculés automatiquement.",
@@ -1083,8 +1101,9 @@
       "GROSS_SALARY": "Salaire brut",
       "GROSS_SALARY_FORM": "Salaire de base",
       "GROSS_TOTAL_FORM": "Salaire brut",
-      "GROSS_TOTAL_HINT": "Calculé : salaire de base + primes et indemnités fixes du pays. Hors primes exceptionnelles et absences du mois.",
+      "GROSS_TOTAL_HINT": "Salaire de base + primes et indemnités fixes du pays. Saisissez-le : le salaire de base est retrouvé par le moteur de paie.",
       "GROSS_TOTAL_CALCULATING": "Calcul du brut…",
+      "BASE_FROM_GROSS_CALCULATING": "Recherche du salaire de base…",
       "CURRENCY_LABEL": "Devise saisie",
       "CURRENCY_HINT": "Devise de travail du pays : {{working}}. Choisissez une autre devise si vous saisissez dans une devise différente.",
       "ENTERED_AS": "Saisi comme : {{amount}}",
@@ -1219,7 +1238,6 @@
         "STATUS_TO_CHECK": "À vérifier ({{count}})",
         "STATUS_TO_CHECK_SHORT": "À vérifier",
         "EMPTY_FILTERED": "Aucun lot ne correspond à la recherche ou aux filtres.",
-        "BROWSER_NOTE": "Historique de ce navigateur : les lots distribués depuis un autre poste ou par un collègue n'apparaissent pas ici.",
         "KPI": {
           "BATCHES": "Lots traités",
           "BATCHES_HELP": "Nombre de fichiers de paie traités depuis ce navigateur (les 20 derniers).",
@@ -1250,7 +1268,7 @@
         "PROCESSING": "Traitement en cours…",
         "CANCEL": "Annuler",
         "SHAREPOINT_NOTE": "Chaque fiche reconnue par son matricule est déposée dans le dossier SharePoint RH du collaborateur",
-        "ALREADY_DONE": "Ce mois a déjà été distribué pour ce pays le {{date}}. Les fiches des mêmes collaborateurs seront remplacées dans SharePoint.",
+        "ALREADY_DONE": "Ce mois a déjà été distribué pour ce pays le {{date}}. À l’envoi, vous pourrez compléter ce lot ou le remplacer.",
         "ALREADY_DONE_LINK": "Voir ce rapport"
       },
       "CONFIRM": {
@@ -1261,11 +1279,11 @@
         "REPLACE_KNOWN": "Ce mois a déjà été distribué le {{date}} : les fiches existantes seront remplacées.",
         "EXISTING_TITLE": "Ce mois a déjà été distribué",
         "EXISTING_BODY": "Les fiches de {{period}} – {{pays}} ont déjà été distribuées le {{date}} (fichier {{file}}, {{count}} fiche(s)).",
-        "EXISTING_QUESTION": "Changer : le nouveau fichier est distribué et remplace les fiches des mêmes collaborateurs dans SharePoint. Garder : la distribution existante reste telle quelle et rien n’est envoyé.",
-        "KEEP": "Garder",
-        "CHANGE": "Changer",
+        "EXISTING_QUESTION": "Compléter : les fiches du nouveau fichier s’ajoutent à ce lot (un collaborateur déjà présent garde sa nouvelle fiche). Remplacer : le nouveau fichier devient le lot du mois, l’ancien reste restaurable. Dans les deux cas, SharePoint ne remplace que les fiches des collaborateurs du nouveau fichier.",
+        "CHANGE": "Remplacer",
         "CANCEL": "Annuler",
-        "OK": "Distribuer"
+        "OK": "Distribuer",
+        "APPEND": "Compléter"
       },
       "MONTHS": {
         "JANUARY": "Janvier",
@@ -1286,7 +1304,11 @@
         "BRAND": "Fiches de paie",
         "MESSAGE": "Découpage des fiches et dépôt sur SharePoint…",
         "MESSAGE_COUNT": "Découpage des {{count}} fiches et dépôt sur SharePoint…",
-        "HINT": "Cela peut prendre quelques minutes. Merci de ne pas fermer cette page."
+        "HINT": "Cela peut prendre quelques minutes. Merci de ne pas fermer cette page.",
+        "ARIA": "Avancement de la distribution des fiches de paie",
+        "STAGE_UPLOAD": "Envoi du fichier",
+        "STAGE_PROCESS": "Distribution",
+        "STAGE_DONE": "Terminé"
       },
       "SUMMARY": {
         "TOTAL": "Pages",
@@ -1392,7 +1414,8 @@
       "NOTIFY": {
         "DONE": "Traitement terminé : {{success}} / {{total}} fiches distribuées",
         "ERROR": "Impossible de traiter le fichier — vérifiez le format et réessayez",
-        "SAVE_FAILED": "Lot gardé dans ce navigateur : l'enregistrement en base a échoué, il sera repris au prochain chargement de la liste"
+        "SAVE_FAILED": "Lot gardé dans ce navigateur : l'enregistrement en base a échoué, il sera repris au prochain chargement de la liste",
+        "APPENDED": "{{sent}} fiche(s) ajoutée(s) au lot du mois : {{total}} fiche(s) au total"
       },
       "FILE": {
         "READY": "Prêt pour distribution",
@@ -1884,7 +1907,7 @@
       "EXISTING_CONFIRM_BODY": "Un calcul existe déjà pour {{name}} en {{period}} (résultat n° {{id}}). Un nouveau résultat sera enregistré à côté de l'existant : les deux apparaîtront dans « Charge salariale ».",
       "EXISTING_CONFIRM_OK": "Relancer quand même",
       "EXISTING_CONFIRM_CANCEL": "Annuler",
-      "SAVE_NOTE": "Le calcul est enregistré dans « Charge salariale ».",
+      "SAVE_NOTE": "Le calcul est enregistré dans l'onglet « Paie calculée » du collaborateur.",
       "RUNNING": "Calcul en cours...",
       "RUN_BUTTON": "Lancer le calcul",
       "RESULT_TITLE": "Résultat — Employé {{employeeId}} — {{month}}/{{year}}",
@@ -2119,7 +2142,39 @@
       "DEDUCTED": "Retenue",
       "PAID": "Payée",
       "SET_DEDUCTED": "Retenir sur le salaire",
-      "SET_PAID": "Ne plus retenir (absence payée)"
+      "SET_PAID": "Ne plus retenir (absence payée)",
+      "PERIOD_SUBTITLE": "{{pays}} — période de paie, dates de clôture et date limite de saisie.",
+      "OVERTIME_SUBTITLE": "{{pays}} — heures approuvées dans la timesheet les jours de week-end : majoration par jour et plafond d'heures par jour.",
+      "LEAVES_SUBTITLE": "{{pays}} — {{summary}}. Chaque jour approuvé d'un type « Retenue » est déduit du salaire.",
+      "KPI_PERIOD_NOW": "Période en cours",
+      "KPI_INPUT_LOCK": "Saisie verrouillée",
+      "KPI_CLOSING_TARGET": "Objectif de clôture",
+      "KPI_AUTO_CLOSE": "Clôture automatique",
+      "KPI_NONE": "Aucune",
+      "REL_TODAY": "aujourd'hui",
+      "REL_IN_DAYS": "dans {{days}} jour(s)",
+      "REL_DAYS_AGO": "il y a {{days}} jour(s)",
+      "OT_KPI_CAP_VALUE": "{{hours}} h / jour",
+      "OT_SRC_OWN": "Propre au pays",
+      "OT_SRC_PARAMS": "Taux et barèmes",
+      "OT_SRC_DEFAULT": "Par défaut",
+      "OT_CAPS_HINT_SHORT": "Au-delà du plafond, les heures de la journée ne sont pas payées.",
+      "OT_PRIORITY_HELP": "Plafond retenu, dans l'ordre : 1. le collaborateur (sa fiche dans Salaires des collaborateurs) ; 2. son rôle (tableau ci-dessous) ; 3. le pays (PLAFOND_HS_JOUR dans Taux et barèmes) ; 4. sinon 8 h par jour.",
+      "OT_EXAMPLE_TITLE": "Exemple de calcul",
+      "OT_EXAMPLE": "{{hours}} h un {{day}}, taux horaire {{rate}} → {{hours}} × {{rate}} × {{factor}} = {{total}}",
+      "OT_COL_APPLIED": "Plafond appliqué",
+      "OT_COL_SOURCE": "Source",
+      "OT_SOURCE_ROLE": "Rôle",
+      "OT_SOURCE_COUNTRY": "Pays",
+      "OT_FILTER_OWN": "Plafond propre",
+      "OT_FILTER_COUNTRY": "Suit le pays",
+      "OT_RESET_ROLE": "Revenir au plafond du pays",
+      "DED_CARD_TITLE": "Comment est calculée la retenue",
+      "DED_CARD_HINT": "Chaque jour approuvé d'un type « Retenue » enlève une journée de salaire : salaire ÷ jours ouvrés de la période.",
+      "DED_EXAMPLE": "{{days}} jours de « {{type}} » pour un salaire de {{salary}} et {{workDays}} jours ouvrés → {{salary}} ÷ {{workDays}} × {{days}} = {{total}} retenus sur la paie",
+      "COL_UPDATED": "Modifié le",
+      "DED_SAVED_ON": "« {{type}} » : retenu sur le salaire.",
+      "DED_SAVED_OFF": "« {{type}} » : payé, plus de retenue."
     },
     "VARIABLE_INPUTS": {
       "TITLE": "Éléments variables du mois",
@@ -2190,6 +2245,15 @@
       "BATCH_BUTTON": "Calculer la paie du pays",
       "BATCH_TITLE": "Calculer la paie du pays",
       "BATCH_SUBTITLE": "Tous les collaborateurs en poste du pays, pour un mois",
+      "TAB_PAY_OVERVIEW": "Vue d'ensemble",
+      "TAB_PAY_LINES": "Rubriques",
+      "TAB_PAY_INPUTS": "Éléments du mois",
+      "BATCH_PANEL": "Résumé du lot",
+      "BATCH_HERO": "Collaborateurs à calculer",
+      "BATCH_L_STAFF": "En poste dans ce pays",
+      "BATCH_L_DONE": "Déjà calculés ce mois-ci",
+      "BATCH_L_UNPRICED": "Contrat sans règles de paie",
+      "BATCH_L_TODO": "À calculer",
       "BATCH_WORKDAYS": "Jours travaillés",
       "BATCH_SKIP_DONE": "Ne pas recalculer les collaborateurs déjà calculés ce mois-ci",
       "BATCH_TARGETS": "{{count}} collaborateur(s) à calculer pour {{period}}",
@@ -2383,7 +2447,19 @@
           "irpp": "IRPP",
           "loadedCost": "Coût employeur"
         }
-      }
+      },
+      "CALC_PANEL": "Aperçu du mois",
+      "CALC_HERO": "Net à payer estimé",
+      "CALC_L_GROSS": "Salaire brut",
+      "CALC_L_DEDUCTIONS": "Cotisations et retenues salariales",
+      "CALC_L_IRPP": "IRPP",
+      "CALC_L_NET": "Net à payer",
+      "CALC_EMPLOYER_COST": "Coût employeur",
+      "CALC_EMPLOYER_COST_TEXT": "Brut + charges patronales ({{charges}}).",
+      "CALC_PARTIAL": "Le calcul n'a pas complètement convergé : montants estimés.",
+      "CALC_PREVIEW_NOTE": "Estimation : rien n'est enregistré tant que vous ne lancez pas le calcul.",
+      "CALC_EMPTY": "Choisissez le pays, le mois et le type de contrat pour voir le net, les cotisations et le coût employeur du mois.",
+      "CALC_NOTE_TITLE": "Où retrouver le calcul ?"
     },
     "CANDIDATE_SIMULATION": {
       "EMPTY_HISTORY_TITLE": "Aucune proposition",
@@ -2995,6 +3071,17 @@
         "PARENS": "Parenthèses non équilibrées.",
         "UNKNOWN": "{{name}} n'est pas utilisable dans cette formule."
       },
+      "COL_NAME": "Formule",
+      "COL_EXPRESSION": "Calcul",
+      "COL_STATUS": "Statut",
+      "COMPUTED": "Calculé",
+      "EMPTY": "Aucune formule.",
+      "EDIT_TITLE": "Modifier « {{name}} »",
+      "EDITOR_SUBTITLE": "Enregistrée pour ce jeu de paramètres",
+      "EDITOR_HINT": "Opérateurs : + - * / et parenthèses. Cliquez une variable ci-dessous pour l'insérer au curseur.",
+      "READABLE": "Lecture",
+      "INSERT_VAR": "Variables utilisables",
+      "TAB_ASSEMBLY": "Formules du simulateur",
       "SHOW_CODES": "Afficher les codes techniques",
       "FORMULA_HINT": "Résultat de la formule « {{name}} » ci-dessus",
       "PREVIEW_TITLE": "Aperçu avant / après",
@@ -3109,7 +3196,10 @@
         "BENEFITS": "Avantages en nature",
         "ENGINE_PARAMS": "Taux et barèmes",
         "RULES": "Règles de paie",
-        "RULES_COUNT": "Règles de paie ({{count}})"
+        "RULES_COUNT": "Règles de paie ({{count}})",
+        "PAY_PERIOD": "Période et clôture de paie",
+        "OVERTIME": "Heures supplémentaires",
+        "LEAVE_DEDUCTIONS": "Absences retenues sur salaire"
       },
       "FILTER_ALL": "Tous",
       "FILTER_TRIGGER": "Filtrer",
@@ -3447,7 +3537,10 @@
         "LEAVE_SETTINGS": "Par pays : la période de paie (ex. du 21 au 20), la majoration et le plafond des heures supplémentaires de week-end, et les types d'absence de RH retenus sur le salaire.",
         "EMPLOYEE_CONFIG": "Salaire, contrat, avantages et primes de chaque collaborateur.",
         "AUDIT": "Historique des modifications de la paie, pour le contrôle interne.",
-        "HELP_FAQ": "Questions et réponses ajoutées à l'assistant d'aide, en plus de la FAQ livrée avec l'application."
+        "HELP_FAQ": "Questions et réponses ajoutées à l'assistant d'aide, en plus de la FAQ livrée avec l'application.",
+        "PAY_PERIOD": "Par pays : la période de paie (mois civil ou décalée, ex. du 21 au 20), le jour de clôture, la clôture automatique et la date limite de saisie.",
+        "OVERTIME": "Par pays : la majoration des heures supplémentaires de chaque jour de week-end et le plafond d'heures payées par jour, par rôle.",
+        "LEAVE_DEDUCTIONS": "Par pays : les types d'absence de RH retenus sur le salaire, et ceux qui restent payés."
       },
       "NO_RESULT": "Aucun résultat pour cette recherche ou ce filtre.",
       "LIST": {
@@ -3473,7 +3566,9 @@
         "BENEFITS": "avantage(s)",
         "AUDIT": "modification(s)",
         "VERSIONS": "version(s)",
-        "PARAMS": "paramètre(s)"
+        "PARAMS": "paramètre(s)",
+        "ROLES": "rôle(s)",
+        "LEAVE_TYPES": "type(s) d'absence"
       },
       "ACTIVITY": {
         "BUTTON": "Activité",
@@ -3490,6 +3585,139 @@
       "EMPLOYEE_EMPTY": "Aucun collaborateur trouvé",
       "PAYS_PLACEHOLDER": "Rechercher un pays…",
       "PAYS_EMPTY": "Aucun pays trouvé"
+    },
+    "SIM_HISTORY": {
+      "TITLE": "Historique des simulations",
+      "NEW_BTN": "Nouvelle simulation",
+      "TABS_ARIA": "Type d'historique",
+      "TAB": {
+        "INDIVIDUAL": "Individuelle",
+        "COHORT": "Cohorte",
+        "OFFERS": "Offres"
+      },
+      "NEW": {
+        "TITLE": "Nouvelle simulation",
+        "TEXT": "Quel type de simulation voulez-vous lancer ?",
+        "INDIVIDUAL": "Individuelle",
+        "COHORT": "Cohorte"
+      },
+      "SUBTITLE": "Simulations individuelles, cohortes et offres candidats, la plus récente en tête.",
+      "SEARCH": "Rechercher une simulation, un candidat, un poste…",
+      "EMPTY": "Aucune simulation pour ce pays.",
+      "FILTER_KIND": "Type",
+      "KIND": {
+        "INDIVIDUAL": "Individuelle",
+        "COHORT": "Cohorte",
+        "OFFER": "Offre"
+      }
+    },
+    "SIMULATION_SAVE": {
+      "TITLE": "Enregistrer cette simulation ?",
+      "TEXT": "Elle n'apparaîtra dans l'historique que si vous l'enregistrez.",
+      "SAVE": "Enregistrer",
+      "SAVING": "Enregistrement…",
+      "DISCARD": "Ne pas enregistrer",
+      "CANCEL": "Annuler",
+      "FINISH": "Terminer",
+      "SAVED": "Simulation enregistrée dans l'historique.",
+      "DISCARDED": "Simulation non enregistrée.",
+      "SAVE_ERROR": "L'enregistrement a échoué. Réessayez.",
+      "DISCARD_ERROR": "La simulation n'a pas pu être écartée. Réessayez.",
+      "DELETE_ERROR": "La suppression a échoué. Réessayez."
+    },
+    "CALC": {
+      "CLOSE": "Fermer",
+      "PAYS": "Pays",
+      "GRADE": "Grade",
+      "DISCIPLINE": "Discipline",
+      "CONTRACT": "Type de contrat",
+      "ALL": "Tous",
+      "YES": "Oui",
+      "NO": "Non",
+      "MONTH": "mois",
+      "LOADING": "Chargement…",
+      "COMPUTING": "Calcul…",
+      "ERROR": "Le calcul a échoué. Vérifiez la saisie.",
+      "IND": {
+        "TITLE": "Simulation individuelle",
+        "SUBTITLE": "Paramètres de paie — le résultat se met à jour en direct.",
+        "SUBJECT": "Qui simuler ?",
+        "CANDIDATE": "Candidat",
+        "EMPLOYEE": "Collaborateur",
+        "CANDIDATE_NAME": "Nom du candidat",
+        "POSTE": "Poste",
+        "POSTE_PH": "Ex. : Ingénieur structure",
+        "PICK_EMPLOYEE": "Choisir un collaborateur",
+        "EMPLOYEE_HINT": "Situation familiale, contrat et grade repris de son dossier RH.",
+        "MODE": "Je connais le salaire",
+        "NET": "Net",
+        "GROSS": "Brut",
+        "COMPUTE_GROSS": "calculer le Brut",
+        "COMPUTE_NET": "calculer le Net",
+        "MARRIED": "Chef de famille",
+        "CHILDREN": "Nombre d'enfants à charge",
+        "CHILDREN_N": "{{n}} enfant(s)",
+        "CONTRACT_FROM_HR": "Contrat du dossier RH",
+        "NET_MONTHLY": "Salaire net mensuel",
+        "GROSS_MONTHLY": "Salaire brut mensuel",
+        "RULES_TITLE": "Barèmes {{year}} — jeu de paramètres v{{version}}",
+        "RULES_TEXT": "Cotisations, avantages et barème IRPP du jeu de paramètres actif du pays.",
+        "NO_PARAMSET": "Aucun jeu de paramètres actif pour ce pays : la simulation n'est pas possible.",
+        "HERO_GROSS": "Salaire brut nécessaire",
+        "HERO_NET": "Salaire net obtenu",
+        "L_GROSS": "Salaire brut",
+        "L_EMPLOYEE_CHARGES": "Cotisations salariales",
+        "L_TAXABLE": "Imposable mensuel",
+        "L_IRPP": "IRPP",
+        "L_OTHER": "Autres retenues et avantages",
+        "L_NET": "Salaire net",
+        "EMPLOYER_COST": "Coût employeur",
+        "EMPLOYER_COST_TEXT": "Brut + avantages + charges patronales ({{charges}} {{cur}}).",
+        "EMPLOYER_COST_FX": "Soit {{eur}} € ou {{usd}} $ par mois",
+        "T_CHARGES": "Cotisations salariales",
+        "T_IRPP": "Taux IRPP",
+        "T_NET_GROSS": "Net / Brut",
+        "PARTIAL": "Calcul en convergence partielle : montants estimés.",
+        "EMPTY": "Saisissez un salaire pour voir le brut, le net, les cotisations et le coût employeur.",
+        "PANEL": "Calcul de paie"
+      },
+      "COH": {
+        "TITLE": "Simulation cohorte",
+        "SUBTITLE": "Impact d'une révision de salaire sur un groupe ou un collaborateur.",
+        "SCOPE": "Périmètre",
+        "SCOPE_GROUP": "Un groupe",
+        "SCOPE_EMPLOYEE": "Un collaborateur",
+        "EMPLOYEE": "Collaborateur",
+        "CHANGE": "Révision",
+        "PERCENT": "En pourcentage",
+        "AMOUNT": "En montant",
+        "VALUE_PCT": "Augmentation (%)",
+        "VALUE_AMOUNT": "Augmentation mensuelle",
+        "BASE": "Appliquée sur le salaire",
+        "BASE_NET": "Net",
+        "BASE_GROSS": "Brut",
+        "NOTE_TITLE": "Calcul sur les salaires actuels",
+        "NOTE_TEXT": "Chaque collaborateur du périmètre est recalculé avec sa configuration de paie, avant et après la révision.",
+        "HERO": "Écart de coût employeur",
+        "L_HEADCOUNT": "Effectif calculé",
+        "L_CURRENT": "Coût mensuel actuel",
+        "L_PROJECTED": "Coût mensuel après révision",
+        "L_AVG_NET": "Net moyen",
+        "L_AVG_GROSS": "Brut moyen",
+        "L_ANNUAL": "Écart annuel",
+        "EUR": "Coût mensuel en euros",
+        "T_NET": "Écart net",
+        "T_GROSS": "Écart brut",
+        "T_COST": "Écart coût",
+        "COMPUTE": "Calculer",
+        "RECOMPUTE": "Recalculer",
+        "EMPTY": "Choisissez le périmètre et la révision, puis « Calculer ».",
+        "PANEL": "Impact sur la masse salariale"
+      }
+    },
+    "REMUNERATIONS": {
+      "LIST_SUBTITLE": "Paramétrage de paie et charge salariale de chaque collaborateur.",
+      "TAB_PAY": "Paie calculée"
     }
   },
   "GUIDE": {
@@ -3795,7 +4023,7 @@
           },
           "REDO": {
             "Q": "Puis-je redistribuer un mois ?",
-            "A": "Oui : relancez une distribution avec le même pays et le même mois. Les fiches des mêmes collaborateurs sont remplacées dans SharePoint, et les indicateurs ne comptent que le dernier lot du mois."
+            "A": "Oui : relancez une distribution avec le même pays et le même mois. « Compléter » ajoute les nouvelles fiches au lot du mois (ex. 100 + 5 = 105) ; « Remplacer » fait du nouveau fichier le lot du mois. SharePoint ne remplace que les fiches des collaborateurs du nouveau fichier."
           },
           "RIGHTS": {
             "Q": "Qui peut distribuer les fiches de paie ?",
@@ -3809,7 +4037,7 @@
           },
           "ALREADY": {
             "Q": "« Ce mois a déjà été distribué »",
-            "A": "Un lot du même pays et du même mois existe dans l'historique de ce navigateur. Distribuer à nouveau remplace les fiches des mêmes collaborateurs dans SharePoint ; « Voir ce rapport » ouvre le lot précédent."
+            "A": "Un lot du même pays et du même mois existe déjà. À l’envoi, « Compléter » ajoute les nouvelles fiches à ce lot, « Remplacer » en fait un nouveau lot du mois (l’ancien reste restaurable) ; « Voir ce rapport » ouvre le lot existant."
           },
           "LONG": {
             "Q": "Le traitement est long",
@@ -4157,7 +4385,7 @@
       "WELCOME_TITLE": "Distribuer les fiches du mois",
       "WELCOME_TEXT": "Deux choses à donner — le pays et le mois, puis le PDF — et une confirmation. Le traitement découpe le fichier, une page par fiche, et dépose chaque fiche dans le dossier SharePoint RH du collaborateur.",
       "PERIOD_TITLE": "1. Pays et mois de paie",
-      "PERIOD_TEXT": "Le pays dit parmi quels collaborateurs chercher les matricules et dans quel arbre SharePoint déposer. Si ce mois a déjà été distribué pour ce pays depuis ce navigateur, un bandeau le dit : les fiches des mêmes collaborateurs seront remplacées.",
+      "PERIOD_TEXT": "Le pays dit parmi quels collaborateurs chercher les matricules et dans quel arbre SharePoint déposer. Si ce mois a déjà été distribué pour ce pays, un bandeau le dit : à l’envoi, vous choisirez de compléter le lot existant ou de le remplacer.",
       "FILE_TITLE": "2. Le fichier de paie",
       "FILE_TEXT": "Un PDF de 50 Mo au plus, une fiche par page, tel que le sort le logiciel de paie. Le nombre de pages détectées s'affiche ; « Remplacer le fichier » ou « Retirer » pour changer de fichier.",
       "SUBMIT_TITLE": "Distribuer",

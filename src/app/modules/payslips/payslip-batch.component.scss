@@ -154,8 +154,8 @@ $success: var(--color-success, #0f7b5f);
 
 /* ── Pop-up d'attente du traitement ─────────────────────────────────── */
 .processing-modal { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: .5rem 0 1rem; text-align: center; }
-/* `daf-loading` réserve 50vh hors plein écran — trop haut pour un petit pop-up. */
-.processing-modal ::ng-deep daf-loading > div { min-height: 10rem; }
+.processing-modal { padding-top: 1rem; }
+.processing-modal__message { margin: .25rem 0 0; font-size: .875rem; font-weight: 500; }
 .processing-modal__hint { margin: 0; font-size: .8125rem; color: $muted; }
 
 /* ── Bandeaux d'information — mêmes valeurs que /payroll/employee-config (la lib n'a pas

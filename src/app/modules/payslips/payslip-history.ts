@@ -223,8 +223,9 @@ export class PayslipHistoryStore {
    * Enregistre un lot en base. Si l'enregistrement échoue, le lot est gardé dans ce
    * navigateur (`saved: false`) et repris au prochain chargement de la liste.
    */
-  add(entry: Omit<PayslipHistoryEntry, 'id' | 'processedAt'>): Observable<{ entry: PayslipHistoryEntry; saved: boolean }> {
-    return this.svc.save(toRequest(entry)).pipe(
+  add(entry: Omit<PayslipHistoryEntry, 'id' | 'processedAt'>, mode: 'REPLACE' | 'APPEND' = 'REPLACE',
+  ): Observable<{ entry: PayslipHistoryEntry; saved: boolean }> {
+    return this.svc.save({ ...toRequest(entry), mode }).pipe(
       map(b => {
         const saved = fromSaved(b);
         this._entries.update(list => [saved, ...list.filter(h => h.id !== saved.id)]);

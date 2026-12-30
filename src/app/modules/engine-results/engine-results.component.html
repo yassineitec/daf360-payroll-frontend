@@ -1,3 +1,30 @@
+<!--
+  Deux rendus (2026-12-28) :
+  - page autonome (`embedded` faux) : colonne gauche (titre, Détails, actions) + colonne droite ;
+  - onglet « Paie calculée » de la fiche Rémunérations (`embedded` vrai) : la fiche hôte porte
+    déjà le titre, la carte Détails et « Calculer la paie » ; ici, seulement les exports,
+    l'activité des calculs et la colonne droite (#mainTpl).
+-->
+@if (embedded()) {
+  <div class="pay-tab">
+    <div class="pay-tab__bar" data-guide="res-detail-actions">
+      <!-- Export Excel : bouton icône à côté de « Filtres » (barre de la liste) ; plus
+           d'export PDF dans l'onglet (2026-12-29, à la demande de l'utilisateur). -->
+      <span class="pay-tab__spacer"></span>
+      <daf-button
+        [options]="{ variant: 'ghost', size: 'sm', iconStart: 'history',
+                     label: ('PAYROLL.ENGINE_RESULTS.ACTIVITY' | translate) }"
+        (onClick)="openActivity()" />
+    </div>
+
+    <!-- Soldes de congés du bulletin ouvert. -->
+    @if (openVariableInputs(); as vi) {
+      <app-leave-balance-cards [inputs]="vi" [small]="true" />
+    }
+
+    <ng-container *ngTemplateOutlet="mainTpl" />
+  </div>
+} @else {
 <!-- headerSize="md" doit concorder avec le size="md" du daf-page-header ci-dessous
      (même réglage que /finance/affaires/:id). -->
 <daf-page [breadcrumbs]="true" headerSize="md">
@@ -19,7 +46,8 @@
         size="md"
         [title]="employeeName()"
         [titleWrap]="true"
-        [breadcrumbs]="breadcrumbs()" />
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)" />
 
       <!-- Carte « Détails » partagée avec /payroll/employee-config/:id. -->
       <app-employee-details-card data-guide="res-detail-card"
@@ -82,7 +110,197 @@
 
     <!-- ══ COLONNE DROITE — KPI, liste des périodes, détail ═════════════════ -->
     <div class="detail-main">
+      <ng-container *ngTemplateOutlet="mainTpl" />
+    </div>
+  </div>
+</daf-page>
 
+  <app-page-guide storageKey="engine-results-detail" [steps]="guideSteps()" />
+}
+
+<!-- ══ « Calculer la paie » — calculatrice en pop-up (2026-12-28), même mise en page que
+     « Nouvelle simulation » : paramètres à gauche, aperçu du mois (fond sombre) à droite.
+     L'aperçu (POST /run/preview) n'enregistre rien ; « Lancer le calcul » enregistre la paie. ══ -->
+<!-- Corps de la pop-up de la lib (ModalService, ouverte par openCalc) : titre, icône, ✕,
+     agrandir et redimensionnement viennent de daf-modal-host, comme « Simulation individuelle ». -->
+<ng-template #calcTpl>
+  <div class="calc-modal">
+
+    <!-- ══ Paramètres ══ -->
+    <section class="calc-form">
+
+      <daf-select
+        [options]="calcPaysOptions()"
+        [selected]="calcPaysId() ? ['' + calcPaysId()] : []"
+        [config]="{
+          label: 'PAYROLL.ENGINE_RUN.PAYS' | translate,
+          placeholder: calcPaysOptions().length ? ('PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate) : ('PAYROLL.COMMON.LOADING' | translate),
+          searchable: true, required: true, fullWidth: true, disabled: calcRunning()
+        }"
+        (selectedChange)="onCalcPaysChange($event)" />
+
+      <div class="calc-row">
+        <daf-select
+          [options]="calcMonthOptions()"
+          [selected]="['' + calcMonth()]"
+          [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_MONTH' | translate, required: true, fullWidth: true, disabled: calcRunning() }"
+          (selectedChange)="$event[0] && calcMonth.set(+$event[0])" />
+        <daf-select
+          [options]="calcYearOptions()"
+          [selected]="['' + calcYear()]"
+          [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_YEAR' | translate, required: true, fullWidth: true, disabled: calcRunning() }"
+          (selectedChange)="$event[0] && calcYear.set(+$event[0])" />
+      </div>
+
+      <div class="calc-row">
+        <daf-select
+          [options]="calcContractOptions()"
+          [selected]="calcContract() ? [calcContract()] : []"
+          [config]="{
+            label: 'PAYROLL.ENGINE_RUN.CONTRACT_TYPE' | translate,
+            placeholder: calcContractPlaceholder(),
+            required: true, fullWidth: true,
+            disabled: !calcContractOptions().length || calcRunning(),
+            hint: calcContractHint()
+          }"
+          (selectedChange)="calcContract.set($event[0] || '')" />
+        <daf-form-field
+          [value]="calcJours()"
+          (valueChange)="calcJours.set(+($event ?? 0))"
+          [options]="{ label: 'PAYROLL.ENGINE_RUN.WORKDAYS' | translate, type: 'number', required: true, fullWidth: true,
+                       prefixIcon: 'calendar_view_day', suffixText: 'j', disabled: calcRunning(),
+                       hint: 'PAYROLL.ENGINE_RUN.WORKDAYS_HINT' | translate }" />
+      </div>
+
+      <!-- Avertissements : près des champs qu'ils concernent. -->
+      @if (calcClosedText()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">lock</span>
+          {{ calcClosedText() }}
+        </div>
+      }
+      @if (calcExitWarning(); as w) {
+        <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
+          <span class="material-symbols-outlined text-[18px]">person_off</span>
+          {{ w }}
+        </div>
+      }
+      @if (calcExistingWarning(); as w) {
+        <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
+          <span class="material-symbols-outlined text-[18px]">history</span>
+          {{ w }}
+        </div>
+      }
+
+      <!-- Éléments du mois lus dans RH, la timesheet et la paie (aperçu). -->
+      @if (calcPreview()?.variableInputs; as vi) {
+        <app-leave-balance-cards [inputs]="vi" [compact]="true" />
+        <app-variable-inputs-card [inputs]="vi" [compact]="true" />
+      }
+
+      <div class="calc-note">
+        <strong>{{ 'PAYROLL.ENGINE_RESULTS.CALC_NOTE_TITLE' | translate }}</strong>
+        <p>{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
+      </div>
+    </section>
+
+    <!-- ══ Aperçu du mois ══ -->
+    <section class="calc-result" aria-live="polite">
+      <div class="calc-head">
+        <span class="calc-head__icon"><span class="material-symbols-outlined">payments</span></span>
+        <p>{{ 'PAYROLL.ENGINE_RESULTS.CALC_PANEL' | translate }}</p>
+        @if (calcPreviewLoading() || calcRunning()) {
+          <span class="calc-busy"><i></i>{{ (calcRunning() ? 'PAYROLL.ENGINE_RUN.RUNNING' : 'PAYROLL.CALC.COMPUTING') | translate }}</span>
+        }
+      </div>
+      <div class="calc-body">
+        @if (calcPreview(); as p) {
+          <div class="calc-hero">
+            <p class="calc-hero__label">{{ 'PAYROLL.ENGINE_RESULTS.CALC_HERO' | translate }}</p>
+            <p class="calc-hero__value">{{ previewMoney(p.aggregateNet) }}</p>
+            <p class="calc-hero__unit">{{ calcPeriodLabel() }}</p>
+          </div>
+
+          <div class="calc-lines">
+            <div class="calc-line is-strong"><span>{{ 'PAYROLL.ENGINE_RESULTS.CALC_L_GROSS' | translate }}</span><b>{{ previewMoney(p.aggregateGross) }}</b></div>
+            @if (previewDeductions(p); as d) {
+              <div class="calc-line is-minus"><span>− {{ 'PAYROLL.ENGINE_RESULTS.CALC_L_DEDUCTIONS' | translate }}</span><b>−{{ previewMoney(d) }}</b></div>
+            }
+            <div class="calc-line is-minus"><span>− {{ 'PAYROLL.ENGINE_RESULTS.CALC_L_IRPP' | translate }}</span><b>−{{ previewMoney(p.aggregateIrpp) }}</b></div>
+            <div class="calc-line is-total"><span>= {{ 'PAYROLL.ENGINE_RESULTS.CALC_L_NET' | translate }}</span><b>{{ previewMoney(p.aggregateNet) }}</b></div>
+          </div>
+
+          <div class="calc-cost">
+            <div class="calc-cost__head">
+              <span>{{ 'PAYROLL.ENGINE_RESULTS.CALC_EMPLOYER_COST' | translate }}</span>
+              <b>{{ previewMoney(p.loadedCost) }}</b>
+            </div>
+            <p>{{ 'PAYROLL.ENGINE_RESULTS.CALC_EMPLOYER_COST_TEXT' | translate: { charges: previewMoney(p.aggregateEmployerCharges) } }}</p>
+          </div>
+
+          @if (!p.convergenceOk) {
+            <div class="calc-msg"><span class="material-symbols-outlined">warning</span>{{ 'PAYROLL.ENGINE_RESULTS.CALC_PARTIAL' | translate }}</div>
+          }
+          <p class="calc-preview-note">{{ 'PAYROLL.ENGINE_RESULTS.CALC_PREVIEW_NOTE' | translate }}</p>
+        } @else if (calcPreviewError(); as pe) {
+          <div class="calc-msg is-error"><span class="material-symbols-outlined">error</span>{{ pe }}</div>
+        } @else if (!calcPreviewLoading()) {
+          <div class="calc-empty"><p>{{ 'PAYROLL.ENGINE_RESULTS.CALC_EMPTY' | translate }}</p></div>
+        } @else {
+          <div class="calc-empty"><p>{{ 'PAYROLL.VARIABLE_INPUTS.PREVIEW_LOADING' | translate }}</p></div>
+        }
+
+        @if (calcError()) {
+          <div class="calc-msg is-error"><span class="material-symbols-outlined">error</span>{{ calcError() }}</div>
+        }
+
+        <div class="calc-actions">
+          <daf-button
+            [options]="{ variant: 'secondary', fullWidth: true, disabled: calcRunning(),
+                         label: ('PAYROLL.ENGINE_RUN.EXISTING_CONFIRM_CANCEL' | translate) }"
+            (onClick)="closeCalc()" />
+          <daf-button
+            [options]="{ variant: 'teal', fullWidth: true, iconStart: 'calculate', loading: calcRunning(),
+                         disabled: calcRunning() || !canCalc() || !!calcClosedText(),
+                         label: ((calcRunning() ? 'PAYROLL.ENGINE_RUN.RUNNING' : 'PAYROLL.ENGINE_RUN.RUN_BUTTON') | translate) }"
+            (onClick)="submitCalc()" />
+        </div>
+      </div>
+    </section>
+  </div>
+</ng-template>
+
+<!-- ══ Bulletin en pop-up (onglet « Paie calculée » de la fiche Rémunérations) ══
+     Corps d'une pop-up de la lib (ModalService, ouverte par syncBulletinModal) ; ✕ referme
+     le bulletin (retire ?result de l'URL). -->
+<ng-template #bulletinTpl>
+  @if (selectedResultId(); as id) {
+    <app-engine-result-detail data-guide="res-detail-payslip"
+      [results]="shownResults()"
+      [resultId]="id"
+      [employeeName]="employeeName()"
+      [currency]="displayCurrency()"
+      [showKpis]="true"
+      [tabbed]="true"
+      (openResult)="openDetail($event)"
+      (closed)="closeDetail()" />
+  }
+</ng-template>
+
+<!-- ══ Panneau « Activité » : les calculs de la paie du collaborateur ══ -->
+<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <app-history-table mode="feed" [showExport]="false"
+      [i18n]="'PAYROLL.ENGINE_RESULTS.ACTIVITY_LOG'"
+      [entries]="activityFeed()"
+      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
+      [exporter]="noExport" exportFileName="" />
+  }
+</daf-drawer>
+
+
+<!-- ══ Colonne droite : KPI de l'année, liste des mois calculés, bulletin ouvert ══ -->
+<ng-template #mainTpl>
     @if (empLoading()) {
       <daf-card [options]="{ variant: 'outlined', padding: 'lg', radius: 'xl' }">
         <p class="empty-state">{{ 'PAYROLL.COMMON.LOADING' | translate }}</p>
@@ -96,7 +314,7 @@
          seulement : un mois recalculé n'est compté qu'une fois. Plus de tuile
          « Convergence OK » (toujours 100 %) : « Mois calculés » la remplace. Masqués quand
          un bulletin est ouvert : il a ses propres tuiles (Brut, CNSS, IRPP, Net du mois). -->
-    @if (results().length > 0 && !selectedResultId()) {
+    @if (results().length > 0 && !selectedResultId() && !embedded()) {
       @let k = employeeKpis();
       <!-- Même grille et même taille de tuile que /payroll/simulator/:id (`.kpi-row` / `.kpi-cell`). -->
       <section class="kpi-row" data-guide="res-detail-kpis">
@@ -138,12 +356,15 @@
          la carte collaborateur et les KPI restent affichés. « Retour à la liste »
          (ou le bouton Retour du navigateur) ramène la liste, avec sa recherche, ses
          filtres et sa page conservés. ─────────────────────────────────────────── -->
-    @if (selectedResultId() && results().length > 0) {
+    <!-- Onglet « Paie calculée » (embedded) : le bulletin s'ouvre dans une pop-up (#bulletinTpl),
+         la liste reste affichée derrière (2026-12-29, à la demande de l'utilisateur). -->
+    @if (selectedResultId() && results().length > 0 && !embedded()) {
       <app-engine-result-detail data-guide="res-detail-payslip"
         [results]="shownResults()"
         [resultId]="selectedResultId()!"
         [employeeName]="employeeName()"
         [currency]="displayCurrency()"
+        [showKpis]="!embedded()"
         (openResult)="openDetail($event)"
         (closed)="closeDetail()" />
     } @else if (results().length > 0) {
@@ -161,6 +382,16 @@
         [views]="viewOptions()"
         [(view)]="viewMode"
         [table]="table() ?? null">
+        <!-- Onglet « Paie calculée » : export Excel projeté à gauche de « Filtres », même
+             bouton icône (flèche + logo Excel) que les autres pages. -->
+        @if (embedded()) {
+          <app-excel-export-button
+            appearance="office"
+            [title]="(exportingXlsx() ? 'PAYROLL.ENGINE_RUN.EXPORTING' : 'PAYROLL.ENGINE_RESULTS.EXPORT_XLSX') | translate"
+            [disabled]="exportDisabled()"
+            [loading]="exportingXlsx()"
+            (pressed)="exportResultsXlsx()" />
+        }
       </daf-search-toolbar>
 
       <!-- Anciens calculs masqués : le dire, et où les retrouver (case du panneau Filtrer). -->
@@ -221,128 +452,4 @@
         <p class="empty-state">{{ 'PAYROLL.ENGINE_RESULTS.EMPTY_EMPLOYEE_RESULTS' | translate }}</p>
       </daf-card>
     }
-    </div>
-  </div>
-</daf-page>
-
-<app-page-guide storageKey="engine-results-detail" [steps]="guideSteps()" />
-
-<!-- Formulaire « Calculer la paie » (pop-up) — mêmes champs que /payroll/engine-run, le
-     collaborateur en moins : c'est celui de la page. -->
-<ng-template #calcTpl>
-  <div class="flex flex-col gap-5">
-    <daf-select
-      [options]="calcPaysOptions()"
-      [selected]="calcPaysId() ? ['' + calcPaysId()] : []"
-      [config]="{
-        label: 'PAYROLL.ENGINE_RUN.PAYS' | translate,
-        placeholder: calcPaysOptions().length ? ('PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate) : ('PAYROLL.COMMON.LOADING' | translate),
-        searchable: true, required: true, fullWidth: true
-      }"
-      (selectedChange)="onCalcPaysChange($event)" />
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <daf-select
-        [options]="calcMonthOptions()"
-        [selected]="['' + calcMonth()]"
-        [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_MONTH' | translate, required: true, fullWidth: true }"
-        (selectedChange)="$event[0] && calcMonth.set(+$event[0])" />
-      <daf-select
-        [options]="calcYearOptions()"
-        [selected]="['' + calcYear()]"
-        [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_YEAR' | translate, required: true, fullWidth: true }"
-        (selectedChange)="$event[0] && calcYear.set(+$event[0])" />
-    </div>
-    @if (calcClosedText()) {
-      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-        <span class="material-symbols-outlined text-[18px]">lock</span>
-        {{ calcClosedText() }}
-      </div>
-    }
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <daf-select
-        [options]="calcContractOptions()"
-        [selected]="calcContract() ? [calcContract()] : []"
-        [config]="{
-          label: 'PAYROLL.ENGINE_RUN.CONTRACT_TYPE' | translate,
-          placeholder: calcContractPlaceholder(),
-          required: true, fullWidth: true,
-          disabled: !calcContractOptions().length,
-          hint: calcContractHint()
-        }"
-        (selectedChange)="calcContract.set($event[0] || '')" />
-      <daf-form-field
-        [value]="calcJours()"
-        (valueChange)="calcJours.set(+($event ?? 0))"
-        [options]="{ label: 'PAYROLL.ENGINE_RUN.WORKDAYS' | translate, type: 'number', required: true, fullWidth: true,
-                     prefixIcon: 'calendar_view_day', suffixText: 'j', hint: 'PAYROLL.ENGINE_RUN.WORKDAYS_HINT' | translate }" />
-    </div>
-
-    <!-- Aperçu du mois (V41) : éléments variables lus dans RH, la timesheet et la paie, et net
-         estimé — même calcul que « Lancer le calcul », rien d'enregistré. -->
-    @if (calcPreviewLoading()) {
-      <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
-        <span class="material-symbols-outlined text-[18px]">hourglass_top</span>
-        {{ 'PAYROLL.VARIABLE_INPUTS.PREVIEW_LOADING' | translate }}
-      </div>
-    } @else if (calcPreviewError(); as pe) {
-      <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
-        <span class="material-symbols-outlined text-[18px]">info</span>
-        {{ pe }}
-      </div>
-    } @else if (calcPreview(); as p) {
-      <div class="flex flex-col gap-3 rounded-xl border border-outline-variant px-4 py-3">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <span class="text-sm font-semibold text-on-surface">{{ 'PAYROLL.VARIABLE_INPUTS.PREVIEW_TITLE' | translate }}</span>
-          <span class="text-sm text-on-surface-variant">
-            {{ 'PAYROLL.VARIABLE_INPUTS.PREVIEW_GROSS' | translate }} {{ previewMoney(p.aggregateGross) }} ·
-            {{ 'PAYROLL.VARIABLE_INPUTS.PREVIEW_NET' | translate }}
-            <strong class="text-on-surface">{{ previewMoney(p.aggregateNet) }}</strong>
-          </span>
-        </div>
-        @if (p.variableInputs; as vi) {
-          <app-leave-balance-cards [inputs]="vi" [compact]="true" />
-          <app-variable-inputs-card [inputs]="vi" [compact]="true" />
-        }
-      </div>
-    }
-
-    @if (calcExitWarning(); as w) {
-      <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
-        <span class="material-symbols-outlined text-[18px]">person_off</span>
-        {{ w }}
-      </div>
-    }
-    @if (calcExistingWarning(); as w) {
-      <div class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
-        <span class="material-symbols-outlined text-[18px]">history</span>
-        {{ w }}
-      </div>
-    }
-    @if (calcRunning()) {
-      <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
-        <span class="material-symbols-outlined text-[18px]">hourglass_top</span>
-        {{ 'PAYROLL.ENGINE_RUN.RUNNING' | translate }}
-      </div>
-    }
-    @if (calcError()) {
-      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-        <span class="material-symbols-outlined text-[18px]">error</span>
-        {{ calcError() }}
-      </div>
-    }
-    <p class="m-0 text-body-sm text-on-surface-variant">{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
-  </div>
 </ng-template>
-
-<!-- ══ Panneau « Activité » : les calculs de la paie du collaborateur ══ -->
-<daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
-  @if (activityLogOpen()) {
-    <app-history-table mode="feed" [showExport]="false"
-      [i18n]="'PAYROLL.ENGINE_RESULTS.ACTIVITY_LOG'"
-      [entries]="activityFeed()"
-      [categoryBadges]="activityBadges" [categoryOrder]="activityOrder"
-      [exporter]="noExport" exportFileName="" />
-  }
-</daf-drawer>

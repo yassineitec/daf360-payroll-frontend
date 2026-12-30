@@ -1,5 +1,11 @@
-import { Injectable, inject, signal } from '@angular/core';
-import type { CohortAggregateResponse, EmployeeWhatIfResponse } from '../../core/payroll-api.service';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, finalize, map, of, shareReplay, tap } from 'rxjs';
+import {
+  PayrollApiService,
+  type CohortAggregateResponse,
+  type EmployeeWhatIfResponse,
+  type SavedCohortSimulationDto,
+} from '../../core/payroll-api.service';
 import { UserStore } from '../../core/user.store';
 
 /** Une simulation cohorte lancée — saisie + réponse du serveur, telles quelles. */
@@ -23,6 +29,11 @@ export interface CohortHistoryEntry {
   coverageAck?: boolean;
   /** Référence envoyée au serveur avec le calcul et les exports : clé de son « Activité ». */
   activityRef?: string;
+  /**
+   * Calcul pas encore enregistré : gardé en mémoire seulement, absent de l'historique. La fiche
+   * propose « Enregistrer » (→ serveur) ou « Ne pas enregistrer » (→ oublié).
+   */
+  draft?: boolean;
 }
 
 /** Chiffres d'une entrée, communs aux deux modes (groupe / un employé). */
@@ -39,53 +50,113 @@ export interface CohortEntryFigures {
   partial: boolean;
 }
 
-const MAX_ENTRIES = 200;
-
 /**
- * Historique des simulations cohorte, gardé dans CE navigateur (localStorage) : le serveur
- * n'enregistre pas les simulations cohorte (choix de 2026-11-27, front seulement). Une clé
- * par utilisateur. Toute lecture / écriture est protégée : stockage indisponible (navigation
- * privée, quota) → historique vide, la page fonctionne quand même.
+ * Historique des simulations cohorte. Depuis V36 (2026-12-28) les simulations ENREGISTRÉES
+ * sont sur le serveur (`/simulations/cohort/saved`), partagées dans le périmètre pays comme
+ * les simulations individuelles ; avant, elles vivaient dans le localStorage du navigateur.
+ *
+ * Un calcul donne d'abord un BROUILLON (`draft: true`), gardé en mémoire : il a sa fiche
+ * (`/payroll/cohort/:id`, id provisoire) mais n'apparaît pas dans la liste. « Enregistrer »
+ * l'envoie au serveur, qui lui donne son vrai id ; « Ne pas enregistrer » l'oublie.
  */
 @Injectable({ providedIn: 'root' })
 export class CohortHistoryService {
+  private readonly api       = inject(PayrollApiService);
   private readonly userStore = inject(UserStore);
 
-  /** Liste courante, plus récente d'abord. */
+  /** Enregistrées + brouillons, plus récentes d'abord. */
   readonly entries = signal<CohortHistoryEntry[]>([]);
-  private loadedKey: string | null = null;
+  /** Ce que montre l'historique : les simulations enregistrées seulement. */
+  readonly savedEntries = computed(() => this.entries().filter(e => !e.draft));
+  readonly loading = signal(false);
+  readonly loadError = signal(false);
 
-  private key(): string {
-    const uid = this.userStore.currentUser()?.userId ?? 'anon';
-    return `daf360.payroll.cohortHistory.v1.${uid}`;
+  private loadedFor: string | null = null;
+  private load$: Observable<void> | null = null;
+  /** Ids provisoires des brouillons : hors de portée des ids serveur. */
+  private draftSeq = Date.now();
+
+  private userKey(): string {
+    return String(this.userStore.currentUser()?.userId ?? 'anon');
   }
 
-  /** (Re)lit le stockage si l'utilisateur a changé. */
+  /**
+   * Charge l'historique du serveur (une fois par utilisateur), sans attendre. Les brouillons
+   * en mémoire sont gardés. Rend la liste courante.
+   */
   refresh(): CohortHistoryEntry[] {
-    const key = this.key();
-    if (key !== this.loadedKey) {
-      this.loadedKey = key;
-      let list: CohortHistoryEntry[] = [];
-      try {
-        const raw = localStorage.getItem(key);
-        const parsed = raw ? JSON.parse(raw) : [];
-        list = Array.isArray(parsed) ? parsed : [];
-      } catch { list = []; }
-      this.entries.set(list);
-    }
+    this.ensureLoaded().subscribe();
     return this.entries();
   }
 
-  get(id: number): CohortHistoryEntry | null {
-    return this.refresh().find(e => e.id === id) ?? null;
+  /** Se termine quand l'historique du serveur est en main (tout de suite s'il l'est déjà). */
+  ensureLoaded(force = false): Observable<void> {
+    const key = this.userKey();
+    if (!force && key === this.loadedFor) return of(undefined);
+    if (!force && this.load$) return this.load$;
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.load$ = this.api.listSavedCohortSimulations().pipe(
+      map(list => list.map(dto => CohortHistoryService.fromDto(dto))),
+      tap(saved => {
+        this.loadedFor = key;
+        const drafts = this.entries().filter(e => e.draft);
+        this.entries.set([...drafts, ...saved]);
+      }),
+      map(() => undefined),
+      catchError(() => { this.loadError.set(true); return of(undefined); }),
+      finalize(() => { this.loading.set(false); this.load$ = null; }),
+      shareReplay(1),
+    );
+    return this.load$;
   }
 
-  add(entry: Omit<CohortHistoryEntry, 'id' | 'createdAt'>): CohortHistoryEntry {
-    const list = this.refresh();
-    const id = list.reduce((m, e) => Math.max(m, e.id), 0) + 1;
-    const full: CohortHistoryEntry = { ...entry, id, createdAt: new Date().toISOString() };
-    this.save([full, ...list].slice(0, MAX_ENTRIES));
+  get(id: number): CohortHistoryEntry | null {
+    return this.entries().find(e => e.id === id) ?? null;
+  }
+
+  /** Un calcul réussi : brouillon en mémoire, en tête de liste. */
+  addDraft(entry: Omit<CohortHistoryEntry, 'id' | 'createdAt' | 'draft'>): CohortHistoryEntry {
+    const full: CohortHistoryEntry = { ...entry, id: ++this.draftSeq, createdAt: new Date().toISOString(), draft: true };
+    // Un seul brouillon par périmètre : un nouveau calcul remplace celui qui n'a pas été enregistré.
+    const key = CohortHistoryService.scopeKey(full);
+    this.entries.update(list => [full, ...list.filter(e => !(e.draft && CohortHistoryService.scopeKey(e) === key))]);
     return full;
+  }
+
+  /** « Enregistrer » : le brouillon part au serveur et y prend son id définitif. */
+  saveDraft(id: number): Observable<CohortHistoryEntry> {
+    const d = this.get(id);
+    if (!d || !d.draft) return of(d as CohortHistoryEntry);
+    const { id: _id, createdAt: _at, draft: _draft, ...payload } = d;
+    return this.api.saveCohortSimulation({
+      paysId: d.paysId,
+      scopeKey: CohortHistoryService.scopeKey(d),
+      scopeMode: d.scopeMode,
+      payload: payload as unknown as Record<string, unknown>,
+    }).pipe(
+      map(dto => CohortHistoryService.fromDto(dto)),
+      tap(saved => this.entries.update(list => list.map(e => e.id === id ? saved : e))),
+    );
+  }
+
+  /** Calculatrice (pop-up) : un calcul enregistré d'emblée, sans passer par un brouillon. */
+  saveNew(entry: Omit<CohortHistoryEntry, 'id' | 'createdAt' | 'draft'>): Observable<CohortHistoryEntry> {
+    const tmp: CohortHistoryEntry = { ...entry, id: 0, createdAt: '' };
+    return this.api.saveCohortSimulation({
+      paysId: entry.paysId,
+      scopeKey: CohortHistoryService.scopeKey(tmp),
+      scopeMode: entry.scopeMode,
+      payload: entry as unknown as Record<string, unknown>,
+    }).pipe(
+      map(dto => CohortHistoryService.fromDto(dto)),
+      tap(saved => this.entries.update(list => [saved, ...list])),
+    );
+  }
+
+  /** « Ne pas enregistrer » : le brouillon est oublié. */
+  discardDraft(id: number): void {
+    this.entries.update(list => list.filter(e => !(e.id === id && e.draft)));
   }
 
   /**
@@ -113,26 +184,45 @@ export class CohortHistoryService {
     return this.versions(id)[0]?.id ?? id;
   }
 
-  /** Supprime la simulation entière (toutes ses versions). */
-  removeSimulation(id: number): void {
+  /** Supprime la simulation entière (toutes ses versions, brouillons compris). */
+  removeSimulation(id: number): Observable<void> {
     const e = this.get(id);
-    if (!e) return;
+    if (!e) return of(undefined);
     const key = CohortHistoryService.scopeKey(e);
-    this.save(this.refresh().filter(x => CohortHistoryService.scopeKey(x) !== key));
+    const forget = () => this.entries.update(list => list.filter(x => CohortHistoryService.scopeKey(x) !== key));
+    const saved = this.versions(id).find(x => !x.draft);
+    if (!saved) { forget(); return of(undefined); }
+    return this.api.deleteSavedCohortSimulation(saved.id, true).pipe(tap(forget));
   }
 
   /** Mémorise « Afficher quand même » sur une simulation à couverture faible. */
   acknowledgeCoverage(id: number): void {
-    this.save(this.refresh().map(e => e.id === id ? { ...e, coverageAck: true } : e));
+    const e = this.get(id);
+    if (!e) return;
+    this.entries.update(list => list.map(x => x.id === id ? { ...x, coverageAck: true } : x));
+    if (!e.draft) this.api.acknowledgeSavedCohortCoverage(id).subscribe({ error: () => { /* reste local */ } });
   }
 
-  remove(id: number): void {
-    this.save(this.refresh().filter(e => e.id !== id));
-  }
-
-  private save(list: CohortHistoryEntry[]): void {
-    this.entries.set(list);
-    try { localStorage.setItem(this.key(), JSON.stringify(list)); } catch { /* stockage indisponible */ }
+  private static fromDto(dto: SavedCohortSimulationDto): CohortHistoryEntry {
+    const p = (dto.payload ?? {}) as Partial<CohortHistoryEntry>;
+    return {
+      ...p,
+      id: dto.id,
+      createdAt: dto.createdAt,
+      paysId: dto.paysId,
+      scopeMode: dto.scopeMode,
+      scopeLabel: p.scopeLabel ?? '',
+      grade: p.grade ?? '',
+      discipline: p.discipline ?? '',
+      contractType: p.contractType ?? '',
+      employeeId: p.employeeId ?? null,
+      changeType: p.changeType ?? 'PERCENT',
+      changeValue: p.changeValue ?? 0,
+      salaryBase: p.salaryBase ?? 'NET',
+      result: p.result ?? null,
+      employeeResult: p.employeeResult ?? null,
+      draft: false,
+    };
   }
 
   static figures(e: CohortHistoryEntry): CohortEntryFigures {

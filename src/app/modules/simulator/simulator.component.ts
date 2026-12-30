@@ -2351,6 +2351,11 @@ export class SimulatorComponent implements OnDestroy {
 
   submit(): void {
     if (!this.canSimulate()) return;
+    // « Modifier » sur un brouillon : le nouveau calcul le remplace (brouillon supprimé, pas de
+    // lien de version vers une simulation qui n'a jamais été enregistrée).
+    const prev = this.result();
+    const replacedDraft = prev && prev.saved === false && prev.id === this.editingId() ? prev.id : null;
+    const sourceId = replacedDraft != null ? null : this.editingId();
     this.loading.set(true);
     this.error.set(null);
     this.result.set(null);
@@ -2386,8 +2391,11 @@ export class SimulatorComponent implements OnDestroy {
       poste:          isEmployee ? undefined : (v.poste || undefined),
       grade:          isEmployee ? undefined : (v.grade || undefined),
       discipline:     isEmployee ? undefined : (v.discipline || undefined),
-    }, this.editingId()).subscribe({
+    }, sourceId, true).subscribe({
       next: res => {
+        if (replacedDraft != null && replacedDraft !== res.id) {
+          this.api.discardSimulationDraft(replacedDraft).subscribe({ error: () => { /* reste masqué */ } });
+        }
         this.result.set(res);
         this.prefilledFrom = res.id;
         this.clearResultSearches();
@@ -2435,6 +2443,50 @@ export class SimulatorComponent implements OnDestroy {
         saveBlob(blob, `simulation-${r.id}.pdf`);
       },
       error: err => this.exportFailed(err, this.pdfGenerating),
+    });
+  }
+
+  // ── Enregistrer / Ne pas enregistrer ───────────────────────────────────────
+  // Un calcul du simulateur est un brouillon (`saved === false`) : il n'entre dans
+  // l'historique (/payroll/simulator) qu'après « Enregistrer ». « Ne pas enregistrer » le
+  // supprime et ramène à l'historique.
+
+  readonly isDraft = computed(() => this.result()?.saved === false);
+  readonly draftBusy = signal<'save' | 'discard' | null>(null);
+
+  saveDraft(): void {
+    const r = this.result();
+    if (!r || this.draftBusy()) return;
+    this.draftBusy.set('save');
+    this.api.saveSimulation(r.id).subscribe({
+      next: saved => {
+        this.draftBusy.set(null);
+        this.result.set({ ...r, ...saved, saved: true });
+        this.notify.success(this.t('PAYROLL.SIMULATION_SAVE.SAVED'));
+      },
+      error: () => {
+        this.draftBusy.set(null);
+        this.notify.error(this.t('PAYROLL.SIMULATION_SAVE.SAVE_ERROR'));
+      },
+    });
+  }
+
+  discardDraft(): void {
+    const r = this.result();
+    if (!r || this.draftBusy()) return;
+    this.draftBusy.set('discard');
+    this.api.discardSimulationDraft(r.id).subscribe({
+      next: () => {
+        this.draftBusy.set(null);
+        this.result.set(null);
+        this.prefilledFrom = null;
+        this.notify.success(this.t('PAYROLL.SIMULATION_SAVE.DISCARDED'));
+        this.backToList();
+      },
+      error: () => {
+        this.draftBusy.set(null);
+        this.notify.error(this.t('PAYROLL.SIMULATION_SAVE.DISCARD_ERROR'));
+      },
     });
   }
 

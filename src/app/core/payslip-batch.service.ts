@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -69,6 +69,9 @@ export interface SavePayslipBatchRequest {
   /** Seulement pour reprendre un lot du journal du navigateur ; absent = maintenant. */
   processedAt?: string | null;
   result: PayslipBatchResult;
+  /** REPLACE (défaut) : le lot devient le lot du mois. APPEND (« Compléter ») : ses fiches
+   *  s'ajoutent à celles du lot en cours du mois (même matricule : la nouvelle gagne). */
+  mode?: 'REPLACE' | 'APPEND';
 }
 
 /**
@@ -119,6 +122,26 @@ export class PayslipBatchService {
     fd.append('periodMonth', String(periodMonth));
     if (ref) fd.append('ref', ref);
     return this.http.post<PayslipBatchResult>(`${this.base}/payslips/process-batch`, fd);
+  }
+
+  /** Même envoi que `processBatch`, en flux d'événements HTTP (`reportProgress`) : la
+   *  page suit l'envoi réel du fichier (`UploadProgress`) jusqu'à la réponse. Le
+   *  traitement côté serveur, lui, ne renvoie aucun avancement. */
+  processBatchWithProgress(
+    file: File,
+    paysId: number,
+    periodYear: number,
+    periodMonth: number,
+    ref?: string | null,
+  ): Observable<HttpEvent<PayslipBatchResult>> {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('paysId', String(paysId));
+    fd.append('periodYear', String(periodYear));
+    fd.append('periodMonth', String(periodMonth));
+    if (ref) fd.append('ref', ref);
+    return this.http.post<PayslipBatchResult>(`${this.base}/payslips/process-batch`, fd,
+      { reportProgress: true, observe: 'events' });
   }
 
   /** « Activité » d'UN lot : son traitement et ses exports. */

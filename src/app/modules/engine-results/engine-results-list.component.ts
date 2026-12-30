@@ -46,6 +46,7 @@ import { PayrollApiService, type PaysDto, type PeriodClosureMonthDto } from '../
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
 import { closedText } from '../period-closure/closed-text';
 import { rememberEmployee } from './engine-results-employee';
+import { rememberEmployee as rememberConfigEmployee } from '../employee-config/employee-config-employee';
 import { EmployeeConfigService } from '../employee-config/employee-config.service';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
 import { EngineResultsListStateService } from './engine-results-list-state.service';
@@ -105,7 +106,9 @@ const ALL_EMPLOYEES = 2000;
     RowActionsMenuComponent,
   ],
   templateUrl: './engine-results-list.component.html',
-  styleUrl: './engine-results-list.component.scss',
+  // calculator.scss : « Calculer la paie du pays » a la mise en page des calculatrices
+  // « Nouvelle simulation » (paramètres à gauche, résumé sombre à droite).
+  styleUrls: ['./engine-results-list.component.scss', '../../shared/simulation-history/calculator.scss'],
 })
 export class EngineResultsListComponent implements OnInit {
   /** Vue tableau uniquement (undefined en vue cartes) — passé au `[table]` de la barre pour placer réinitialiser + choix des
@@ -868,7 +871,8 @@ export class EngineResultsListComponent implements OnInit {
    *  d'identité sans rappeler le service RH, y compris après un rafraîchissement. */
   open(userId: number): void {
     const e = this.employees().find(x => x.userId === userId);
-    if (e) rememberEmployee(e);
+    // La fiche « Rémunérations » affiche les deux parties : chacune relit son relais.
+    if (e) { rememberEmployee(e); rememberConfigEmployee(e); }
     this.router.navigate([userId], { relativeTo: this.route });
   }
 
@@ -1029,11 +1033,12 @@ export class EngineResultsListComponent implements OnInit {
       maximizable: true,
       minWidth: '360px',
       minHeight: '260px',
+      width: '1120px',
       title: this.t('PAYROLL.ENGINE_RESULTS.BATCH_TITLE'),
       subtitle: this.t('PAYROLL.ENGINE_RESULTS.BATCH_SUBTITLE'),
       icon: 'calculate',
       body: this.batchTpl()!,
-      size: 'md',
+      size: 'xl',
       closeOnBackdrop: false,
       buttons: [],
     });

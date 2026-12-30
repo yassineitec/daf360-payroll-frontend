@@ -32,6 +32,7 @@ import {
   type ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { rememberEmployee } from './employee-config-employee';
+import { rememberEmployee as rememberChargeEmployee } from '../engine-results/engine-results-employee';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { PaysNamesService } from '../../core/pays-names.service';
@@ -688,7 +689,7 @@ export class EmployeeConfigListComponent implements OnInit {
 
   open(userId: number): void {
     const e = this.employees().find(x => x.userId === userId);
-    if (e) rememberEmployee(e);
+    if (e) { rememberEmployee(e); rememberChargeEmployee(e); }
     this.router.navigate([userId], { relativeTo: this.route });
   }
 }

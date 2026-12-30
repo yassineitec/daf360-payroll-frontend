@@ -1,4 +1,5 @@
 import { Routes, UrlMatcher, UrlMatchResult } from '@angular/router';
+import { toSimulationHistoryGuard } from '../../shared/simulation-history/simulation-history';
 
 /**
  * `new`, `:id` et `:id/edit` sur UNE seule route, comme `simulatorMatcher` : le composant
@@ -27,8 +28,9 @@ export const COHORT_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () =>
-      import('./cohort-list.component').then(m => m.CohortListComponent),
+    // Liste → historique unique /payroll/simulations (2026-12-28).
+    canActivate: [toSimulationHistoryGuard],
+    children: [],
   },
   {
     matcher: cohortMatcher,

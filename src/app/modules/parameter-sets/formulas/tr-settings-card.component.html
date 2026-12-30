@@ -1,29 +1,40 @@
-<article class="pf-card pf-tr-settings">
-  <header class="pf-card__head"><h3>{{ 'PAYROLL.FORMULAS.TR_SETTINGS_TITLE' | translate }}</h3></header>
+<section class="pf-block">
+  <div class="pf-block__head">
+    <span class="pf-block__title">
+      <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+      {{ 'PAYROLL.FORMULAS.TR_SETTINGS_TITLE' | translate }}
+    </span>
+  </div>
   <div class="pf-tr-grid">
-    <label>{{ 'PAYROLL.FORMULAS.TR_METHOD' | translate }}
-      <select id="tr-method" [ngModel]="value().grossUpMethod ?? ''" (ngModelChange)="patch({ grossUpMethod: $event || null })">
-        <option value="">{{ 'PAYROLL.FORMULAS.TR_DEFAULT_IS' | translate: { value: ('PAYROLL.FORMULAS.TR_METHOD_' + settings().defaults.grossUpMethod) | translate } }}</option>
-        @for (m of settings().methods; track m) { <option [value]="m">{{ ('PAYROLL.FORMULAS.TR_METHOD_' + m) | translate }}</option> }
-      </select></label>
-    <label>{{ 'PAYROLL.FORMULAS.TR_FULL_DAYS' | translate }}
-      <input id="tr-days" type="number" min="1" max="31" [placeholder]="settings().defaults.fullMonthDays"
-        [ngModel]="value().fullMonthDays" (ngModelChange)="patch({ fullMonthDays: $event === '' ? null : $event })" /></label>
-    <label>{{ 'PAYROLL.FORMULAS.TR_FACE_VALUE' | translate }}
-      <input id="tr-face" type="number" min="0" step="0.001" [placeholder]="'PAYROLL.FORMULAS.TR_FACE_AUTO' | translate"
-        [ngModel]="value().faceValuePerDay" (ngModelChange)="patch({ faceValuePerDay: $event === '' ? null : $event })" /></label>
-    <label>{{ 'PAYROLL.FORMULAS.TR_EXEMPT' | translate }}
-      <input id="tr-exempt" type="number" min="0" step="0.001" [placeholder]="settings().defaults.cnssExemptPerDay"
-        [ngModel]="value().cnssExemptPerDay" (ngModelChange)="patch({ cnssExemptPerDay: $event === '' ? null : $event })" /></label>
-    <label>{{ 'PAYROLL.FORMULAS.TR_CNSS_MODE' | translate }}
-      <select id="tr-cnss" [ngModel]="value().cnssExcessMode ?? ''" (ngModelChange)="patch({ cnssExcessMode: $event || null })">
-        <option value="">{{ 'PAYROLL.FORMULAS.TR_DEFAULT_IS' | translate: { value: ('PAYROLL.FORMULAS.TR_CNSS_' + settings().defaults.cnssExcessMode) | translate } }}</option>
-        @for (m of settings().cnssModes; track m) { <option [value]="m">{{ ('PAYROLL.FORMULAS.TR_CNSS_' + m) | translate }}</option> }
-      </select></label>
+    <daf-select
+      [options]="methodOptions()"
+      [selected]="[value().grossUpMethod ?? '']"
+      [config]="{ label: 'PAYROLL.FORMULAS.TR_METHOD' | translate, fullWidth: true }"
+      (selectedChange)="patch({ grossUpMethod: $event[0] || null })" />
+    <daf-form-field
+      [options]="{ label: 'PAYROLL.FORMULAS.TR_FULL_DAYS' | translate, type: 'number', placeholder: '' + settings().defaults.fullMonthDays, fullWidth: true, align: 'end' }"
+      [value]="value().fullMonthDays"
+      (valueChange)="patch({ fullMonthDays: num($event) })" />
+    <daf-form-field
+      [options]="{ label: 'PAYROLL.FORMULAS.TR_FACE_VALUE' | translate, type: 'number', placeholder: 'PAYROLL.FORMULAS.TR_FACE_AUTO' | translate, fullWidth: true, align: 'end' }"
+      [value]="value().faceValuePerDay"
+      (valueChange)="patch({ faceValuePerDay: num($event) })" />
+    <daf-form-field
+      [options]="{ label: 'PAYROLL.FORMULAS.TR_EXEMPT' | translate, type: 'number', placeholder: '' + settings().defaults.cnssExemptPerDay, fullWidth: true, align: 'end' }"
+      [value]="value().cnssExemptPerDay"
+      (valueChange)="patch({ cnssExemptPerDay: num($event) })" />
+    <daf-select
+      [options]="cnssOptions()"
+      [selected]="[value().cnssExcessMode ?? '']"
+      [config]="{ label: 'PAYROLL.FORMULAS.TR_CNSS_MODE' | translate, fullWidth: true }"
+      (selectedChange)="patch({ cnssExcessMode: $event[0] || null })" />
     @if (accruedMode()) {
-      <label class="pf-toggle"><input id="tr-settle" type="checkbox" [ngModel]="!!value().settleCnssInDecember"
-        (ngModelChange)="patch({ settleCnssInDecember: $event ? true : null })" />
-        {{ 'PAYROLL.FORMULAS.TR_SETTLE_DEC' | translate }}</label>
+      <div class="pf-tr-grid__check">
+        <daf-checkbox
+          [options]="{ label: 'PAYROLL.FORMULAS.TR_SETTLE_DEC' | translate }"
+          [checked]="!!value().settleCnssInDecember"
+          (checkedChange)="patch({ settleCnssInDecember: $event ? true : null })" />
+      </div>
     }
   </div>
-</article>
+</section>

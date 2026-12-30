@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { toSimulationHistoryGuard } from '../../shared/simulation-history/simulation-history';
 
 /**
  *   ''              → liste des candidats (filtres, KPI, cartes/tableau) ;
@@ -8,7 +9,9 @@ export const CANDIDATE_SIMULATION_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./candidate-simulation.component').then(m => m.CandidateSimulationComponent),
+    // Liste → historique unique /payroll/simulations (2026-12-28).
+    canActivate: [toSimulationHistoryGuard],
+    children: [],
   },
   {
     path: ':candidateId',

@@ -1,8 +1,19 @@
-.pf-card { border: 1px solid #dde2e6; border-radius: 8px; padding: 12px 16px; background: #fff; }
-.pf-card__head { display: flex; align-items: center; gap: 12px; h3 { margin: 0; font-size: 15px; flex: 1; } }
-.pf-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+:host { display: block; }
+/* Même bandeau que « Réglages du calcul » de l'onglet IRPP. */
+.pf-block {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--color-surface-container-low, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 50%, transparent);
+}
+.pf-block__head { display: flex; align-items: center; gap: 12px; }
+.pf-block__title {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 700; color: var(--color-on-surface);
+  .material-symbols-outlined { font-size: 20px; color: var(--color-teal-light, #00c1ad); }
+}
 .pf-tr-grid {
   display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-  .pf-toggle { flex-direction: row; align-items: center; }
+  align-items: end;
 }
+.pf-tr-grid__check { display: flex; align-items: center; min-height: 40px; }

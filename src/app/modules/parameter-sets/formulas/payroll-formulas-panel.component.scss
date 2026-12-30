@@ -1,43 +1,81 @@
 :host { display: block; }
-.pf-muted { color: #55606b; font-size: 13px; }
-.pf-error { background: #fdecea; color: #a12a1f; padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
-.pf-warning { background: #fff4d6; color: #6b4e00; padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
-.pf-list { display: grid; gap: 12px; margin: 12px 0; }
-.pf-card { border: 1px solid #dde2e6; border-radius: 8px; padding: 12px 16px; background: #fff; }
-.pf-card--readonly { background: #f7f9fa; }
-.pf-card__head { display: flex; align-items: center; gap: 12px; h3 { margin: 0; font-size: 15px; flex: 1; } }
-.pf-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eef1f3; }
-.pf-badge--custom { background: #ffe9a8; }
-.pf-formula { font-size: 14px; line-height: 2.2; margin: 8px 0 0; }
-.pf-name { font-weight: 600; }
-.pf-op { margin: 0 4px; }
-.pf-chip { border: 1px solid #9fb8c9; background: #eef5fa; border-radius: 6px; padding: 1px 6px; cursor: pointer; font: inherit; }
-.pf-chip--small { font-size: 12px; }
-.pf-chip:focus-visible, .pf-link:focus-visible, .pf-btn:focus-visible { outline: 2px solid #3d5566; outline-offset: 2px; }
-.pf-editor { margin-top: 8px; textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 14px; } }
-.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.pf-issue { color: #a12a1f; font-size: 13px; margin: 2px 0; }
-.pf-actions, .pf-footer { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
-.pf-link { background: none; border: 0; color: #3d5566; cursor: pointer; padding: 6px 0; font: inherit; text-decoration: underline; }
-.pf-btn { background: #1f6f73; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; min-height: 36px; }
-.pf-btn:disabled, .pf-link:disabled { opacity: .5; cursor: default; }
-.pf-var { border: 1px solid #9fb8c9; border-radius: 8px; padding: 12px 16px; background: #f4f8fb; margin: 8px 0; }
-.pf-preview { margin-top: 20px; }
-.pf-free { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; label { display: flex; flex-direction: column; font-size: 13px; } }
-.pf-table-wrap { overflow-x: auto; }
-.pf-table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0 14px;
-  th, td { padding: 4px 8px; border-bottom: 1px solid #eef1f3; text-align: right; }
-  th[scope=row] { text-align: left; font-weight: 500; } }
-.pf-row--diff td { background: #fff7e0; font-weight: 600; }
-.pf-var .pf-link { margin-right: 16px; }
-.pf-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+.pf-root { display: flex; flex-direction: column; gap: 12px; }
+.pf-muted { margin: 0; color: var(--color-on-surface-variant); font-size: 13px; }
+
+/* Bandeaux d'alerte (erreur / jeu actif / rubrique TR manquante). */
+.pf-banner {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-radius: 12px; font-size: 13px;
+  .material-symbols-outlined { font-size: 18px; }
+}
+.pf-banner--warn {
+  color: var(--color-on-surface);
+  background: color-mix(in srgb, var(--color-warning, #b26a00) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning, #b26a00) 35%, transparent);
+  .material-symbols-outlined { color: var(--color-warning, #b26a00); }
+}
+.pf-banner--error {
+  color: var(--color-on-error-container); background: var(--color-error-container);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+}
+
+/* Barre recherche + interrupteur : même cadre que `.ps-toolbar` des autres onglets. */
+.pf-toolbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-right: 16px;
+  background: var(--color-surface-container-lowest, #fff);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
+  border-radius: 12px;
+}
+.pf-toolbar__search { flex: 1 1 360px; min-width: 0; }
+.pf-toolbar__toggle { flex: none; }
+
+.pf-table-block { display: flex; flex-direction: column; gap: 10px; }
+.pf-tr-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* Cellule « Calcul » */
+.pf-expr { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.pf-expr__line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; line-height: 1.6; }
+.pf-expr__note { font-size: 12px; color: var(--color-on-surface-variant); }
+.pf-op { color: var(--color-on-surface-variant); font-weight: 700; }
+.pf-ref { font-weight: 600; color: var(--color-on-surface); }
+.pf-ref--var { color: var(--color-tertiary); }
+
+/* Variable cliquable : lien discret (souligné pointillé), pas de pastille encadrée. */
+.pf-var {
+  background: none; border: 0; padding: 0; font: inherit; font-size: 13px; cursor: pointer;
+  color: var(--color-tertiary); text-decoration: underline dotted; text-underline-offset: 3px;
+  &:hover { text-decoration-style: solid; }
+  &:focus-visible { outline: 2px solid var(--color-tertiary); outline-offset: 2px; border-radius: 4px; }
+}
+/* Dans la pop-up : petites pastilles à cliquer pour insérer. */
+.pf-var--small {
+  display: inline-flex; padding: 4px 10px; border-radius: 999px; font-size: 12px; text-decoration: none;
+  background: var(--color-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 60%, transparent);
+  &:hover { border-color: var(--color-tertiary); background: color-mix(in srgb, var(--color-tertiary) 8%, var(--color-surface)); }
+}
+
+/* Pop-up d'édition */
+.pf-editor { display: flex; flex-direction: column; gap: 14px; }
+.pf-editor__field { display: block; }
+.pf-editor__field ::ng-deep textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.pf-editor__reset { display: flex; justify-content: flex-end; margin-top: -8px; }
+.pf-editor__label {
+  display: block; margin-bottom: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-on-surface-variant);
+}
+.pf-editor__preview {
+  padding: 10px 14px; border-radius: 12px; background: var(--color-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 50%, transparent);
+}
+.pf-editor__chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; }
+
 /* Bulle au survol / focus : description + code technique */
 .pf-hint { position: relative; }
 .pf-hint[data-hint]:hover::after, .pf-hint[data-hint]:focus-visible::after {
   content: attr(data-hint); position: absolute; left: 0; top: calc(100% + 6px); z-index: 20;
-  width: max-content; max-width: 340px; white-space: normal; text-align: left;
+  width: max-content; max-width: 340px; white-space: normal; text-align: left; text-transform: none;
   background: #1f2a33; color: #fff; font: 400 12px/1.45 inherit; padding: 8px 10px; border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none;
 }
-.pf-table th .pf-hint[data-hint]:hover::after { top: auto; bottom: calc(100% + 6px); }
-.pf-tr { margin-top: 1.5rem; }

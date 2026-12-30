@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { rememberPageState } from '../../core/page-state';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent,
@@ -47,7 +48,6 @@ const GUIDE_STEPS: GuideStep[] = [
   guideStep('PAYSLIPS', 'WELCOME', 'folder_shared', 'ps-list-header'),
   guideStep('PAYSLIPS', 'NEW',     'add',           'ps-list-new'),
   guideStep('PAYSLIPS', 'KPIS',    'monitoring',    'ps-list-kpis'),
-  guideStep('PAYSLIPS', 'NOTE',    'info',          'ps-list-note'),
   guideStep('PAYSLIPS', 'TOOLBAR', 'filter_list',   'ps-list-toolbar'),
   guideStep('PAYSLIPS', 'RESULTS', 'table_rows',    'ps-list-results'),
 ];
@@ -69,7 +69,7 @@ type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED' | 'ALL';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    TranslatePipe,
+    NgTemplateOutlet, TranslatePipe,
     ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent,
     PageComponent, PageHeaderComponent, SearchToolbarComponent, PageGuideComponent, RowActionsMenuComponent,
   ],
@@ -78,8 +78,9 @@ type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED' | 'ALL';
 })
 export class PayslipListComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
+  /** Liste sans daf-page ni titre (pour l'insérer dans une autre page) ; non utilisé aujourd'hui. */
+  readonly embedded = input(false);
   private readonly router    = inject(Router);
-  private readonly route     = inject(ActivatedRoute);
   private readonly store     = inject(PayslipHistoryStore);
   private readonly paysNames = inject(PaysNamesService);
   private readonly modalService = inject(ModalService);
@@ -475,12 +476,13 @@ export class PayslipListComponent implements OnInit {
   }
 
   // ── Actions ────────────────────────────────────────────────────────────────
+  // Chemins absolus : la liste peut aussi être insérée dans une autre page (`embedded`).
   newBatch(): void {
-    this.router.navigate(['new'], { relativeTo: this.route });
+    this.router.navigate(['/payroll/payslips', 'new']);
   }
 
   open(id: string): void {
-    this.router.navigate([id], { relativeTo: this.route });
+    this.router.navigate(['/payroll/payslips', id]);
   }
 
   // ── Suppression logique (même pop-up que le rapport d'un lot) ──────────────

@@ -43,6 +43,9 @@ import { NotificationService } from '../../core/notification.service';
 import { readBlobError, saveBlob } from '../../shared/blob-download';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
+import { SimulationHistoryTabsComponent } from '../../shared/simulation-history/simulation-history-tabs.component';
+import { NewSimulationChooserService } from '../../shared/simulation-history/new-simulation-chooser.service';
+import { NewSimulationHostComponent } from '../../shared/simulation-history/new-simulation-host.component';
 import { PAYROLL_SIMULATOR_PERMISSIONS } from '../../core/payroll-nav';
 import { SimulatorListStateService } from './simulator-list-state.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
@@ -81,9 +84,10 @@ const GUIDE_STEPS: GuideStep[] = [
     TranslatePipe,
     ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, FieldMessageComponent, MetricCardComponent,
     PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent, SkeletonComponent,
-    PageGuideComponent, RowActionsMenuComponent,
+    PageGuideComponent, RowActionsMenuComponent, SimulationHistoryTabsComponent, NewSimulationHostComponent,
   ],
   templateUrl: './simulator-list.component.html',
+  providers: [NewSimulationChooserService],
 })
 export class SimulatorListComponent implements OnInit {
   private readonly api        = inject(PayrollApiService);
@@ -110,6 +114,7 @@ export class SimulatorListComponent implements OnInit {
     this.translate.currentLang() === 'en' ? 'en-US' : 'fr-FR');
 
   readonly canCreate = computed(() => this.perms.hasAny(PAYROLL_SIMULATOR_PERMISSIONS));
+  private readonly chooser = inject(NewSimulationChooserService);
 
   readonly guideSteps = GUIDE_STEPS;
 
@@ -686,8 +691,9 @@ export class SimulatorListComponent implements OnInit {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
+  /** « Nouvelle simulation » : pop-up Individuelle / Cohorte, puis le formulaire choisi. */
   newSimulation(): void {
-    this.router.navigate(['new'], { relativeTo: this.route });
+    this.chooser.open();
   }
 
   open(id: number): void {

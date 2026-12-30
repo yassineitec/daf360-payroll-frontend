@@ -15,7 +15,7 @@ export interface PayrollNavDef {
   /**
    * Nom complet, pour les endroits où l'entrée s'affiche HORS de son groupe (cartes de
    * l'accueil). Utile quand `labelKey` est raccourci parce que le groupe le complète dans le
-   * menu (« Simulation de rémunération › Individuelle »). Omis ⇒ `labelKey`.
+   * menu (« Simulation de paie › Individuelle »). Omis ⇒ `labelKey`.
    */
   fullLabelKey?: string;
   icon:  string;
@@ -192,9 +192,11 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
   //    Groups first and last for the occasional screens, the monthly ones one click away
   //    in the middle. Keep the leaves in sync with app.routes.ts ──────────────────────
   /**
-   * Expandable group — every simulation: one employee (manual), a group (cohort), and the
-   * saved candidate simulations. The last one lived under a "Historique" group next to the
-   * payroll results until 2026-09-28; it is simulated pay, not real payroll, so it sits here.
+   * Groupe « Simulation de paie ». Depuis le 2026-12-28 (à la demande de l'utilisateur) il
+   * n'a qu'une entrée visible, « Historique » (`/payroll/simulations`, qui redirige vers le
+   * premier onglet permis) : en haut de page, les onglets Individuelle | Cohorte | Offres
+   * (`shared/simulation-history`), et « Nouvelle simulation » demande le type. Les trois
+   * pages restent des modules — masqués du menu, ils allument « Historique ».
    */
   {
     id:          'simulation',
@@ -203,12 +205,23 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
     permissions: [],
     children: [
       {
+        id:          'simulation-history',
+        labelKey:    'PAYROLL.layout.NAV.SIMULATION_HISTORY',
+        icon:        'history',
+        route:       'simulations',
+        // Union des onglets (`SIMULATION_HISTORY_TABS`), écrite ici pour ne pas créer
+        // d'import circulaire avec shared/simulation-history.
+        permissions: ['PAYROLL_RUN_SIMULATION', 'PAYROLL_VIEW_RESULTS'],
+      },
+      {
         id:          'simulator',
         labelKey:    'PAYROLL.layout.NAV.SIMULATOR',
         fullLabelKey: 'PAYROLL.layout.NAV.SIMULATOR_FULL',
         icon:        'calculate',
         route:       'simulator',
         permissions: PAYROLL_SIMULATOR_PERMISSIONS,
+        hiddenInSidebar: true,
+        highlightRoute: 'simulations',
       },
       {
         id:          'cohort',
@@ -217,14 +230,18 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
         icon:        'groups',
         route:       'cohort',
         permissions: ['PAYROLL_RUN_SIMULATION'],
+        hiddenInSidebar: true,
+        highlightRoute: 'simulations',
       },
       {
         id:          'candidate-simulation',
         labelKey:    'PAYROLL.layout.NAV.CANDIDATE_SIMULATION',
         fullLabelKey: 'PAYROLL.layout.NAV.CANDIDATE_SIMULATION_FULL',
-        icon:        'history',
+        icon:        'handshake',
         route:       'candidate-simulation',
         permissions: ['PAYROLL_VIEW_RESULTS'],
+        hiddenInSidebar: true,
+        highlightRoute: 'simulations',
       },
     ],
   },
@@ -240,6 +257,7 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
     icon:        'payments',
     permissions: [],
     children: [
+      // « Fiches de paie » et « Clôture de paie » : deux entrées, deux pages séparées.
       {
         id:          'payslips',
         labelKey:    'PAYROLL.layout.NAV.PAYSLIPS',
@@ -254,27 +272,25 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
         route:       'salary-advances',
         permissions: PAYROLL_SALARY_ADVANCES_PERMISSIONS,
       },
+      // « Rémunérations » (2026-12-28) : remplace « Charge salariale » et « Gestion des
+      // rémunérations » — mêmes codes (l'un ou l'autre).
       {
-        id:          'engine-results',
-        labelKey:    'PAYROLL.layout.NAV.ENGINE_RESULTS',
-        icon:        'history',
-        route:       'engine-results',
-        permissions: ['PAYROLL_VIEW_RESULTS'],
-      },
-      {
-        id:          'period-closure',
-        labelKey:    'PAYROLL.layout.NAV.PERIOD_CLOSURE',
-        icon:        'event_available',
-        route:       'period-closure',
-        permissions: PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS,
-      },
-      {
-        id:          'employee-config',
-        labelKey:    'PAYROLL.layout.NAV.EMPLOYEE_CONFIG',
+        id:          'remunerations',
+        labelKey:    'PAYROLL.layout.NAV.REMUNERATIONS',
         icon:        'manage_accounts',
-        route:       'employee-config',
-        permissions: PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS,
+        route:       'remunerations',
+        permissions: ['PAYROLL_VIEW_RESULTS', ...PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS],
       },
+      // « Clôture de paie » masquée du menu pour le moment (2026-12-29, à la demande de
+      // l'utilisateur). La route `period-closure` reste dans app.routes.ts : la page s'ouvre
+      // encore par son URL. Pour la remettre, décommenter ce bloc.
+      // {
+      //   id:          'period-closure',
+      //   labelKey:    'PAYROLL.layout.NAV.PERIOD_CLOSURE',
+      //   icon:        'event_available',
+      //   route:       'period-closure',
+      //   permissions: PAYROLL_PERIOD_CLOSURE_VIEW_PERMISSIONS,
+      // },
     ],
   },
   // « Budget prévisionnel » masqué du menu pour le moment (2026-11-26, à la demande de

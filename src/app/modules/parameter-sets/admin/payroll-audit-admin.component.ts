@@ -305,7 +305,7 @@ export class PayrollAuditAdminComponent implements OnInit {
     if (!id) return;
     const current = ++this.seq;
     this.loading.set(true);
-    this.api.getAudit(id).subscribe({
+    this.api.getFullAudit(id).subscribe({
       next: list => { if (current === this.seq) { this.entries.set(list); this.loading.set(false); } },
       error: () => { if (current === this.seq) { this.failed.set(true); this.loading.set(false); } },
     });
