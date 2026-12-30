@@ -49,6 +49,88 @@
   (action)="toolbarAction.emit($event)">
 </daf-search-toolbar>
 
+@if (payslipLayout()) {
+  <!-- ── Fiche de paie : un seul document, colonnes Gains / Retenues / Part patronale ── -->
+  @let s = slip();
+  <article class="slip">
+    <header class="slip__head">
+      <div>
+        <p class="slip__doc">{{ 'PAYROLL.ENGINE_RUN.SLIP.TITLE' | translate }}</p>
+        @if (periodLabel()) { <p class="slip__period">{{ periodLabel() }}</p> }
+      </div>
+      <div class="slip__who">
+        @if (employeeName()) { <p class="slip__name">{{ employeeName() }}</p> }
+        @if (currency()) { <p class="slip__cur">{{ 'PAYROLL.ENGINE_RUN.SLIP.CURRENCY' | translate: { currency: currency() } }}</p> }
+      </div>
+    </header>
+
+    <div class="slip__scroll">
+      <table class="slip__table">
+        <thead>
+          <tr>
+            <th class="l">{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_LABEL' | translate }}</th>
+            <th>{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_BASE' | translate }}</th>
+            <th>{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_RATE' | translate }}</th>
+            <th>{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_GAIN' | translate }}</th>
+            <th>{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_DEBIT' | translate }}</th>
+            <th class="er">{{ 'PAYROLL.ENGINE_RUN.SLIP.COL_EMPLOYER' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (s.empty) {
+            <tr><td colspan="6" class="slip__empty">{{ 'PAYROLL.ENGINE_RUN.EMPTY_RUBRIQUES' | translate }}</td></tr>
+          }
+          @for (g of [
+            { key: 'GROUP_GAINS', rows: s.gains },
+            { key: 'GROUP_CONTRIB', rows: s.contributions },
+            { key: 'GROUP_TAX', rows: s.taxes }
+          ]; track g.key) {
+            @if (g.rows.length) {
+              <tr class="slip__group"><td colspan="6">{{ 'PAYROLL.ENGINE_RUN.SLIP.' + g.key | translate }}</td></tr>
+              @for (l of g.rows; track l.code) {
+                <tr>
+                  <td class="l">{{ l.label }}</td>
+                  <td>{{ l.base }}</td>
+                  <td>{{ l.rate }}</td>
+                  <td class="gain">{{ l.gain }}</td>
+                  <td class="debit">{{ l.debit }}</td>
+                  <td class="er">{{ l.employer }}</td>
+                </tr>
+              }
+              @if (g.key === 'GROUP_GAINS') {
+                <tr class="slip__sub">
+                  <td class="l" colspan="3">{{ 'PAYROLL.ENGINE_RUN.TOTAL_GROSS' | translate }}</td>
+                  <td class="gain">{{ s.gross }}</td><td></td><td class="er"></td>
+                </tr>
+              }
+            }
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="l" colspan="3">{{ 'PAYROLL.ENGINE_RUN.SLIP.TOTALS' | translate }}</td>
+            <td class="gain">{{ s.gross }}</td>
+            <td class="debit">{{ s.debit }}</td>
+            <td class="er">{{ s.employer }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="slip__net">
+      <span>{{ 'PAYROLL.ENGINE_RUN.KPI_NET_PAY' | translate }}</span>
+      <strong>{{ s.net }}</strong>
+    </div>
+
+    @if (s.info.length) {
+      <ul class="slip__info">
+        @for (l of s.info; track l.code) {
+          <li><span>{{ l.label }}</span><span>{{ l.base }}</span></li>
+        }
+      </ul>
+    }
+  </article>
+} @else {
 <section class="bulletin">
   <daf-section-title [title]="'PAYROLL.ENGINE_RUN.SECTION_GAINS' | translate" />
   <daf-data-table [columns]="columns()" [rows]="gainRows()" [config]="tableConfig()" />
@@ -71,6 +153,7 @@
   <span>{{ 'PAYROLL.ENGINE_RUN.KPI_NET_PAY' | translate }}</span>
   <span class="bulletin__amount">{{ money(totals().net) }}</span>
 </div>
+}
 }
 
 <!-- ── Coût pour l'entreprise : ce que l'employeur paie EN PLUS du brut (cotisations

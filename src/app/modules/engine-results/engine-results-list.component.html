@@ -173,6 +173,19 @@
         <strong>{{ 'PAYROLL.ENGINE_RESULTS.CALC_NOTE_TITLE' | translate }}</strong>
         <p>{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
       </div>
+
+      <!-- Nombre de collaborateurs à calculer : sous la note, plus dans le résumé du lot
+           (2026-12-30, à la demande de l'utilisateur). -->
+      @if (batchPaysId() && !batchPrepLoading() && !batchPsMissing()) {
+        <div class="batch-count" aria-live="polite">
+          <span class="batch-count__icon"><span class="material-symbols-outlined">groups</span></span>
+          <div class="batch-count__text">
+            <p class="batch-count__label">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_HERO' | translate }}</p>
+            <p class="batch-count__unit">{{ batchPeriodText() }}</p>
+          </div>
+          <p class="batch-count__value">{{ batchPlan().targets.length }}</p>
+        </div>
+      }
     </section>
 
     <!-- ══ Résumé du lot ══ -->
@@ -193,11 +206,6 @@
           <div class="calc-msg is-error"><span class="material-symbols-outlined">error</span>{{ 'PAYROLL.ENGINE_RUN.CONTRACT_NO_PS' | translate }}</div>
         } @else {
           @let plan = batchPlan();
-          <div class="calc-hero">
-            <p class="calc-hero__label">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_HERO' | translate }}</p>
-            <p class="calc-hero__value">{{ plan.targets.length }}</p>
-            <p class="calc-hero__unit">{{ batchPeriodText() }}</p>
-          </div>
 
           <div class="calc-lines">
             <div class="calc-line is-strong"><span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_L_STAFF' | translate }}</span><b>{{ plan.staff }}</b></div>

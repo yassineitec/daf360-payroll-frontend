@@ -326,7 +326,7 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
     const benefits = this.currentSet()?.benefits ?? [];
     return [
       {
-        name: 'method', label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_METHOD'), type: 'select', placeholder: all,
+        name: 'method', label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_METHOD'), type: 'multiselect', placeholder: all,
         options: distinctSorted(benefits.map(b => b.valuationMethod)).map(m => ({ value: m, label: this.methodLabel(m) })),
       },
       { name: 'taxable', label: this.t('PAYROLL.ADMIN_HOME.BENEFITS.COL_TAXABLE'), type: 'select', placeholder: all, options: this.yesNoOptions() },
@@ -342,7 +342,7 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
     align: 'right',
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
-      method:  seedSelect(this.filters(), 'method'),
+      method:  many(this.filters()['method']),
       taxable: seedSelect(this.filters(), 'taxable'),
     },
   }));
@@ -371,7 +371,7 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
 
   readonly rows = computed<TableRow[]>(() => {
     const q = this.search().trim().toLowerCase();
-    const method = pickValue(this.filters(), 'method');
+    const methods = many(this.filters()['method']);
     const taxable = pickValue(this.filters(), 'taxable');
     const lang = this.translate.getCurrentLang();
     // `_index` = position dans la liste complète du jeu (et non dans la liste filtrée) :
@@ -379,7 +379,7 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
     return (this.currentSet()?.benefits ?? [])
       .map((b, index) => ({ b, index }))
       .filter(({ b }) => (!q || `${b.benefitCode} ${b.benefitLabelFr} ${b.benefitLabelEn ?? ''}`.toLowerCase().includes(q))
-        && (!method || b.valuationMethod === method)
+        && (methods.length === 0 || methods.includes(b.valuationMethod))
         && (!taxable || b.isTaxable === (taxable === 'yes')))
       .map(({ b, index }) => ({
         id: b.id ?? `new-${index}`,
@@ -539,6 +539,12 @@ export class BenefitsCatalogueAdminComponent implements OnInit {
 function seedSelect(applied: FilterResult, name: string): string[] {
   const v = pickValue(applied, name);
   return v ? [v] : [];
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function blankBenefit(): BenefitCatalogueDto {

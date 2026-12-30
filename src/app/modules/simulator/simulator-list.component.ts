@@ -52,6 +52,10 @@ import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
+
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (key: string, icon: string, target?: string): GuideStep => ({
   icon, titleKey: `GUIDE.SIMULATOR.${key}_TITLE`, textKey: `GUIDE.SIMULATOR.${key}_TEXT`, target,
@@ -156,7 +160,8 @@ export class SimulatorListComponent implements OnInit {
       this.load();
     });
   });
-  readonly contractFilter = signal<string | null>(null);
+  /** Contrats cochés (multi-sélection, filtrés côté serveur) ; vide = tous. */
+  readonly contractFilter = signal<string[]>([]);
   readonly subjectFilter  = signal<string | null>(null);
   readonly modeFilter     = signal<string | null>(null);
   /** Seulement les résultats estimés (convergence partielle) — filtre et carte « À vérifier ». */
@@ -205,7 +210,7 @@ export class SimulatorListComponent implements OnInit {
     const s = this.listState.restore();
     if (s) {
       this.searchText.set(s.searchText);
-      this.contractFilter.set(s.contractFilter);
+      this.contractFilter.set(many(s.contractFilter));
       this.subjectFilter.set(s.subjectFilter);
       this.modeFilter.set(s.modeFilter);
       this.partialOnly.set(s.partialOnly ?? false);
@@ -311,7 +316,7 @@ export class SimulatorListComponent implements OnInit {
     {
       name: 'contract',
       label: this.t('PAYROLL.SIMULATOR.LIST.FILTER.CONTRACT'),
-      type: 'select',
+      type: 'multiselect',
       placeholder: this.t('PAYROLL.SIMULATOR.LIST.FILTER.ALL'),
       options: this.contractTypes().map(c => ({ value: c.code, label: c.code })),
     },
@@ -353,7 +358,7 @@ export class SimulatorListComponent implements OnInit {
     resetLabel:   this.t('PAYROLL.SIMULATOR.LIST.FILTER.RESET'),
     triggerLabel: this.t('PAYROLL.SIMULATOR.LIST.FILTER.TRIGGER'),
     initialValues: {
-      contract: this.contractFilter() ? [this.contractFilter()!] : [],
+      contract: this.contractFilter(),
       subject:  this.subjectFilter() ? [this.subjectFilter()!] : [],
       mode:     this.modeFilter() ? [this.modeFilter()!] : [],
       convergence: this.partialOnly() ? ['PARTIAL'] : [],
@@ -361,7 +366,7 @@ export class SimulatorListComponent implements OnInit {
   }));
 
   applyFilters(result: FilterResult): void {
-    this.contractFilter.set((result['contract'] as string | null) || null);
+    this.contractFilter.set(many(result['contract']));
     this.subjectFilter.set((result['subject'] as string | null) || null);
     this.modeFilter.set((result['mode'] as string | null) || null);
     this.partialOnly.set(result['convergence'] === 'PARTIAL');

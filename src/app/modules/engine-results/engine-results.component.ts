@@ -706,8 +706,13 @@ export class EngineResultsComponent {
 
   /** Ligne du tableau, carte ou icône 👁 → bulletin affiché à la place de la liste. */
   openDetail(id: number): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { result: id }, queryParamsHandling: 'merge' }).then(() => setTimeout(() =>
-      (this.detailEl()?.nativeElement as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+    this.router.navigate([], { relativeTo: this.route, queryParams: { result: id }, queryParamsHandling: 'merge' }).then(() => {
+      // Onglet « Paie calculée » : le bulletin est dans une pop-up — le faire défiler
+      // poussait l'en-tête de la pop-up (titre, agrandir, ✕) hors de vue.
+      if (this.embedded()) return;
+      setTimeout(() =>
+        (this.detailEl()?.nativeElement as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    });
   }
 
   closeDetail(): void {

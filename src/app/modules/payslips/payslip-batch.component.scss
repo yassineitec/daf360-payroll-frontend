@@ -158,6 +158,22 @@ $success: var(--color-success, #0f7b5f);
 .processing-modal__message { margin: .25rem 0 0; font-size: .875rem; font-weight: 500; }
 .processing-modal__hint { margin: 0; font-size: .8125rem; color: $muted; }
 
+/* ── Pop-up « Mois déjà distribué » ─────────────────────────────────── */
+.exist-modal { display: flex; flex-direction: column; gap: 1rem; }
+.exist-modal__batch { display: flex; align-items: flex-start; gap: .75rem; padding: .875rem 1rem; border-radius: .75rem;
+                      background: var(--color-surface-container-low, #f2f4f6); }
+.exist-modal__batch-icon { font-size: 22px; color: var(--color-warning, #b45309); flex: 0 0 auto; margin-top: 1px; }
+.exist-modal__batch-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.exist-modal__period { margin: 0; font-size: .9375rem; font-weight: 600; color: var(--color-on-surface, #191c1e); }
+.exist-modal__meta   { margin: 0; font-size: .8125rem; color: var(--color-on-surface-variant, #44474c); }
+.exist-modal__file   { margin: 0; font-size: .75rem; color: var(--color-on-surface-variant, #44474c);
+                       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exist-modal__choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.exist-modal__choices li { display: flex; align-items: flex-start; gap: .5rem; font-size: .8125rem;
+                           color: var(--color-on-surface-variant, #44474c); }
+.exist-modal__choices strong { color: var(--color-on-surface, #191c1e); font-weight: 600; }
+.exist-modal__choices .material-symbols-outlined { font-size: 18px; color: var(--color-primary, #00685f); flex: 0 0 auto; }
+
 /* ── Bandeaux d'information — mêmes valeurs que /payroll/employee-config (la lib n'a pas
    de composant d'alerte). ───────────────────────────────────────────── */
 .notice          { display: flex; align-items: flex-start; gap: .5rem; padding: .75rem 1rem; border-radius: .75rem; font-size: 13px; }

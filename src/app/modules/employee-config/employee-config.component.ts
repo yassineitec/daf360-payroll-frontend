@@ -1026,8 +1026,7 @@ export class EmployeeConfigComponent implements OnInit {
 
   /**
    * Brut estimé de la configuration ENREGISTRÉE (salaire de base + primes et indemnités fixes
-   * du pays), par le même aperçu moteur que la pop-up. Sert à la carte « Salaire brut » tant
-   * qu'aucune paie n'a été calculée. Devise de travail. Recalculé à chaque nouvelle version
+   * du pays), par le même aperçu moteur que la pop-up. Valeur de la carte « Salaire brut ». Devise de travail. Recalculé à chaque nouvelle version
    * enregistrée (chargement, enregistrement, contrat RH).
    */
   readonly savedGrossTotal = signal<number | null>(null);
@@ -1046,28 +1045,32 @@ export class EmployeeConfigComponent implements OnInit {
     });
   });
 
-  /** Carte « Salaire brut » : brut du dernier bulletin calculé, au taux de son mois ; sans
-   *  bulletin, le brut estimé de la configuration enregistrée. */
+  /** Carte « Salaire brut » : brut de la configuration enregistrée (même calcul que la
+   *  pop-up : salaire de base + primes et indemnités fixes du pays). Le brut du dernier
+   *  bulletin calculé est rappelé en sous-titre ; il sert de valeur tant que l'estimation
+   *  n'est pas disponible. */
   private lastGrossTile(): { label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions } {
     const r = this.lastResult();
     const gross = r ? (r.aggregateGross ?? r.strate1) : null;
-    const paysId = r?.paysId ?? this.savedConfig()?.paysId;
+    const paysId = this.savedConfig()?.paysId ?? r?.paysId;
     const cur = EmployeeConfigComponent.realCurrencyFor(paysId, this.paysList().find(p => p.id === paysId)?.devise ?? '');
-    const value = r && gross != null ? this.money(gross, cur, monthKey(r.periodYear, r.periodMonth)) : null;
-    const estimated = !r && this.lastResultLoaded() && this.savedGrossTotal() != null
-      ? this.money(this.savedGrossTotal()!, cur) : null;
+    const resultCur = EmployeeConfigComponent.realCurrencyFor(r?.paysId ?? paysId, this.paysList().find(p => p.id === (r?.paysId ?? paysId))?.devise ?? '');
+    const payslip = r && gross != null ? this.money(gross, resultCur, monthKey(r.periodYear, r.periodMonth)) : null;
+    const estimated = this.savedGrossTotal() != null ? this.money(this.savedGrossTotal()!, cur) : null;
+    const month = r ? `${this.monthLabel(r.periodMonth)} ${r.periodYear}` : '';
     return {
       label: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS'),
-      value: value ?? estimated ?? '—',
-      delta: r && value
-        ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_SUB', { month: `${this.monthLabel(r.periodMonth)} ${r.periodYear}` }), direction: 'neutral' }
+      value: estimated ?? payslip ?? '—',
+      delta: estimated && payslip
+        ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_PAYSLIP', { month, amount: payslip }), direction: 'neutral' }
         : estimated
           ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_ESTIMATED'), direction: 'neutral' }
-          // Réponse reçue, aucun bulletin ni estimation : on dit pourquoi la carte est vide
-          // (pas pendant le chargement, ni si le service n'a pas répondu).
-          : !r && this.lastResultLoaded()
-            ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_NONE'), direction: 'neutral' }
-            : null,
+          : payslip
+            ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_SUB', { month }), direction: 'neutral' }
+            // Réponse reçue, aucun bulletin ni estimation : on dit pourquoi la carte est vide.
+            : !r && this.lastResultLoaded()
+              ? { value: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_NONE'), direction: 'neutral' }
+              : null,
       options: { icon: 'receipt_long', help: this.t('PAYROLL.EMPLOYEE_CONFIG.KPI_LAST_GROSS_HELP') },
     };
   }

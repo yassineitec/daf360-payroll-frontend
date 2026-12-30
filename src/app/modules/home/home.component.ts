@@ -18,8 +18,8 @@ const step = (key: string, icon: string, target?: string, selector?: string): Gu
 const GUIDE_STEPS: GuideStep[] = [
   step('WELCOME',    'waving_hand'),
   step('MODULES',    'apps',      'home-modules'),
-  step('SIMULATION', 'calculate', 'home-card-simulator'),
-  step('RUN',        'payments',  'home-card-engine-results'),
+  step('SIMULATION', 'calculate', 'home-card-simulation-history'),
+  step('RUN',        'payments',  'home-card-payslips'),
   step('SETTINGS',   'settings',  'home-card-admin'),
   step('CURRENCY',   'currency_exchange', 'currency-switch'),
   step('CHAT',       'chat',      'help-chat'),
@@ -46,6 +46,7 @@ const TONE_ICON: Record<Tone, { iconColor: string; iconBg: string }> = {
 
 /** Card tone per nav id — an id missing here falls back to `primary`. */
 const MODULE_TONE: Record<string, Tone> = {
+  'simulation-history':   'primary',
   'simulator':            'primary',
   'payslips':             'teal',
   'salary-advances':      'secondary',
@@ -65,6 +66,7 @@ const MODULE_TONE: Record<string, Tone> = {
  * per screen. Cards come from `PAYROLL_NAV_DEFS`, the same list as the sidebar, filtered on
  * the same permission codes, so the page never offers a card the route guard would bounce.
  * Groups ("Simulation", "Administration") are flattened: the home lists screens, not menu folders.
+ * Only the entries the sidebar shows get a card (`hiddenInSidebar` ones are left out).
  */
 @Component({
   selector: 'app-payroll-home',
@@ -91,8 +93,10 @@ export class HomeComponent {
 
     return PAYROLL_NAV_DEFS
       .flatMap(def => def.children ?? [def])
-      // « Historique » (simulations) n'a pas de page à lui : ses trois onglets ont leur carte.
-      .filter(def => !!def.route && def.id !== 'accueil' && def.id !== 'simulation-history')
+      // Mêmes entrées que la barre latérale (2026-12-30, à la demande de l'utilisateur) : les
+      // écrans masqués du menu (simulateur, cohorte, offres) n'ont plus de carte, « Historique »
+      // en a une à leur place.
+      .filter(def => !!def.route && def.id !== 'accueil' && !def.hiddenInSidebar)
       .filter(def =>
         !def.permissions.length ||
         def.permissions.some(code => this.userStore.hasPermission(code)),

@@ -601,7 +601,7 @@ export class EngineRubriquesAdminComponent implements OnInit {
     const all = this.t('PAYROLL.ADMIN_HOME.FILTER_ALL');
     const list = this.rubriques();
     const select = (name: string, labelKey: string, values: (string | number)[], label = (v: string) => v): FilterField => ({
-      name, label: this.t(labelKey), type: 'select', placeholder: all,
+      name, label: this.t(labelKey), type: 'multiselect', placeholder: all,
       options: distinctSorted(values).map(v => ({ value: String(v), label: label(String(v)) })),
     });
     return [
@@ -623,9 +623,9 @@ export class EngineRubriquesAdminComponent implements OnInit {
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
       state:   seedSelect(this.filters(), 'state'),
-      strate:  seedSelect(this.filters(), 'strate'),
-      nature:  seedSelect(this.filters(), 'nature'),
-      mode:    seedSelect(this.filters(), 'mode'),
+      strate:  many(this.filters()['strate']),
+      nature:  many(this.filters()['nature']),
+      mode:    many(this.filters()['mode']),
       prorata: this.filters()['prorata'] === true,
     },
   }));
@@ -680,15 +680,15 @@ export class EngineRubriquesAdminComponent implements OnInit {
     const q = this.search().trim().toLowerCase();
     const f = this.filters();
     const state = pickValue(f, 'state');
-    const strate = pickValue(f, 'strate');
-    const nature = pickValue(f, 'nature');
-    const mode = pickValue(f, 'mode');
+    const strates = many(f['strate']);
+    const natures = many(f['nature']);
+    const modes = many(f['mode']);
     const prorataOnly = f['prorata'] === true;
     return this.rubriques()
       .filter(r => (!state || r.active === (state === 'active'))
-        && (!strate || String(r.strate) === strate)
-        && (!nature || r.nature === nature)
-        && (!mode || r.modeCalcul === mode)
+        && (strates.length === 0 || strates.includes(String(r.strate)))
+        && (natures.length === 0 || natures.includes(r.nature))
+        && (modes.length === 0 || modes.includes(r.modeCalcul))
         && (!prorataOnly || r.prorataApplicable))
       .map(r => ({
         id: r.id,
@@ -841,6 +841,12 @@ export class EngineRubriquesAdminComponent implements OnInit {
 function seedSelect(applied: FilterResult, name: string): string[] {
   const v = pickValue(applied, name);
   return v ? [v] : [];
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 /** JSON des paramètres d'une version (objet clé → valeur) ; illisible = vide. */

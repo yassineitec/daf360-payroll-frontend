@@ -8,9 +8,9 @@ export interface CandidateSimulationListState {
   /** Drapeaux au moment de l'ouverture d'une fiche — plus restauré (ils viennent de la barre). */
   paysId:         number | string | null;
   searchText:     string;
-  statusFilter:   string;
-  positionFilter: string | null;
-  locationFilter: string | null;
+  statusFilter:   string | string[];
+  positionFilter: string | string[] | null;
+  locationFilter: string | string[] | null;
   submittedFilter: Date[] | null;
   sort:           TableSort | null;
   page:           number;

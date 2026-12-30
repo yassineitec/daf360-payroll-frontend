@@ -378,6 +378,33 @@
   </div>
 </ng-template>
 
+<!-- Pop-up « Mois déjà distribué » : le lot existant en un coup d'œil, puis les deux choix
+     (boutons Compléter / Remplacer en pied de pop-up). -->
+<ng-template #existingTpl>
+  @if (existingInfo(); as e) {
+    <div class="exist-modal">
+      <div class="exist-modal__batch">
+        <span class="material-symbols-outlined exist-modal__batch-icon">inventory_2</span>
+        <div class="exist-modal__batch-text">
+          <p class="exist-modal__period">{{ e.period }}</p>
+          <p class="exist-modal__meta">{{ 'PAYROLL.PAYSLIPS.CONFIRM.EXISTING_META' | translate: { date: e.date, count: e.count } }}</p>
+          <p class="exist-modal__file" [title]="e.file">{{ e.file }}</p>
+        </div>
+      </div>
+      <ul class="exist-modal__choices">
+        <li>
+          <span class="material-symbols-outlined">playlist_add</span>
+          <span><strong>{{ 'PAYROLL.PAYSLIPS.CONFIRM.APPEND' | translate }}</strong> — {{ 'PAYROLL.PAYSLIPS.CONFIRM.APPEND_HINT' | translate }}</span>
+        </li>
+        <li>
+          <span class="material-symbols-outlined">swap_horiz</span>
+          <span><strong>{{ 'PAYROLL.PAYSLIPS.CONFIRM.CHANGE' | translate }}</strong> — {{ 'PAYROLL.PAYSLIPS.CONFIRM.CHANGE_HINT' | translate }}</span>
+        </li>
+      </ul>
+    </div>
+  }
+</ng-template>
+
 <!-- ══ Panneau « Activité » du lot : traitement et exports ══ -->
 <daf-drawer appBodyPortal [(open)]="activityLogOpen" [config]="activityLogConfig()">
   @if (activityLogOpen()) {

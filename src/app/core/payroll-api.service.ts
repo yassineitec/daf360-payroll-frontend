@@ -244,7 +244,8 @@ export interface SimulationListQuery {
   paysId: number;
   page: number;
   size: number;
-  contractType?: string | null;
+  /** Un ou plusieurs contrats (multi-sélection) — paramètre `contractType` répété. */
+  contractType?: string | string[] | null;
   mode?: string | null;
   /** `CANDIDATE` | `EMPLOYEE` */
   subject?: string | null;
@@ -999,7 +1000,9 @@ export class PayrollApiService {
       .set('paysId', opts.paysId)
       .set('page', opts.page)
       .set('size', opts.size);
-    if (opts.contractType) params = params.set('contractType', opts.contractType);
+    for (const c of Array.isArray(opts.contractType) ? opts.contractType : opts.contractType ? [opts.contractType] : []) {
+      if (c) params = params.append('contractType', c);
+    }
     if (opts.mode)         params = params.set('mode', opts.mode);
     if (opts.subject)      params = params.set('subject', opts.subject);
     if (opts.search?.trim()) params = params.set('search', opts.search.trim());

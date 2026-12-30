@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
 import { fetchAllPages } from '../fetch-all-pages.util';
+import { dayRange, distinctSorted, inDayRange, rangeSeed } from '../filter-utils';
 import {
   ButtonComponent,
   EntityCardComponent,
@@ -37,12 +38,22 @@ import { NewSimulationHostComponent } from './new-simulation-host.component';
 
 type Kind = 'individual' | 'cohort' | 'offers';
 
+/** Filtres en multi-sélection calculés sur les cartes chargées (en plus du type et de la période). */
+const FACETS = ['poste', 'contract', 'grade', 'discipline', 'mode', 'status', 'author'] as const;
+type Facet = typeof FACETS[number];
+
+function many(v: unknown): string[] {
+  return (Array.isArray(v) ? v : v == null ? [] : [v]).map(x => String(x ?? '').trim()).filter(Boolean);
+}
+
 interface HistoryCard {
   key: string;
   kind: Kind;
   /** Date de tri (ISO) : la plus récente en tête, tous types confondus. */
   at: string;
   search: string;
+  /** Valeurs filtrables de la carte (absentes pour un type qui n'a pas ce champ). */
+  facets: Partial<Record<Facet, string>>;
   options: EntityCardOptions;
   open: () => void;
 }
@@ -156,7 +167,12 @@ export class SimulationHistoryPageComponent {
 
   // ── Recherche, filtre, pages ──────────────────────────────────────────────
   readonly searchText = signal('');
-  readonly kindFilter = signal<Kind | null>(null);
+  /** Types cochés (multi-sélection) ; vide = tous. */
+  readonly kindFilter = signal<Kind[]>([]);
+  /** Période (date de la simulation / de la dernière offre), bornes incluses. */
+  readonly periodFilter = signal<Date[] | null>(null);
+  /** Valeurs cochées par filtre ; un filtre posé écarte les cartes qui n'ont pas ce champ. */
+  readonly facetFilter = signal<Partial<Record<Facet, string[]>>>({});
   readonly page       = signal(0);
   readonly pageSize   = signal(12);
 
@@ -230,7 +246,12 @@ export class SimulationHistoryPageComponent {
   readonly filtered = computed(() => {
     const q = this.searchText().trim().toLowerCase();
     const kind = this.kindFilter();
-    return this.allCards().filter(c => (!kind || c.kind === kind) && (!q || c.search.includes(q)));
+    const period = dayRange(this.periodFilter());
+    const facets = Object.entries(this.facetFilter()).filter(([, v]) => v?.length) as [Facet, string[]][];
+    return this.allCards().filter(c => (kind.length === 0 || kind.includes(c.kind))
+      && (!q || c.search.includes(q))
+      && inDayRange(c.at, period)
+      && facets.every(([k, vals]) => c.facets[k] != null && vals.includes(c.facets[k]!)));
   });
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.pageSize())));
   readonly pageCards = computed(() => {
@@ -238,27 +259,52 @@ export class SimulationHistoryPageComponent {
     return this.filtered().slice(start, start + this.pageSize());
   });
 
+  /** Options d'un filtre : valeurs présentes sur les cartes (libellé = valeur, sauf mode/statut). */
+  private facetOptions(k: Facet): { value: string; label: string }[] {
+    return distinctSorted(this.allCards().map(c => c.facets[k])).map(v => ({ value: v, label: this.facetLabel(k, v) }));
+  }
+  private facetLabel(k: Facet, v: string): string {
+    if (k === 'mode')   return this.t(`PAYROLL.SIMULATOR.MODE.${v}`);
+    if (k === 'status') return this.t(`PAYROLL.CANDIDATE_SIMULATION.STATUS.${v}`);
+    return v;
+  }
+
   readonly filterFields = computed((): FilterField[] => [{
-    name: 'kind', label: this.t('PAYROLL.SIM_HISTORY.FILTER_KIND'), type: 'select',
+    name: 'kind', label: this.t('PAYROLL.SIM_HISTORY.FILTER_KIND'), type: 'multiselect',
     placeholder: this.t('PAYROLL.SIMULATOR.LIST.FILTER.ALL'),
     options: [
       ...(this.canIndividual() ? [{ value: 'individual', label: this.t('PAYROLL.SIM_HISTORY.KIND.INDIVIDUAL') }] : []),
       ...(this.canCohort()     ? [{ value: 'cohort',     label: this.t('PAYROLL.SIM_HISTORY.KIND.COHORT') }] : []),
       ...(this.canOffers()     ? [{ value: 'offers',     label: this.t('PAYROLL.SIM_HISTORY.KIND.OFFER') }] : []),
     ],
-  }]);
+  }, {
+    name: 'period', label: this.t('PAYROLL.SIM_HISTORY.FILTER.PERIOD'), type: 'daterange',
+  },
+  ...FACETS.map((k): FilterField => ({
+    name: k, label: this.t(`PAYROLL.SIM_HISTORY.FILTER.${k.toUpperCase()}`), type: 'multiselect',
+    searchable: k !== 'mode' && k !== 'status',
+    placeholder: this.t('PAYROLL.SIMULATOR.LIST.FILTER.ALL'),
+    options: this.facetOptions(k),
+  })).filter(f => (f as { options: unknown[] }).options.length > 0)]);
   readonly filterConfig = computed((): SearchToolbarFilterConfig => ({
     title:        this.t('PAYROLL.SIMULATOR.LIST.FILTER.TITLE'),
     applyLabel:   this.t('PAYROLL.SIMULATOR.LIST.FILTER.APPLY'),
     cancelLabel:  this.t('PAYROLL.SIMULATOR.LIST.FILTER.CANCEL'),
     resetLabel:   this.t('PAYROLL.SIMULATOR.LIST.FILTER.RESET'),
     triggerLabel: this.t('PAYROLL.SIMULATOR.LIST.FILTER.TRIGGER'),
-    initialValues: { kind: this.kindFilter() ? [this.kindFilter()!] : [] },
+    initialValues: {
+      kind: this.kindFilter(),
+      period: this.periodFilter(),
+      ...Object.fromEntries(FACETS.map(k => [k, this.facetFilter()[k] ?? []])),
+    },
   }));
 
   onSearch(v: string): void { this.searchText.set(v ?? ''); this.page.set(0); }
   applyFilters(r: FilterResult): void {
-    this.kindFilter.set(((r['kind'] as string | null) || null) as Kind | null);
+    const v = r['kind'];
+    this.kindFilter.set(many(v) as Kind[]);
+    this.periodFilter.set(rangeSeed(r['period']));
+    this.facetFilter.set(Object.fromEntries(FACETS.map(k => [k, many(r[k])])));
     this.page.set(0);
   }
 
@@ -282,6 +328,8 @@ export class SimulationHistoryPageComponent {
       callback: () => this.exportXlsx(r.id) });
     return {
       key: 'i' + r.id, kind: 'individual', at: r.simulatedAt,
+      facets: { poste: r.poste ?? undefined, contract: r.contractType ?? undefined, grade: r.grade ?? undefined,
+                discipline: r.discipline ?? undefined, mode: r.mode ?? undefined, author: r.simulatedByName ?? undefined },
       search: `${title} ${subtitle}`.toLowerCase(),
       open: () => this.go(['simulator', r.id]),
       options: {
@@ -318,6 +366,7 @@ export class SimulationHistoryPageComponent {
     ].join(' · ');
     return {
       key: 'c' + simId, kind: 'cohort', at: e.createdAt,
+      facets: { contract: e.contractType || undefined, grade: e.grade || undefined, discipline: e.discipline || undefined },
       search: `${e.scopeLabel} ${subtitle}`.toLowerCase(),
       open: () => this.go(['cohort', simId]),
       options: {
@@ -352,6 +401,7 @@ export class SimulationHistoryPageComponent {
       c.appliedPosition, c.candidateLocation, this.dateTime(c.latestSubmittedAt)].filter(Boolean).join(' · ');
     return {
       key: 'o' + c.candidateId, kind: 'offers', at: c.latestSubmittedAt,
+      facets: { poste: c.appliedPosition || undefined, status: c.latestStatus },
       search: `${title} ${subtitle}`.toLowerCase(),
       open: () => this.go(['candidate-simulation', c.candidateId]),
       options: {

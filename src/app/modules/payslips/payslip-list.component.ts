@@ -53,7 +53,15 @@ const GUIDE_STEPS: GuideStep[] = [
 ];
 
 type StatusFilter = 'ALL' | 'SUCCESS' | 'PARTIAL';
-type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED' | 'ALL';
+/** Versions de lot cochées (multi-sélection) ; aucune = lots en cours (défaut). */
+type VersionFilter = 'CURRENT' | 'REPLACED' | 'DELETED';
+const VERSIONS: VersionFilter[] = ['CURRENT', 'REPLACED', 'DELETED'];
+/** Versions cochées ; accepte aussi l'ancienne mémoire scalaire (`'CURRENT'` = défaut, `'ALL'` = toutes). */
+function versionsOf(v: unknown): VersionFilter[] {
+  if (v === 'ALL') return [...VERSIONS];
+  if (v === 'CURRENT' || v == null || v === '') return [];
+  return (Array.isArray(v) ? v : [v]).filter((x): x is VersionFilter => VERSIONS.includes(x as VersionFilter));
+}
 
 /**
  * `/payroll/payslips` — historique des lots de fiches de paie distribués, même squelette
@@ -213,9 +221,9 @@ export class PayslipListComponent implements OnInit {
   readonly periodFilter    = signal<string | null>(null);
   /** Plage « Date de traitement » telle qu'émise par le panneau (`Date[]`). */
   readonly processedFilter = signal<Date[] | null>(null);
-  /** CURRENT (par défaut) = lots en cours ; REPLACED = lots remplacés ; DELETED = lots supprimés
-   *  (les deux restaurables) ; ALL. */
-  readonly versionFilter   = signal<VersionFilter>('CURRENT');
+  /** Multi-sélection : CURRENT = lots en cours ; REPLACED = lots remplacés ; DELETED = lots
+   *  supprimés (les deux restaurables). Rien de coché = lots en cours (défaut). */
+  readonly versionFilter   = signal<VersionFilter[]>([]);
 
   /** Cartes (par défaut, comme le simulateur) ou tableau. */
   readonly viewMode = signal<'list' | 'grid'>('grid');
@@ -226,6 +234,8 @@ export class PayslipListComponent implements OnInit {
     processedFilter: this.processedFilter, viewMode: this.viewMode,
     versionFilter: this.versionFilter,
   });
+  /** Mémoire d'avant la multi-sélection (une seule valeur) : remise en tableau. */
+  private readonly multiFiltersRestored = (this.versionFilter.set(versionsOf(this.versionFilter())), true);
   readonly viewOptions = computed((): ToolbarToggleOption[] => [
     { id: 'grid', icon: 'grid_view',  tooltip: this.t('PAYROLL.SIMULATOR.LIST.VIEW_GRID') },
     { id: 'list', icon: 'table_rows', tooltip: this.t('PAYROLL.SIMULATOR.LIST.VIEW_LIST') },
@@ -258,12 +268,13 @@ export class PayslipListComponent implements OnInit {
     }, {
       name: 'version',
       label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_VERSION'),
-      type: 'select',
+      type: 'multiselect',
+      // Rien de coché = lots en cours seulement (défaut) ; tout coché = tous les lots.
       placeholder: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_CURRENT'),
       options: [
+        { value: 'CURRENT',  label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_CURRENT') },
         { value: 'REPLACED', label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_REPLACED') },
         { value: 'DELETED',  label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_DELETED') },
-        { value: 'ALL',      label: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL_VERSIONS') },
       ],
     }, {
       name: 'processedAt',
@@ -283,7 +294,7 @@ export class PayslipListComponent implements OnInit {
       status:      this.statusFilter() === 'ALL' ? [] : [this.statusFilter()],
       period:      this.periodFilter() ? [this.periodFilter()!] : [],
       processedAt: this.processedFilter(),
-      version:     this.versionFilter() === 'CURRENT' ? [] : [this.versionFilter()],
+      version:     this.versionFilter(),
     },
   }));
 
@@ -291,14 +302,14 @@ export class PayslipListComponent implements OnInit {
     this.statusFilter.set(((result['status'] as string | null) || 'ALL') as StatusFilter);
     this.periodFilter.set(pickValue(result, 'period'));
     this.processedFilter.set(rangeSeed(result['processedAt']));
-    this.versionFilter.set(((result['version'] as string | null) || 'CURRENT') as VersionFilter);
+    this.versionFilter.set(versionsOf(result['version']));
   }
 
   resetFilters(): void {
     this.statusFilter.set('ALL');
     this.periodFilter.set(null);
     this.processedFilter.set(null);
-    this.versionFilter.set('CURRENT');
+    this.versionFilter.set([]);
   }
 
   /** Lots retenus par les filtres et la recherche — même liste pour les cartes et le tableau. */
@@ -307,11 +318,12 @@ export class PayslipListComponent implements OnInit {
     const pays = this.paysFilter();
     const period = this.periodFilter();
     const processed = dayRange(this.processedFilter());
-    const version = this.versionFilter();
+    const version = this.versionFilter().length ? this.versionFilter() : ['CURRENT'];
     return this.history().filter(h => {
-      if (version === 'CURRENT' && !isCurrent(h)) return false;
-      if (version === 'REPLACED' && !isReplaced(h)) return false;
-      if (version === 'DELETED' && !isDeleted(h)) return false;
+      const versionOk = (version.includes('CURRENT') && isCurrent(h))
+        || (version.includes('REPLACED') && isReplaced(h))
+        || (version.includes('DELETED') && isDeleted(h));
+      if (!versionOk) return false;
       const ok = batchCounts(h.result).toFix === 0;
       return (status === 'ALL' || (status === 'SUCCESS') === ok)
         && inHeaderPays(pays, h.paysId)

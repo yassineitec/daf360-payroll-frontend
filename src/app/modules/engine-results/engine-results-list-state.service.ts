@@ -7,9 +7,9 @@ export interface EngineResultsListState {
   searchText:       string;
   /** Plus restauré : le pays vient des drapeaux de la barre. */
   paysFilter?:      number | string | null;
-  statusFilter:     string | null;
-  departmentFilter: string | null;
-  contractFilter:   string | null;
+  statusFilter:     string | string[] | null;
+  departmentFilter: string | string[] | null;
+  contractFilter:   string | string[] | null;
   periodFilter:     Date[] | null;
   employeeFilter:   number[];
   viewMode:        'grid' | 'list';

@@ -85,6 +85,10 @@ import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { flagDataUri } from '../../shared/country-flags';
 import { ConfigHistoryComponent } from '../../shared/history/config-history.component';
 /** Pastille de statut d'un jeu dans le tableau. */
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
+
 const SET_STATUS_VARIANT: Record<string, BadgeVariant> = {
   DRAFT: 'warning', PENDING_FINANCE: 'info', ACTIVE: 'success', ARCHIVED: 'neutral',
 };
@@ -748,10 +752,12 @@ export class ParameterSetsComponent implements OnInit {
   // EST l'éditeur (taux, rubriques...), pas un résumé cliquable vers un autre écran — et
   // un pays n'a jamais qu'une poignée de jeux à la fois.
   readonly searchText = signal('');
-  readonly statusFilter = signal('');
+  /** Multi-sélection ; vide = tous les statuts. */
+  readonly statusFilter = signal<string[]>([]);
   readonly fiscalYearFilter = signal<number | null>(null);
-  /** `HR` = approuvé Directeur Pays, `FINANCE` = approuvé DAF, `NONE` = aucune approbation. */
-  readonly approvalFilter = signal<'' | 'HR' | 'FINANCE' | 'NONE'>('');
+  /** `HR` = approuvé Directeur Pays, `FINANCE` = approuvé DAF, `NONE` = aucune approbation
+   *  — multi-sélection : un jeu passe s'il répond à l'un des choix cochés. */
+  readonly approvalFilter = signal<string[]>([]);
   /** Plage « Créé le » telle qu'émise par le panneau (`Date[]`). */
   readonly createdFilter = signal<Date[] | null>(null);
 
@@ -770,11 +776,11 @@ export class ParameterSetsComponent implements OnInit {
         || String(ps.fiscalYear).includes(query)
         || String(ps.version).includes(query)
         || (this.multiPaysList() && this.paysName(ps.paysId).toLowerCase().includes(query));
-      const matchesStatus = !status || ps.status === status;
-      const matchesApproval = !approval
-        || (approval === 'HR' && ps.approvedByHr != null)
-        || (approval === 'FINANCE' && ps.approvedByFinance != null)
-        || (approval === 'NONE' && ps.approvedByHr == null && ps.approvedByFinance == null);
+      const matchesStatus = status.length === 0 || status.includes(ps.status);
+      const matchesApproval = approval.length === 0
+        || (approval.includes('HR') && ps.approvedByHr != null)
+        || (approval.includes('FINANCE') && ps.approvedByFinance != null)
+        || (approval.includes('NONE') && ps.approvedByHr == null && ps.approvedByFinance == null);
       return matchesQuery && matchesStatus && matchesApproval
         && (fiscalYear == null || ps.fiscalYear === fiscalYear)
         && inDayRange(ps.createdAt, created);
@@ -787,7 +793,7 @@ export class ParameterSetsComponent implements OnInit {
   readonly filterFields = computed<FilterField[]>(() => [{
     name: 'status',
     label: this.t('PAYROLL.PARAMETER_SETS.STATUS_FILTER_LABEL'),
-    type: 'select',
+    type: 'multiselect',
     placeholder: this.t('PAYROLL.PARAMETER_SETS.FILTER_ALL'),
     options: (['DRAFT', 'PENDING_FINANCE', 'ACTIVE', 'ARCHIVED'] as const)
       .map(s => ({ value: s, label: this.t(`PAYROLL.PARAMETER_SETS.STATUS.${s}`) })),
@@ -801,7 +807,7 @@ export class ParameterSetsComponent implements OnInit {
   }, {
     name: 'approval',
     label: this.t('PAYROLL.PARAMETER_SETS.FILTER_APPROVAL'),
-    type: 'select',
+    type: 'multiselect',
     placeholder: this.t('PAYROLL.PARAMETER_SETS.FILTER_ALL'),
     options: (['HR', 'FINANCE', 'NONE'] as const)
       .map(a => ({ value: a, label: this.t(`PAYROLL.PARAMETER_SETS.FILTER_APPROVAL_${a}`) })),
@@ -820,18 +826,18 @@ export class ParameterSetsComponent implements OnInit {
     // `daf-filter` seeds `initialValues` once, in its own internal shape — a `select`
     // field is a `string[]` there (normalizes to a scalar only on `apply`).
     initialValues: {
-      status: this.statusFilter() ? [this.statusFilter()] : [],
+      status:     this.statusFilter(),
       fiscalYear: this.fiscalYearFilter() != null ? [String(this.fiscalYearFilter())] : [],
-      approval:   this.approvalFilter() ? [this.approvalFilter()] : [],
+      approval:   this.approvalFilter(),
       created:    this.createdFilter(),
     },
   }));
 
   applyFilters(result: FilterResult): void {
-    this.statusFilter.set((result['status'] as string | null) ?? '');
+    this.statusFilter.set(many(result['status']));
     const fiscalYear = pickValue(result, 'fiscalYear');
     this.fiscalYearFilter.set(fiscalYear ? Number(fiscalYear) : null);
-    this.approvalFilter.set((pickValue(result, 'approval') ?? '') as '' | 'HR' | 'FINANCE' | 'NONE');
+    this.approvalFilter.set(many(result['approval']));
     this.createdFilter.set(rangeSeed(result['created']));
     // Pays : plus dans le panneau — ce sont les drapeaux de la barre (`followFlags`).
   }
@@ -904,6 +910,12 @@ export class ParameterSetsComponent implements OnInit {
     page:             this.setPager.page,
     sort:             this.setPager.sort,
   });
+  /** Mémoire d'avant la multi-sélection (une seule valeur) : remise en tableau. */
+  private readonly multiFiltersRestored = (() => {
+    this.statusFilter.set(many(this.statusFilter()));
+    this.approvalFilter.set(many(this.approvalFilter()));
+    return true;
+  })();
 
   readonly setTableConfig = computed<TableConfig>(() => ({
     showHeader: false, hoverable: true,

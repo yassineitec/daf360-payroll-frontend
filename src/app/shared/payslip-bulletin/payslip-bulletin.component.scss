@@ -31,6 +31,45 @@
 .split__seg--cnss { background: var(--color-secondary, #4f46e5); }
 .split__seg--irpp { background: var(--color-warning, #b7791f); }
 
+/* ── Fiche de paie (onglet Rubriques de la pop-up) ─────────────────────── */
+.slip { display: flex; flex-direction: column; border: 1px solid var(--color-outline-variant, #c4c6cf);
+        border-radius: .75rem; overflow: hidden; background: var(--color-surface, #fff); }
+.slip__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 1rem 1.25rem;
+              border-bottom: 2px solid var(--color-primary, #00685f); }
+.slip__head p { margin: 0; }
+.slip__doc    { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-primary, #00685f); }
+.slip__period { font-size: 1.0625rem; font-weight: 600; color: var(--color-on-surface, #191c1e); text-transform: capitalize; }
+.slip__who    { text-align: right; }
+.slip__name   { font-size: .9375rem; font-weight: 600; color: var(--color-on-surface, #191c1e); }
+.slip__cur    { font-size: .75rem; color: var(--color-on-surface-variant, #44474c); }
+
+.slip__scroll { overflow-x: auto; }
+.slip__table  { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.slip__table th, .slip__table td { padding: .5rem .875rem; text-align: right; white-space: nowrap; }
+.slip__table .l { text-align: left; white-space: normal; }
+.slip__table thead th { font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+                        color: var(--color-on-surface-variant, #44474c); background: var(--color-surface-container-low, #f2f4f6);
+                        border-bottom: 1px solid var(--color-outline-variant, #c4c6cf); }
+.slip__table tbody td { border-bottom: 1px solid var(--color-surface-container, #eceef0); color: var(--color-on-surface, #191c1e); }
+.slip__table td.gain  { font-weight: 600; }
+.slip__table td.debit { color: var(--color-danger, #ba1a1a); }
+.slip__table .er      { color: var(--color-on-surface-variant, #44474c); border-left: 1px dashed var(--color-outline-variant, #c4c6cf); }
+.slip__group td { padding-top: .875rem; font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+                  text-align: left; color: var(--color-primary, #00685f); border-bottom: none !important; }
+.slip__sub td   { font-weight: 700; background: var(--color-surface-container-low, #f2f4f6); }
+.slip__table tfoot td { padding: .75rem .875rem; font-weight: 700; background: var(--color-surface-container, #eceef0);
+                        border-top: 2px solid var(--color-outline-variant, #c4c6cf); color: var(--color-on-surface, #191c1e); }
+.slip__table tfoot td.debit { color: var(--color-danger, #ba1a1a); }
+.slip__empty { text-align: center !important; padding: 1.5rem !important; color: var(--color-on-surface-variant, #44474c) !important; }
+
+.slip__net { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.25rem;
+             background: var(--color-primary, #00685f); color: var(--color-on-primary, #fff); }
+.slip__net span   { font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.slip__net strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.slip__info { list-style: none; margin: 0; padding: .625rem 1.25rem; display: flex; flex-direction: column; gap: .25rem;
+              font-size: .75rem; color: var(--color-on-surface-variant, #44474c); }
+.slip__info li { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+
 /* ── Impression : pas la barre de recherche ── */
 @media print {
   daf-search-toolbar { display: none !important; }

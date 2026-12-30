@@ -58,6 +58,10 @@ import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { inHeaderPays, injectHeaderPays } from '../../core/header-pays';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
+
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const guideStep = (key: string, icon: string, target?: string): GuideStep => ({
   icon, titleKey: `GUIDE.ENGINE_RESULTS.${key}_TITLE`, textKey: `GUIDE.ENGINE_RESULTS.${key}_TEXT`, target,
@@ -172,9 +176,10 @@ export class EngineResultsListComponent implements OnInit {
       this.loadKpis();
     });
   });
-  readonly statusFilter     = signal<string | null>(null);
-  readonly departmentFilter = signal<string | null>(null);
-  readonly contractFilter   = signal<string | null>(null);
+  /** Multi-sélection ; statut vide = défaut du service RH (collaborateurs en poste). */
+  readonly statusFilter     = signal<string[]>([]);
+  readonly departmentFilter = signal<string[]>([]);
+  readonly contractFilter   = signal<string[]>([]);
   /** Filtre « Période » (daterange, au mois près) : collaborateurs ayant un résultat sur la
    *  période, et KPI additionnés sur ses mois au lieu du dernier mois calculé. */
   readonly periodFilter     = signal<Date[] | null>(null);
@@ -223,9 +228,9 @@ export class EngineResultsListComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.statusFilter.set(s.statusFilter);
-    this.departmentFilter.set(s.departmentFilter);
-    this.contractFilter.set(s.contractFilter);
+    this.statusFilter.set(many(s.statusFilter));
+    this.departmentFilter.set(many(s.departmentFilter));
+    this.contractFilter.set(many(s.contractFilter));
     this.periodFilter.set(s.periodFilter);
     this.employeeFilter.set(s.employeeFilter);
     this.viewMode.set(s.viewMode);
@@ -537,7 +542,7 @@ export class EngineResultsListComponent implements OnInit {
     return {
       search: this.searchText(),
       paysId: this.paysFilter(),
-      status: this.statusFilter() ?? undefined,
+      status: this.statusFilter(),
       department: this.departmentFilter(),
       contract: this.contractFilter(),
       sort: this.employeeSortParam(),
@@ -667,21 +672,21 @@ export class EngineResultsListComponent implements OnInit {
   }, {
     name: 'status',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_STATUS'),
-    type: 'select',
-    // Sans statut, le service RH ne renvoie que les collaborateurs en poste.
+    type: 'multiselect',
+    // Sans statut coché, le service RH ne renvoie que les collaborateurs en poste.
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_IN_POST'),
     options: LIFECYCLE_STATUSES.map(s => ({ value: s, label: this.lifecycleLabel(s) })),
   }, {
     name: 'department',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_DEPARTMENT'),
-    type: 'select',
+    type: 'multiselect',
     searchable: true,
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_ALL'),
     options: departmentFilterOptions(this.filterOptions(), this.translate.currentLang()),
   }, {
     name: 'contract',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_CONTRACT'),
-    type: 'select',
+    type: 'multiselect',
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_ALL'),
     options: (this.filterOptions()?.contractTypes ?? []).map(c => ({ value: c, label: contractTypeLabel(c, this.translate) })),
   }]);
@@ -692,13 +697,13 @@ export class EngineResultsListComponent implements OnInit {
     cancelLabel: this.t('PAYROLL.ENGINE_RESULTS.FILTER_CANCEL'),
     resetLabel: this.t('PAYROLL.ENGINE_RESULTS.FILTER_RESET'),
     triggerLabel: this.t('PAYROLL.ENGINE_RESULTS.FILTER_TRIGGER'),
-    // `daf-filter` seeds `initialValues` in its own shape — a `select` is a `string[]`.
+    // `daf-filter` seeds `initialValues` in its own shape — a `multiselect` is a `string[]`.
     initialValues: {
       period:     this.periodFilter(),
       employees:  this.employeeFilter().map(String),
-      status:     this.statusFilter() ? [this.statusFilter()!] : [],
-      department: this.departmentFilter() ? [this.departmentFilter()!] : [],
-      contract:   this.contractFilter() ? [this.contractFilter()!] : [],
+      status:     this.statusFilter(),
+      department: this.departmentFilter(),
+      contract:   this.contractFilter(),
     },
   }));
 
@@ -708,9 +713,9 @@ export class EngineResultsListComponent implements OnInit {
     const picked = result['employees'];
     this.employeeFilter.set((Array.isArray(picked) ? picked : picked ? [picked] : [])
       .map(v => Number(v)).filter(n => Number.isFinite(n)));
-    this.statusFilter.set((result['status'] as string | null) || null);
-    this.departmentFilter.set((result['department'] as string | null) || null);
-    this.contractFilter.set((result['contract'] as string | null) || null);
+    this.statusFilter.set(many(result['status']));
+    this.departmentFilter.set(many(result['department']));
+    this.contractFilter.set(many(result['contract']));
     this.page.set(0);
     this.load();
     this.loadKpis();
