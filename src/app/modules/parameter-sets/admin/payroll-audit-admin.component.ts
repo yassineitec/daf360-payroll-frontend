@@ -8,7 +8,7 @@ import {
   type TabItem, type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { PayrollApiService, type AuditEntryDto, type PaysDto } from '../../../core/payroll-api.service';
-import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../../shared/filter-utils';
+import { dayRange, distinctSorted, inDayRange, rangeSeed } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
@@ -368,11 +368,11 @@ export class PayrollAuditAdminComponent implements OnInit {
     const domains = distinctSorted(this.entries().filter(e => e.source === 'GENERIC').map(e => tableDomain(e.detail ?? '')));
     return [
       {
-        name: 'domain', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_DOMAIN'), type: 'select', searchable: true, placeholder: all,
+        name: 'domain', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_DOMAIN'), type: 'multiselect', searchable: true, placeholder: all,
         options: domains.map(d => ({ value: d, label: d })),
       },
       {
-        name: 'actor', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_ACTOR'), type: 'select', searchable: true, placeholder: all,
+        name: 'actor', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.COL_ACTOR'), type: 'multiselect', searchable: true, placeholder: all,
         options: distinctSorted(this.entries().map(e => e.actorName)).map(n => ({ value: n, label: n })),
       },
       { name: 'period', label: this.t('PAYROLL.ADMIN_HOME.AUDIT.FILTER_PERIOD'), type: 'daterange' },
@@ -388,8 +388,8 @@ export class PayrollAuditAdminComponent implements OnInit {
     align: 'right',
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
-      domain: seedSelect(this.filters(), 'domain'),
-      actor:  seedSelect(this.filters(), 'actor'),
+      domain: many(this.filters()['domain']),
+      actor:  many(this.filters()['actor']),
       period: rangeSeed(this.filters()['period']),
     },
   }));
@@ -411,8 +411,8 @@ export class PayrollAuditAdminComponent implements OnInit {
     const q = this.search().trim().toLowerCase();
     const tab = this.sourceTab();
     const source = tab === 'ALL' ? null : tab;
-    const domain = pickValue(this.filters(), 'domain');
-    const actor = pickValue(this.filters(), 'actor');
+    const domains = many(this.filters()['domain']);
+    const actors = many(this.filters()['actor']);
     const period = dayRange(this.filters()['period']);
     return this.displayEntries()
       .map((d): TableRow | null => {
@@ -420,8 +420,8 @@ export class PayrollAuditAdminComponent implements OnInit {
           // Un lot système n'a pas de source/acteur individuel à filtrer -- il reste visible
           // tant que l'onglet ne cible pas autre chose que "Modifications techniques".
           if (source && source !== 'GENERIC') return null;
-          if (domain && tableDomain(d.detail) !== domain) return null;
-          if (actor) return null;
+          if (domains.length && !domains.includes(tableDomain(d.detail))) return null;
+          if (actors.length) return null;
           if (!inDayRange(d.at, period)) return null;
           return {
             id: `group-${d.detail}-${d.at}`,
@@ -436,8 +436,8 @@ export class PayrollAuditAdminComponent implements OnInit {
           };
         }
         const e = d.entry;
-        if (!(!source || e.source === source) || !(!actor || e.actorName === actor) || !inDayRange(e.at, period)) return null;
-        if (domain && (e.source !== 'GENERIC' || tableDomain(e.detail ?? '') !== domain)) return null;
+        if (!(!source || e.source === source) || !(!actors.length || (e.actorName != null && actors.includes(e.actorName))) || !inDayRange(e.at, period)) return null;
+        if (domains.length && (e.source !== 'GENERIC' || !domains.includes(tableDomain(e.detail ?? '')))) return null;
         return {
           id: `${e.source}-${e.id}`,
           at: e.at,
@@ -582,10 +582,10 @@ export class PayrollAuditAdminComponent implements OnInit {
   }]);
 }
 
-/** Amorce d'un `select` de `daf-filter` (`string[]`) depuis le filtre appliqué. */
-function seedSelect(applied: FilterResult, name: string): string[] {
-  const v = pickValue(applied, name);
-  return v ? [v] : [];
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function railActionColor(action: string): string {

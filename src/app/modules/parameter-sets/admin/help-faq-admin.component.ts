@@ -241,8 +241,9 @@ export class HelpFaqAdminComponent {
   readonly currentPage = signal(0);
   readonly sort        = signal<TableSort | null>(null);
   readonly searchQuery = signal('');
-  /** '' = every page. */
-  readonly pageFilter  = signal('');
+  /** Pages retenues ; vide = toutes. (Une ancienne valeur mémorisée `string` est relue par `many`.) */
+  readonly pageFilter  = signal<string[]>([]);
+  private readonly pages = computed(() => many(this.pageFilter()));
   /** Page, tri, recherche et filtre gardés en changeant de page Paie (avant le chargement). */
   private readonly memory = rememberAdminState('help-faq', {
     currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery, pageFilter: this.pageFilter,
@@ -288,7 +289,7 @@ export class HelpFaqAdminComponent {
     return [{
       name: 'page',
       label: t('PAYROLL.ADMIN_HOME.HELP_FAQ.page'),
-      type: 'select',
+      type: 'multiselect',
       searchable: true,
       placeholder: t('PAYROLL.ADMIN_HOME.HELP_FAQ.allPages'),
       options: this.pageOptions().map(o => ({ value: String(o.value), label: o.label })),
@@ -306,19 +307,18 @@ export class HelpFaqAdminComponent {
       resetLabel:   t('PAYROLL.ADMIN_HOME.HELP_FAQ.filters.reset'),
       triggerLabel: t('PAYROLL.ADMIN_HOME.HELP_FAQ.filters.trigger'),
       align:        'right',
-      initialValues: { page: untracked(this.pageFilter) ? [untracked(this.pageFilter)] : [] },
+      initialValues: { page: untracked(this.pages) },
     };
   });
 
   applyFilters(result: FilterResult): void {
-    const v = result['page'];
-    this.pageFilter.set(typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '');
+    this.pageFilter.set(many(result['page']));
     this.currentPage.set(0);
   }
 
   readonly filtered = computed(() => {
-    const page = this.pageFilter();
-    const list = page ? this.entries().filter(e => e.pageKey === page) : this.entries();
+    const pages = this.pages();
+    const list = pages.length ? this.entries().filter(e => pages.includes(e.pageKey)) : this.entries();
     return searchRows(list, this.searchQuery(), e => [
       this.pageLabel(e.pageKey), e.questionFr, e.answerFr, e.questionEn, e.answerEn, e.questionAr, e.answerAr,
     ]);
@@ -424,7 +424,9 @@ export class HelpFaqAdminComponent {
   }
 
   openAdd(): void {
-    const page = this.pageFilter();
+    // Une seule page filtrée : la nouvelle question y est pré-rangée, à la suite des siennes.
+    const pages = this.pages();
+    const page = pages.length === 1 ? pages[0] : '';
     const max = this.entries().filter(e => !page || e.pageKey === page).reduce((m, e) => Math.max(m, e.orderIndex), 0);
     this.editTarget.set(null);
     this.form = { ...emptyForm(), pageKey: page, orderIndex: max + 1 };
@@ -510,6 +512,12 @@ export class HelpFaqAdminComponent {
       error: err => this.error.set(err?.error?.detail ?? this.translate.instant('PAYROLL.ADMIN_HOME.HELP_FAQ.deleteError')),
     });
   }
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function emptyForm(): SaveHelpFaqRequest {

@@ -267,16 +267,16 @@ export class SalaryAdvancesComponent implements OnInit {
     const t = (k: string) => this.translate.instant(k);
     const all = t('PAYROLL.SALARY_ADVANCES.FILTER.ALL');
     const currency = (codes: string[]): FilterField => ({
-      name: 'currency', label: t('PAYROLL.SALARY_ADVANCES.FILTER.CURRENCY'), type: 'select', placeholder: all,
+      name: 'currency', label: t('PAYROLL.SALARY_ADVANCES.FILTER.CURRENCY'), type: 'multiselect', placeholder: all,
       options: distinct(codes).map(c => ({ value: c, label: c })),
     });
     const status = (values: string[], prefix: string): FilterField => ({
-      name: 'status', label: t('PAYROLL.SALARY_ADVANCES.COL.STATUS'), type: 'select',
+      name: 'status', label: t('PAYROLL.SALARY_ADVANCES.COL.STATUS'), type: 'multiselect',
       placeholder: t('PAYROLL.SALARY_ADVANCES.ALL_STATUSES'),
       options: values.map(s => ({ value: s, label: t(`PAYROLL.SALARY_ADVANCES.${prefix}.${s}`) })),
     });
     const months = (name: string, label: string, values: number[]): FilterField => ({
-      name, label: t(label), type: 'select', placeholder: all,
+      name, label: t(label), type: 'multiselect', placeholder: all,
       options: distinct(values).sort((a, b) => a - b)
         .map(n => ({
           value: String(n),
@@ -284,7 +284,7 @@ export class SalaryAdvancesComponent implements OnInit {
         })),
     });
     const names = (name: string, label: string, values: (string | null)[]): FilterField => ({
-      name, label: t(label), type: 'select', searchable: true, placeholder: all,
+      name, label: t(label), type: 'multiselect', searchable: true, placeholder: all,
       options: distinct(values.filter((v): v is string => !!v)).sort((a, b) => a.localeCompare(b))
         .map(v => ({ value: v, label: v })),
     });
@@ -320,7 +320,7 @@ export class SalaryAdvancesComponent implements OnInit {
         currency(advances.map(a => a.currency)),
         { name: 'disbursed', label: t('PAYROLL.SALARY_ADVANCES.FILTER.DISBURSED'), type: 'daterange' },
         {
-          name: 'method', label: t('PAYROLL.SALARY_ADVANCES.PAYOUT.METHOD'), type: 'select', placeholder: all,
+          name: 'method', label: t('PAYROLL.SALARY_ADVANCES.PAYOUT.METHOD'), type: 'multiselect', placeholder: all,
           options: distinct(advances.map(a => a.disbursementMethod).filter((m): m is string => !!m))
             .map(m => ({ value: m, label: this.methodLabel(m) })),
         },
@@ -373,6 +373,13 @@ export class SalaryAdvancesComponent implements OnInit {
   private pick(tab: TabKey, name: string): string | null {
     const v = this.filters()[tab][name];
     return ((Array.isArray(v) ? v[0] : v) as string | null | undefined) || null;
+  }
+
+  /** A multiselect's applied values (empty = no constraint); an older scalar memory counts as one value. */
+  private picks(tab: TabKey, name: string): string[] {
+    const v = this.filters()[tab][name];
+    return (Array.isArray(v) ? v : v == null || v === '' ? [] : [v])
+      .filter(x => x != null && x !== '').map(String);
   }
 
   /** A date range's applied bounds as `YYYY-MM-DD`, both inclusive. */
@@ -456,21 +463,21 @@ export class SalaryAdvancesComponent implements OnInit {
   });
   readonly payoutRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
-    const currency = this.pick('payout', 'currency');
+    const currency = this.picks('payout', 'currency');
     const firstMonth = this.pick('payout', 'firstMonth');
     const [from, to] = this.range('payout', 'approved');
-    const installments = this.pick('payout', 'installments');
-    const decidedBy = this.pick('payout', 'decidedBy');
+    const installments = this.picks('payout', 'installments');
+    const decidedBy = this.picks('payout', 'decidedBy');
     const [reqFrom, reqTo] = this.range('payout', 'requested');
     const periodSet = this.range('payout', 'repayPeriod')[0] != null;
     return this.toPay()
       .filter(a => this.matches(a.employeeName)
-        && (!currency || a.currency === currency)
+        && (currency.length === 0 || currency.includes(a.currency))
         && (!firstMonth || (a.firstDeductionMonth ?? '').startsWith(firstMonth))
         && (!periodSet || this.repaymentIn(a) != null)
         && inRange(a.financeDecidedAt, from, to)
-        && (!installments || String(a.installments) === installments)
-        && (!decidedBy || a.financeDecidedByName === decidedBy)
+        && (installments.length === 0 || installments.includes(String(a.installments)))
+        && (decidedBy.length === 0 || decidedBy.includes(a.financeDecidedByName ?? ''))
         && inRange(a.createdAt, reqFrom, reqTo))
       .map(a => ({ ...this.advanceRow(a), repayment: this.repaymentCell(a), _menu: this.payoutMenu(a) }));
   });
@@ -534,18 +541,18 @@ export class SalaryAdvancesComponent implements OnInit {
 
   readonly followupRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
-    const status = this.pick('followup', 'status');
-    const currency = this.pick('followup', 'currency');
+    const status = this.picks('followup', 'status');
+    const currency = this.picks('followup', 'currency');
     const [from, to] = this.range('followup', 'disbursed');
-    const method = this.pick('followup', 'method');
+    const method = this.picks('followup', 'method');
     const [reqFrom, reqTo] = this.range('followup', 'requested');
     const outstandingOnly = this.filters().followup['outstanding'] === true;
     return this.all()
       .filter(a => this.matches(a.employeeName)
-        && (!status || a.status === status)
-        && (!currency || a.currency === currency)
+        && (status.length === 0 || status.includes(a.status))
+        && (currency.length === 0 || currency.includes(a.currency))
         && inRange(a.disbursedOn, from, to)
-        && (!method || a.disbursementMethod === method)
+        && (method.length === 0 || method.includes(a.disbursementMethod ?? ''))
         && inRange(a.createdAt, reqFrom, reqTo)
         && (!outstandingOnly || (a.outstandingAmount ?? 0) > 0))
       .map(a => ({ ...this.advanceRow(a), _menu: this.followupMenu() }));
@@ -572,18 +579,18 @@ export class SalaryAdvancesComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const q = this.search().trim().toLowerCase();
-    const status = this.pick('deductions', 'status');
-    const currency = this.pick('deductions', 'currency');
+    const status = this.picks('deductions', 'status');
+    const currency = this.picks('deductions', 'currency');
     const noMatricule = this.filters().deductions['noMatricule'] === true;
-    const employee = this.pick('deductions', 'employee');
+    const employee = this.picks('deductions', 'employee');
     const firstOnly = this.filters().deductions['firstInstallment'] === true;
     const lastOnly = this.filters().deductions['lastInstallment'] === true;
     return this.deductions()
       .filter(r => (!q || (r.employeeName ?? '').toLowerCase().includes(q) || (r.payrollMatricule ?? '').toLowerCase().includes(q))
-        && (!status || r.status === status)
-        && (!currency || r.currency === currency)
+        && (status.length === 0 || status.includes(r.status))
+        && (currency.length === 0 || currency.includes(r.currency))
         && (!noMatricule || !r.payrollMatricule)
-        && (!employee || r.employeeName === employee)
+        && (employee.length === 0 || employee.includes(r.employeeName ?? ''))
         && (!firstOnly || r.seq === 1)
         && (!lastOnly || r.seq === r.installmentsTotal))
       .map(r => ({
@@ -1074,14 +1081,18 @@ function distinct<T>(values: T[]): T[] {
 
 /**
  * An applied filter back in the panel's own shape: a select holds a `string[]` (it emits a
- * scalar), anything else is stored as emitted.
+ * scalar), a multiselect a `string[]` (an older scalar memory becomes one value), anything
+ * else is stored as emitted.
  */
 function toSeed(fields: FilterField[], applied: FilterResult): FilterResult {
   const seed: FilterResult = {};
   for (const f of fields) {
     const v = applied[f.name];
     if (v === undefined) continue;
-    seed[f.name] = (f.type ?? 'select') === 'select' ? (v ? [String(Array.isArray(v) ? v[0] : v)] : []) : v;
+    const type = f.type ?? 'select';
+    seed[f.name] = type === 'select' ? (v ? [String(Array.isArray(v) ? v[0] : v)] : [])
+      : type === 'multiselect' ? (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String)
+      : v;
   }
   return seed;
 }

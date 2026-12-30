@@ -1214,12 +1214,12 @@ export class LeaveSettingsAdminComponent {
     const all = this.t('PAYROLL.SALARY_ADVANCES.FILTER.ALL');
     return [
       { name: 'deducts', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_DEDUCTS'), type: 'select', placeholder: all, options: this.yesNo() },
-      { name: 'balance', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_BALANCE'), type: 'select', placeholder: all, options: [
+      { name: 'balance', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_BALANCE'), type: 'multiselect', placeholder: all, options: [
         { value: 'CONGE',   label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_CONGE') },
         { value: 'MALADIE', label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_MALADIE') },
         { value: 'NONE',    label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_NONE') },
       ] },
-      { name: 'rh', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_RH'), type: 'select', placeholder: all, options: [
+      { name: 'rh', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_RH'), type: 'multiselect', placeholder: all, options: [
         { value: 'active',   label: this.t('PAYROLL.LEAVE_SETTINGS.RH_ACTIVE') },
         { value: 'inactive', label: this.t('PAYROLL.LEAVE_SETTINGS.RH_INACTIVE') },
         { value: 'removed',  label: this.t('PAYROLL.LEAVE_SETTINGS.RH_REMOVED') },
@@ -1239,8 +1239,6 @@ export class LeaveSettingsAdminComponent {
 
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     const seed = pickValue(this.filters(), 'deducts');
-    const balance = pickValue(this.filters(), 'balance');
-    const rh = pickValue(this.filters(), 'rh');
     return {
       title: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TITLE'),
       triggerLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TRIGGER'),
@@ -1248,7 +1246,7 @@ export class LeaveSettingsAdminComponent {
       cancelLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CANCEL'),
       resetLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.RESET'),
       align: 'right',
-      initialValues: { deducts: seed ? [seed] : [], balance: balance ? [balance] : [], rh: rh ? [rh] : [] },
+      initialValues: { deducts: seed ? [seed] : [], balance: many(this.filters()['balance']), rh: many(this.filters()['rh']) },
     };
   });
 
@@ -1278,13 +1276,13 @@ export class LeaveSettingsAdminComponent {
     const list = this.settings()?.leaveTypes ?? [];
     const q = this.search().trim().toLowerCase();
     const deducts = pickValue(this.filters(), 'deducts');
-    const balance = pickValue(this.filters(), 'balance');
-    const rh = pickValue(this.filters(), 'rh');
+    const balances = many(this.filters()['balance']);
+    const rhs = many(this.filters()['rh']);
     return list
       .filter(r => (!q || this.label(r).toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
         && (!deducts || r.deductsSalary === (deducts === 'yes'))
-        && (!balance || this.balanceKey(r) === balance)
-        && (!rh || this.rhKey(r) === rh))
+        && (balances.length === 0 || balances.includes(this.balanceKey(r)))
+        && (rhs.length === 0 || rhs.includes(this.rhKey(r))))
       .map(r => ({
         /** Jamais modifié : vide (trié en dernier par la table). */
         updatedAt: r.updatedAt ?? null,
@@ -1348,4 +1346,10 @@ export class LeaveSettingsAdminComponent {
 function errorText(err: unknown): string | null {
   const body = (err as { error?: { detail?: string; message?: string } } | null)?.error;
   return body?.detail ?? body?.message ?? null;
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }

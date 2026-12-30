@@ -85,8 +85,10 @@ export class HrProfileService {
    *  the caller drives `page` (0-indexed) instead of always reading the first page. */
   listEmployees(opts: {
     /** Un pays, ou plusieurs (`179,53`, drapeaux de la barre) — envoyé en `pays`. */
-    search?: string; paysId?: number | string | null; status?: string;
-    department?: string | null; contract?: string | null; page: number; size: number;
+    search?: string; paysId?: number | string | null;
+    /** Un ou plusieurs (multi-sélection) — paramètres répétés `status=A&status=B`. */
+    status?: string | string[] | null;
+    department?: string | string[] | null; contract?: string | string[] | null; page: number; size: number;
     /** `colonne,asc|desc` — colonnes admises par le service RH (EmployeeProfileService.EMPLOYEE_SORT_COLUMNS). */
     sort?: string | null;
   }): Observable<EmployeePage> {
@@ -94,12 +96,14 @@ export class HrProfileService {
     if (opts.search?.trim()) params = params.set('search', opts.search.trim());
     if (opts.paysId != null && opts.paysId !== '') params = params.set('pays', String(opts.paysId));
     // Sans `status`, le service RH ne renvoie que les collaborateurs en poste
-    // (ACTIVE / ON_LEAVE / ON_MISSION, ou sans fiche) ; avec, uniquement ce statut.
-    if (opts.status) params = params.set('status', opts.status);
+    // (ACTIVE / ON_LEAVE / ON_MISSION, ou sans fiche) ; avec, uniquement ces statuts.
     // `department` = libellé FR du département, `contract` = code brut de
     // employee_profiles.contract_type — les valeurs de `getFilterOptions()`.
-    if (opts.department) params = params.set('department', opts.department);
-    if (opts.contract) params = params.set('contract', opts.contract);
+    // Multi-sélection : un paramètre répété par valeur (jamais joint par virgule).
+    const each = (v: string | string[] | null | undefined) => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean);
+    for (const s of each(opts.status))     params = params.append('status', s);
+    for (const d of each(opts.department)) params = params.append('department', d);
+    for (const c of each(opts.contract))   params = params.append('contract', c);
     if (opts.sort) params = params.set('sort', opts.sort);
     return this.http.get<EmployeePage>(`${this.base}/api/hr/profiles/employees`, { params });
   }

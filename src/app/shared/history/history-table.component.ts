@@ -52,6 +52,12 @@ function toIsoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Valeurs d'un `multiselect` appliqué (une valeur seule `string` est aussi acceptée). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
+}
+
 const VARIANT_COLOR: Record<string, string> = {
   primary: 'var(--color-primary, #1d2b3e)', secondary: 'var(--color-secondary, #4648d4)',
   info: 'var(--color-info, #0284c7)', teal: 'var(--color-tertiary, #00c1ad)',
@@ -142,13 +148,13 @@ interface ChangeView { field: string; before: string; after: string; created: bo
 
       @if (categoryChips().length > 1) {
         <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="l.colCategory">
-          <button type="button" class="feed-chip" [class.feed-chip--on]="!category()"
-                  [attr.aria-pressed]="!category()" (click)="setCategory('')">
+          <button type="button" class="feed-chip" [class.feed-chip--on]="!category().length"
+                  [attr.aria-pressed]="!category().length" (click)="setCategory('')">
             {{ l.all }} <span class="feed-chip__count">{{ entries().length }}</span>
           </button>
           @for (c of categoryChips(); track c.value) {
-            <button type="button" class="feed-chip" [class.feed-chip--on]="category() === c.value"
-                    [attr.aria-pressed]="category() === c.value" (click)="setCategory(c.value)">
+            <button type="button" class="feed-chip" [class.feed-chip--on]="category().includes(c.value)"
+                    [attr.aria-pressed]="category().includes(c.value)" (click)="setCategory(c.value)">
               <span class="feed-chip__dot" [style.background]="c.color"></span>
               {{ c.label }} <span class="feed-chip__count">{{ c.count }}</span>
             </button>
@@ -393,8 +399,9 @@ export class HistoryTableComponent {
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
 
   readonly search    = signal('');
-  readonly category  = signal('');
-  readonly eventType = signal('');
+  /** Catégories / événements retenus ; vide = tous. */
+  readonly category  = signal<string[]>([]);
+  readonly eventType = signal<string[]>([]);
   readonly periode   = signal<Date[] | null>(null);
 
   // ── Labels ──────────────────────────────────────────────────────────────
@@ -444,8 +451,8 @@ export class HistoryTableComponent {
   readonly filterFields = computed<FilterField[]>(() => {
     const l = this.labels();
     return [
-      { name: 'category',  label: l.colCategory, type: 'select', placeholder: this.label('ALL_CATEGORIES'), options: this.categoryOptions() },
-      { name: 'eventType', label: l.colEvent, type: 'select', placeholder: this.label('ALL_EVENTS'), searchable: true, options: this.eventOptions() },
+      { name: 'category',  label: l.colCategory, type: 'multiselect', placeholder: this.label('ALL_CATEGORIES'), options: this.categoryOptions() },
+      { name: 'eventType', label: l.colEvent, type: 'multiselect', placeholder: this.label('ALL_EVENTS'), searchable: true, options: this.eventOptions() },
       { name: 'periode',   label: this.label('FILTER_PERIOD'), type: 'daterange' },
     ];
   });
@@ -456,16 +463,16 @@ export class HistoryTableComponent {
       title: this.label('FILTERS'), applyLabel: this.label('APPLY'), cancelLabel: this.label('CANCEL'),
       resetLabel: this.label('RESET'), triggerLabel: this.label('FILTERS'),
       initialValues: {
-        category:  this.category()  ? [this.category()]  : [],
-        eventType: this.eventType() ? [this.eventType()] : [],
+        category:  this.category(),
+        eventType: this.eventType(),
         periode:   this.periode(),
       },
     };
   });
 
   onFilter(r: FilterResult): void {
-    this.category.set(this.asFilterValue(r, 'category'));
-    this.eventType.set(this.asFilterValue(r, 'eventType'));
+    this.category.set(many(r['category']));
+    this.eventType.set(many(r['eventType']));
     const periode = r['periode'];
     this.periode.set(Array.isArray(periode) && periode.length ? periode as Date[] : null);
     this.page.set(0);
@@ -476,12 +483,6 @@ export class HistoryTableComponent {
     this.search.set(value);
     this.page.set(0);
     this.feedShown.set(FEED_PAGE);
-  }
-
-  private asFilterValue(r: FilterResult, key: string): string {
-    const v = r[key];
-    if (Array.isArray(v)) return (v[0] as string) ?? '';
-    return typeof v === 'string' ? v : '';
   }
 
   // ── Sort and pagination (client-side, over ALL filtered rows) ────────────
@@ -538,8 +539,8 @@ export class HistoryTableComponent {
     const from = periode?.length ? toIsoDay(periode[0]) : null;
     const to   = periode?.length ? toIsoDay(periode[1] ?? periode[0]) : null;
     return this.views().filter(v => {
-      if (cat && v.entry.category !== cat) return false;
-      if (ev && v.entry.eventType !== ev) return false;
+      if (cat.length && !cat.includes(v.entry.category)) return false;
+      if (ev.length && !ev.includes(v.entry.eventType)) return false;
       if (from && to) {
         const day = toIsoDay(new Date(v.entry.performedAt));
         if (day < from || day > to) return false;
@@ -612,8 +613,9 @@ export class HistoryTableComponent {
     }));
   });
 
+  /** Pastille de catégorie : choix unique (« Tout » = aucune), elle remplace la sélection du filtre. */
   setCategory(code: string): void {
-    this.category.set(code);
+    this.category.set(code ? [code] : []);
     this.feedShown.set(FEED_PAGE);
   }
 

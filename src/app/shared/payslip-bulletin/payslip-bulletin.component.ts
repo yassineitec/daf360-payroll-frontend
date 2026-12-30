@@ -256,6 +256,69 @@ export class PayslipBulletinComponent {
     rowId: row => row['id'] as string,
   }));
 
+  // ── Fiche de paie (onglet « Rubriques » de la pop-up) ─────────────────────────────
+  // Classement des lignes comme le moteur calcule le net (ResultPersister) :
+  //   gains = strates 1-2 · cotisations COTISATION (payer EMPLOYEE → retenue, EMPLOYER →
+  //   part patronale) · impôts = TAXE strate 5 · RETENUE → retenue · TAXE des strates < 5 =
+  //   assiette intermédiaire (« Assiette IRPP »), affichée à part, hors totaux.
+
+  /** Mise en page « fiche de paie » : seulement dans l'onglet Rubriques de la pop-up. */
+  readonly payslipLayout = computed(() => this.part() === 'rubriques');
+
+  /** Collaborateur et période, en tête de la fiche (facultatifs). */
+  readonly employeeName = input('');
+  readonly periodLabel  = input('');
+
+  readonly slip = computed(() => {
+    const days = this.prorataDays();
+    const full = PayslipBulletinComponent.FULL_MONTH_DAYS;
+    const partialMonth = days != null && days < full;
+    const pctFmt = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 3 });
+    const q = this.search();
+    const visible = new Set(this.searchedCodes());
+
+    type SlipLine = { code: string; label: string; base: string; rate: string; gain: string; debit: string; employer: string };
+    const gains: SlipLine[] = [], contributions: SlipLine[] = [], taxes: SlipLine[] = [], info: SlipLine[] = [];
+    let totalDebit = 0, totalEmployer = 0;
+
+    const sorted = this.details().map((r, i) => ({ r, i }))
+      .sort((a, b) => (a.r.strate - b.r.strate) || (a.i - b.i)).map(x => x.r);
+    for (const r of sorted) {
+      const nature = (r.nature ?? '').toUpperCase();
+      // Anciens résultats sans `payer` : déduit du code / libellé (« CNSS_ER », « patronale »).
+      const payer  = (r.payer ?? (/(_ER\b|PATRON|EMPLOYEUR|EMPLOYER)/i.test(`${r.rubriqueCode} ${r.labelFr}`) ? 'EMPLOYER' : '')).toUpperCase();
+      const amount = Math.abs(r.amount ?? 0);
+      const label0 = rubriqueLineLabel(r, this.translate);
+      const label  = partialMonth && r.prorataApplied ? `${label0} · ${this.t('PAYROLL.ENGINE_RUN.PRORATA', { days, full })}` : label0;
+      const base   = r.assiette ? this.money(r.assiette) : '';
+      const rate   = r.assiette && /TAUX/i.test(r.modeCalcul ?? '') ? `${pctFmt.format((amount / r.assiette) * 100)} %` : '';
+      const line: SlipLine = { code: r.rubriqueCode, label, base, rate, gain: '', debit: '', employer: '' };
+      let bucket: SlipLine[];
+      if (nature === 'COTISATION') {
+        if (payer === 'EMPLOYER') { line.employer = this.money(amount); totalEmployer += amount; }
+        else                      { line.debit    = this.money(amount); totalDebit    += amount; }
+        bucket = contributions;
+      } else if (nature === 'RETENUE' || (nature === 'TAXE' && r.strate >= PayslipBulletinComponent.NET_STRATE)) {
+        line.debit = this.money(amount); totalDebit += amount; bucket = taxes;
+      } else if (nature === 'TAXE') {
+        line.base = this.money(amount); bucket = info;
+      } else if (r.strate < PayslipBulletinComponent.NET_STRATE) {
+        line.gain = this.money(amount); bucket = gains;
+      } else {
+        continue; // ancienne ligne NET_A_PAYER (strate 5) : c'est la ligne finale.
+      }
+      if (!q || visible.has(r.rubriqueCode)) bucket.push(line);
+    }
+    return {
+      gains, contributions, taxes, info,
+      gross: this.money(this.totals().gross),
+      debit: this.money(totalDebit),
+      employer: totalEmployer > 0 ? this.money(totalEmployer) : '',
+      net: this.money(this.totals().net),
+      empty: !gains.length && !contributions.length && !taxes.length && !info.length,
+    };
+  });
+
   // ── « Où va le brut ? » — une barre : net versé, CNSS salariale, IRPP ─────────────
 
   readonly grossSplit = computed(() => {

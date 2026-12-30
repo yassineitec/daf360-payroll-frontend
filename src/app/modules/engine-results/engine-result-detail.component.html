@@ -47,6 +47,10 @@
       [currency]="currency()"
       [employerCost]="employerCost()"
       [showKpis]="showKpis()"
+      [employeeName]="employeeName()"
+      [periodLabel]="periodText()"
+      [toolbarActions]="exportActions()"
+      (toolbarAction)="onToolbarAction($event)"
       [(search)]="rubriqueSearch" />
   }
 

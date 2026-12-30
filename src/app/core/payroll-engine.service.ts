@@ -68,6 +68,8 @@ export interface RubriqueResultItem {
   /** Absent des résultats calculés avant son ajout. */
   labelEn?: string | null;
   nature: string;
+  /** EMPLOYEE | EMPLOYER pour une COTISATION ; `null` sinon (et sur les anciens résultats). */
+  payer?: string | null;
   strate: number;
   assiette: number | null;
   amount: number;

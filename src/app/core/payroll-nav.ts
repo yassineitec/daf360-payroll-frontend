@@ -207,6 +207,7 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
       {
         id:          'simulation-history',
         labelKey:    'PAYROLL.layout.NAV.SIMULATION_HISTORY',
+        fullLabelKey: 'PAYROLL.layout.NAV.SIMULATION_HISTORY_FULL',
         icon:        'history',
         route:       'simulations',
         // Union des onglets (`SIMULATION_HISTORY_TABS`), écrite ici pour ne pas créer
@@ -321,7 +322,7 @@ export const PAYROLL_NAV_DEFS: PayrollNavDef[] = [
   {
     id:          'admin',
     labelKey:    'PAYROLL.layout.NAV.SETTINGS_GROUP',
-    icon:        'admin_panel_settings',
+    icon:        'settings',
     route:       'admin',
     permissions: ['PAYROLL_VIEW_PARAMSET'],
   },

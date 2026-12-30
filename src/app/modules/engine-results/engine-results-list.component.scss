@@ -26,3 +26,18 @@
 .same-height-cards ::ng-deep daf-entity-card .w-11.h-11,
 .same-height-cards ::ng-deep daf-entity-card .w-11.h-11 > * { border-radius: 9999px; overflow: hidden; }
 .same-height-cards ::ng-deep daf-entity-card .w-11.h-11 img { object-position: top; }
+
+/* ── « Collaborateurs à calculer » dans la colonne gauche de la pop-up « Calculer la paie du pays » ── */
+.batch-count { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 12px;
+               background: color-mix(in srgb, var(--color-primary, #00685f) 7%, transparent);
+               border: 1px solid color-mix(in srgb, var(--color-primary, #00685f) 22%, transparent); }
+.batch-count__icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
+                     width: 40px; height: 40px; border-radius: 10px;
+                     background: color-mix(in srgb, var(--color-primary, #00685f) 14%, transparent); }
+.batch-count__icon .material-symbols-outlined { font-size: 1.3rem; color: var(--color-primary, #00685f); }
+.batch-count__text { flex: 1; min-width: 0; }
+.batch-count__label { margin: 0; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+                      color: var(--color-on-surface, #191c1e); }
+.batch-count__unit  { margin: 2px 0 0; font-size: .8rem; color: var(--color-on-surface-variant, #44474c); }
+.batch-count__value { margin: 0; font-size: 2.2rem; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums;
+                      color: var(--color-primary, #00685f); }

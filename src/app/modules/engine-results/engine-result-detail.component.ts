@@ -4,7 +4,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-engine.service';
 import { NotificationService } from '../../core/notification.service';
 import { readBlobError, saveBlob } from '../../shared/blob-download';
-import { ButtonComponent, CardComponent, TabsComponent, type TabItem } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, CardComponent, TabsComponent, type TabItem, type ToolbarAction } from '@khalilrebhiitec/daf360';
 import { monthName } from '../../shared/filter-utils';
 import { PayslipBulletinComponent, employerCostOf, type PayslipTotals } from '../../shared/payslip-bulletin/payslip-bulletin.component';
 import { VariableInputsCardComponent } from '../../shared/variable-inputs/variable-inputs-card.component';
@@ -75,6 +75,12 @@ export class EngineResultDetailComponent {
   /** « Coût pour l'entreprise » du bulletin (cotisations patronales, coût employeur). */
   readonly employerCost = computed(() => employerCostOf(this.result()));
 
+  /** « décembre 2026 », en tête de la fiche de paie. */
+  readonly periodText = computed(() => {
+    const r = this.result();
+    return r ? `${monthName(r.periodMonth, this.translate.currentLang() ?? 'fr')} ${r.periodYear}` : '';
+  });
+
   readonly title = computed(() => {
     const r = this.result();
     if (!r) return '';
@@ -143,6 +149,24 @@ export class EngineResultDetailComponent {
 
   /** Aucune ligne après la recherche du bulletin : rien à exporter (boutons de la carte Actions grisés). */
   readonly nothingToExport = computed(() => (this.bulletin()?.searchedCodes().length ?? 1) === 0);
+
+  /** Boutons Excel / PDF dans la barre de recherche du bulletin — en pop-up seulement (hors
+   *  pop-up, ils sont dans la carte Actions de la page). */
+  readonly exportActions = computed((): ToolbarAction[] => {
+    if (!this.tabbed()) return [];
+    const none = this.nothingToExport();
+    return [
+      { id: 'export-xlsx', label: this.t('PAYROLL.ENGINE_RESULTS.EXPORT_XLSX'), icon: 'table_view',
+        position: 'right', disabled: none || this.exportingXlsx() },
+      { id: 'export-pdf',  label: this.t('PAYROLL.ENGINE_RESULTS.EXPORT_PDF'),  icon: 'picture_as_pdf',
+        position: 'right', variant: 'primary', disabled: none || this.exportingPdf() },
+    ];
+  });
+
+  onToolbarAction(id: string): void {
+    if (id === 'export-xlsx') this.exportXlsx();
+    else if (id === 'export-pdf') this.exportPdf();
+  }
 
   private exportName(ext: string): string {
     const r = this.result()!;

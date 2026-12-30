@@ -228,7 +228,7 @@ export class PayrollCountriesAdminComponent implements OnInit {
     return [
       { name: 'state', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_STATE'), type: 'select', placeholder: all, options: this.stateOptions() },
       {
-        name: 'currency', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CURRENCY'), type: 'select', placeholder: all,
+        name: 'currency', label: this.t('PAYROLL.ADMIN_HOME.COUNTRIES.COL_CURRENCY'), type: 'multiselect', placeholder: all,
         options: this.currencies().map(c => ({ value: c, label: c })),
       },
     ];
@@ -244,7 +244,7 @@ export class PayrollCountriesAdminComponent implements OnInit {
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
       state:    seedSelect(this.filters(), 'state'),
-      currency: seedSelect(this.filters(), 'currency'),
+      currency: many(this.filters()['currency']),
     },
   }));
 
@@ -262,12 +262,12 @@ export class PayrollCountriesAdminComponent implements OnInit {
   readonly rows = computed<TableRow[]>(() => {
     const q = this.search().trim().toLowerCase();
     const state = pickValue(this.filters(), 'state');
-    const currency = pickValue(this.filters(), 'currency');
+    const currencies = many(this.filters()['currency']);
     const lang = this.translate.getCurrentLang() ?? 'fr';
     return this.countries()
       .filter(c => (!q || `${c.paysLabel ?? ''} ${c.isoCode ?? ''}`.toLowerCase().includes(q))
         && (!state || c.active === (state === 'active'))
-        && (!currency || c.currencyCode === currency))
+        && (currencies.length === 0 || currencies.includes(c.currencyCode)))
       .map(c => {
         return {
           id: c.id,
@@ -391,6 +391,12 @@ export class PayrollCountriesAdminComponent implements OnInit {
 function seedSelect(applied: FilterResult, name: string): string[] {
   const v = pickValue(applied, name);
   return v ? [v] : [];
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function blankCountry(): SavePayrollCountryRequest {

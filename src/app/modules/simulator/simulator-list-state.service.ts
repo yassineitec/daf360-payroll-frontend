@@ -6,7 +6,7 @@ import { TableSort } from '../../shared/table-tools';
 export interface SimulatorListState {
   searchText:     string;
   paysFilter:     number | null;
-  contractFilter: string | null;
+  contractFilter: string | string[] | null;
   subjectFilter:  string | null;
   modeFilter:     string | null;
   partialOnly:    boolean;

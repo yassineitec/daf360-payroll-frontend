@@ -54,6 +54,10 @@ const GUIDE_STEPS: GuideStep[] = [
   guideStep('PAGINATION', 'last_page',       'ec-list-pagination'),
 ];
 
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
+
 /** Tout le périmètre filtré en une page pour les KPI — le plafond par défaut de Spring Data,
  *  comme `ALL_EMPLOYEES` de /payroll/engine-results. */
 const ALL_EMPLOYEES = 2000;
@@ -135,17 +139,20 @@ export class EmployeeConfigListComponent implements OnInit {
       if (this.loadedPays === undefined || pays === this.loadedPays) return;
       this.loadedPays = pays;
       this.loadContractTypes(() => {
-        const wanted = EmployeeConfigListComponent.normContract(this.contractFilter());
-        if (wanted && !this.contractOptions().some(o => o.value === wanted)) this.contractFilter.set(null);
+        // Les contrats choisis qui n'existent plus dans les nouveaux pays sont retirés du filtre.
+        const known = new Set(this.contractOptions().map(o => o.value));
+        const kept = this.contractFilter().filter(c => known.has(EmployeeConfigListComponent.normContract(c)!));
+        if (kept.length !== this.contractFilter().length) this.contractFilter.set(kept);
       });
       this.page.set(0);
       this.load();
       this.loadKpis();
     });
   });
-  readonly statusFilter     = signal<string | null>(null);
-  readonly departmentFilter = signal<string | null>(null);
-  readonly contractFilter   = signal<string | null>(null);
+  /** Multi-sélection ; vide = statut par défaut du service RH (collaborateurs en poste). */
+  readonly statusFilter     = signal<string[]>([]);
+  readonly departmentFilter = signal<string[]>([]);
+  readonly contractFilter   = signal<string[]>([]);
   readonly viewMode = signal<'grid' | 'list'>('grid');
   /** 0-indexé, comme `daf-pagination`. */
   readonly page     = signal(0);
@@ -184,9 +191,9 @@ export class EmployeeConfigListComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.statusFilter.set(s.statusFilter);
-    this.departmentFilter.set(s.departmentFilter);
-    this.contractFilter.set(s.contractFilter);
+    this.statusFilter.set(many(s.statusFilter));
+    this.departmentFilter.set(many(s.departmentFilter));
+    this.contractFilter.set(many(s.contractFilter));
     this.viewMode.set(s.viewMode ?? 'grid');
     this.employeeSort.set(s.employeeSort);
     this.page.set(s.page);
@@ -222,10 +229,10 @@ export class EmployeeConfigListComponent implements OnInit {
     const single = ids.length === 1 ? ids[0] : null;
     const fetch = (id: number | null) => this.hrService.getContractTypes(id)
       .pipe(map(list => list.map(t => ({ ...t, paysId: single != null ? null : id }))));
-    const many = ids.length ? ids : this.paysList().map(p => p.id);
+    const allIds = ids.length ? ids : this.paysList().map(p => p.id);
     const source = single != null
       ? fetch(single)
-      : forkJoin([fetch(null), ...many.map(id => fetch(id))]).pipe(map(lists => lists.flat()));
+      : forkJoin([fetch(null), ...allIds.map(id => fetch(id))]).pipe(map(lists => lists.flat()));
     source.subscribe(list => {
       if (current !== this.contractTypesSeq) return;
       this.contractTypes.set(list);
@@ -292,16 +299,16 @@ export class EmployeeConfigListComponent implements OnInit {
     return this.hrService.listEmployees({
       ...extra,
       paysId: this.paysFilter(),
-      status: this.statusFilter() ?? undefined,
+      status: this.statusFilter(),
       department: this.departmentFilter(),
       page: 0,
       size: ALL_EMPLOYEES,
     }).pipe(
       map(p => p.content ?? []),
       switchMap(all => this.savedContracts(all.map(e => e.userId)).pipe(map(saved => {
-        const wanted = EmployeeConfigListComponent.normContract(this.contractFilter());
-        const staff = wanted
-          ? all.filter(e => EmployeeConfigListComponent.normContract(saved[e.userId] ?? e.contractType) === wanted)
+        const wanted = this.contractFilter().map(c => EmployeeConfigListComponent.normContract(c)!);
+        const staff = wanted.length
+          ? all.filter(e => wanted.includes(EmployeeConfigListComponent.normContract(saved[e.userId] ?? e.contractType) ?? ''))
           : all;
         return { staff, saved };
       }))),
@@ -383,11 +390,11 @@ export class EmployeeConfigListComponent implements OnInit {
     // Sans filtre contrat : pagination serveur. Avec : périmètre entier recoupé sur le
     // contrat affiché (voir `loadScope()`), puis découpé en pages ici.
     const page$: Observable<{ content: EmployeeListItem[]; totalElements: number; totalPages: number;
-                              saved?: Record<number, string> }> = !this.contractFilter()
+                              saved?: Record<number, string> }> = !this.contractFilter().length
       ? this.hrService.listEmployees({
           search: this.searchText(),
           paysId: this.paysFilter(),
-          status: this.statusFilter() ?? undefined,
+          status: this.statusFilter(),
           department: this.departmentFilter(),
           page: this.page(),
           size,
@@ -453,21 +460,21 @@ export class EmployeeConfigListComponent implements OnInit {
   readonly filterFields = computed<FilterField[]>(() => [{
     name: 'status',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_STATUS'),
-    type: 'select',
-    // Sans statut, le service RH ne renvoie que les collaborateurs en poste.
+    type: 'multiselect',
+    // Sans statut coché, le service RH ne renvoie que les collaborateurs en poste.
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_IN_POST'),
     options: LIFECYCLE_STATUSES.map(s => ({ value: s, label: this.lifecycleLabel(s) })),
   }, {
     name: 'department',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_DEPARTMENT'),
-    type: 'select',
+    type: 'multiselect',
     searchable: true,
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_ALL'),
     options: departmentFilterOptions(this.filterOptions(), this.translate.currentLang()),
   }, {
     name: 'contract',
     label: this.t('PAYROLL.ENGINE_RESULTS.FILTER_CONTRACT'),
-    type: 'select',
+    type: 'multiselect',
     placeholder: this.t('PAYROLL.ENGINE_RESULTS.FILTER_ALL'),
     // Liste RH « Type de contrat » (/rh/admin?tab=lists), dans son ordre et avec ses libellés.
     // Valeur = code ramené au code de paie, comparé au contrat affiché (voir `loadScope()`).
@@ -503,17 +510,17 @@ export class EmployeeConfigListComponent implements OnInit {
     resetLabel: this.t('PAYROLL.ENGINE_RESULTS.FILTER_RESET'),
     triggerLabel: this.t('PAYROLL.ENGINE_RESULTS.FILTER_TRIGGER'),
     initialValues: {
-      status:     this.statusFilter() ? [this.statusFilter()!] : [],
-      department: this.departmentFilter() ? [this.departmentFilter()!] : [],
-      contract:   this.contractFilter() ? [EmployeeConfigListComponent.normContract(this.contractFilter())!] : [],
+      status:     this.statusFilter(),
+      department: this.departmentFilter(),
+      contract:   [...new Set(this.contractFilter().map(c => EmployeeConfigListComponent.normContract(c)!))],
     },
   }));
 
   applyFilters(result: FilterResult): void {
     // Pays : plus dans le panneau — ce sont les drapeaux de la barre (`followPays`).
-    this.statusFilter.set((result['status'] as string | null) || null);
-    this.departmentFilter.set((result['department'] as string | null) || null);
-    this.contractFilter.set((result['contract'] as string | null) || null);
+    this.statusFilter.set(many(result['status']));
+    this.departmentFilter.set(many(result['department']));
+    this.contractFilter.set(many(result['contract']));
     this.page.set(0);
     this.load();
     this.loadKpis();

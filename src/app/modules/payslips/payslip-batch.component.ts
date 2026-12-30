@@ -51,7 +51,6 @@ import { NotificationService } from '../../core/notification.service';
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
 import { PayslipBatchService, PayslipPageResult, type PayslipBatchResult } from '../../core/payslip-batch.service';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
-import { pickValue } from '../../shared/filter-utils';
 import { saveBlob } from '../../shared/blob-download';
 import { flagDataUri } from '../../shared/country-flags';
 import { PaysNamesService } from '../../core/pays-names.service';
@@ -79,6 +78,10 @@ const REPORT_GUIDE_STEPS: GuideStep[] = [
   guideStep('PAYSLIP_REPORT', 'KPIS',    'monitoring',   'ps-rep-kpis'),
   guideStep('PAYSLIP_REPORT', 'TABLE',   'table_rows',   'ps-rep-table'),
 ];
+
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
 
 const MAX_SIZE_MB = 50;
 
@@ -254,7 +257,7 @@ export class PayslipBatchComponent implements OnInit {
       this.routeId.set(p.get('id'));
       this.detailSearch.set('');
       this.presetToFix();
-      this.statusFilter.set(null);
+      this.statusFilter.set([]);
       this.detailPage.set(0);
     });
     this.loading.set(true);
@@ -593,27 +596,29 @@ export class PayslipBatchComponent implements OnInit {
    * fichier (SharePoint remplace les fiches des mêmes collaborateurs, le lot précédent reste
    * dans l'historique) ; « Garder » ferme la pop-up sans rien envoyer.
    */
+  /** Lot déjà distribué, affiché par `#existingTpl` (pop-up « Mois déjà distribué »). */
+  readonly existingInfo = signal<{ period: string; date: string; file: string; count: number } | null>(null);
+  private readonly existingTpl = viewChild<TemplateRef<unknown>>('existingTpl');
+
   private confirmReplace(existing: PayslipHistoryEntry): void {
     const C = 'PAYROLL.PAYSLIPS.CONFIRM.';
-    const body = [
-      this.t(`${C}EXISTING_BODY`, {
+    this.existingInfo.set({
+      period: `${this.periodLabel(this.periodYear(), this.periodMonth())} · ${this.selectedPaysName()}`,
+      date:   this.existingDate(),
+      file:   existing.fileName,
+      count:  existing.result.totalPages,
+    });
+    this.modalService.open({
+      width: '440px',
+      title: this.t(`${C}EXISTING_TITLE`),
+      icon: 'warning',
+      body: this.existingTpl() ?? this.t(`${C}EXISTING_BODY`, {
         period: this.periodLabel(this.periodYear(), this.periodMonth()),
         pays:   this.selectedPaysName(),
         date:   this.existingDate(),
         file:   existing.fileName,
         count:  existing.result.totalPages,
       }),
-      this.t(`${C}EXISTING_QUESTION`),
-    ].join(' ');
-    this.modalService.open({
-      resizable: true,
-      maximizable: true,
-      minWidth: '360px',
-      minHeight: '260px',
-      title: this.t(`${C}EXISTING_TITLE`),
-      icon: 'warning',
-      size: 'sm',
-      body,
       buttons: [
         { label: this.t(`${C}CANCEL`), variant: 'secondary', action: ref => ref.close() },
         { label: this.t(`${C}CHANGE`), variant: 'secondary', icon: 'swap_horiz',
@@ -982,8 +987,8 @@ export class PayslipBatchComponent implements OnInit {
   /** Seulement les pages à corriger — case du panneau Filtres (cochée d'office quand le lot
    *  a des pages à corriger, voir `ngOnInit`). */
   readonly toFixOnly = signal(false);
-  /** Statut choisi dans le panneau Filtres (null = tous). */
-  readonly statusFilter = signal<PageOutcome | null>(null);
+  /** Statuts cochés dans le panneau Filtres (vide = tous). */
+  readonly statusFilter = signal<PageOutcome[]>([]);
 
   /** Tableau de la lib, comme les listes Finance et le simulateur : nu (il porte son propre
    *  cadre), sans en-tête de carte, lignes survolées, outils communs (`tableTools`). Les
@@ -1053,7 +1058,7 @@ export class PayslipBatchComponent implements OnInit {
     (this.result()?.details ?? [])
       .filter(d => {
         const o = this.outcome(d);
-        return (!this.toFixOnly() || o !== 'FILED') && (!this.statusFilter() || o === this.statusFilter());
+        return (!this.toFixOnly() || o !== 'FILED') && (this.statusFilter().length === 0 || this.statusFilter().includes(o));
       })
       .map(d => {
         const o = this.outcome(d);
@@ -1107,7 +1112,7 @@ export class PayslipBatchComponent implements OnInit {
       .sort((a, b) => PayslipBatchComponent.RANK[a] - PayslipBatchComponent.RANK[b]);
     return [
       { name: 'toFix', label: this.t('PAYROLL.PAYSLIPS.REPORT.TO_FIX_ONLY'), type: 'checkbox' },
-      { name: 'status', label: this.t('PAYROLL.PAYSLIPS.TABLE.STATUS'), type: 'select',
+      { name: 'status', label: this.t('PAYROLL.PAYSLIPS.TABLE.STATUS'), type: 'multiselect',
         placeholder: this.t('PAYROLL.PAYSLIPS.HISTORY.FILTER_ALL'),
         options: outcomes.map(o => ({ value: o, label: this.t(`PAYROLL.PAYSLIPS.OUTCOME.${o}`) })) },
     ];
@@ -1122,19 +1127,19 @@ export class PayslipBatchComponent implements OnInit {
     align:        'right',
     initialValues: {
       toFix:  this.toFixOnly(),
-      status: this.statusFilter() ? [this.statusFilter()!] : [],
+      status: this.statusFilter(),
     },
   }));
 
   applyDetailFilter(result: FilterResult): void {
     this.toFixOnly.set(result['toFix'] === true);
-    this.statusFilter.set((pickValue(result, 'status') as PageOutcome | null) ?? null);
+    this.statusFilter.set(many(result['status']) as PageOutcome[]);
     this.detailPage.set(0);
   }
 
   resetDetailFilter(): void {
     this.toFixOnly.set(false);
-    this.statusFilter.set(null);
+    this.statusFilter.set([]);
     this.detailPage.set(0);
   }
 

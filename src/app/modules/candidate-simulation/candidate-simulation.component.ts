@@ -35,7 +35,7 @@ import {
 import { PayrollApiService, type PaysDto } from '../../core/payroll-api.service';
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
-import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
+import { dayRange, distinctSorted, inDayRange, rangeSeed } from '../../shared/filter-utils';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { SimulationHistoryTabsComponent } from '../../shared/simulation-history/simulation-history-tabs.component';
@@ -49,6 +49,10 @@ import type { GuideStep } from '../../shared/guide/page-guide.types';
 const guideStep = (key: string, icon: string, target?: string): GuideStep => ({
   icon, titleKey: `GUIDE.CANDIDATE_SIMULATION.${key}_TITLE`, textKey: `GUIDE.CANDIDATE_SIMULATION.${key}_TEXT`, target,
 });
+/** Valeurs d'un filtre multi-sélection (accepte aussi l'ancienne forme scalaire). */
+const many = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).filter(x => x != null && x !== '').map(String);
+
 const GUIDE_STEPS: GuideStep[] = [
   guideStep('WELCOME', 'person_search', 'cand-list-header'),
   guideStep('KPIS',    'monitoring',    'cand-list-kpis'),
@@ -199,9 +203,9 @@ export class CandidateSimulationComponent implements OnInit {
   // recherche et le filtre ici retravaillent `candidateList()` déjà chargée en mémoire ;
   // les KPI restent calculés sur la liste complète, non filtrée.
   readonly searchText = signal('');
-  readonly statusFilter = signal('');
-  readonly positionFilter = signal<string | null>(null);
-  readonly locationFilter = signal<string | null>(null);
+  readonly statusFilter = signal<string[]>([]);
+  readonly positionFilter = signal<string[]>([]);
+  readonly locationFilter = signal<string[]>([]);
   /** Plage « Dernière soumission » telle qu'émise par le panneau (`Date[]`). */
   readonly submittedFilter = signal<Date[] | null>(null);
   /** Cartes par défaut, comme /finance/affaires et /payroll/simulator ; le tableau reste
@@ -238,10 +242,10 @@ export class CandidateSimulationComponent implements OnInit {
       const matchesQuery = !query
         || `${c.firstName} ${c.lastName}`.toLowerCase().includes(query)
         || (c.appliedPosition ?? '').toLowerCase().includes(query);
-      const matchesStatus = !status || c.latestStatus === status;
+      const matchesStatus = status.length === 0 || status.includes(c.latestStatus);
       return matchesQuery && matchesStatus
-        && (!position || c.appliedPosition === position)
-        && (!location || c.candidateLocation === location)
+        && (position.length === 0 || position.includes(c.appliedPosition ?? ''))
+        && (location.length === 0 || location.includes(c.candidateLocation ?? ''))
         && inDayRange(c.latestSubmittedAt, submitted);
     });
   });
@@ -252,20 +256,20 @@ export class CandidateSimulationComponent implements OnInit {
   readonly filterFields = computed<FilterField[]>(() => [{
     name: 'status',
     label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_STATUS'),
-    type: 'select',
+    type: 'multiselect',
     placeholder: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_ALL'),
     options: (['PENDING', 'APPROVED', 'REJECTED'] as const).map(s => ({ value: s, label: this.statusLabel(s) })),
   }, {
     name: 'position',
     label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_POSITION'),
-    type: 'select',
+    type: 'multiselect',
     searchable: true,
     placeholder: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_ALL'),
     options: distinctSorted(this.candidateList().map(c => c.appliedPosition)).map(p => ({ value: p, label: p })),
   }, {
     name: 'location',
     label: this.t('PAYROLL.CANDIDATE_SIMULATION.CAND_COL_ENTITY'),
-    type: 'select',
+    type: 'multiselect',
     searchable: true,
     placeholder: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_ALL'),
     options: distinctSorted(this.candidateList().map(c => c.candidateLocation)).map(l => ({ value: l, label: l })),
@@ -281,20 +285,20 @@ export class CandidateSimulationComponent implements OnInit {
     cancelLabel: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_CANCEL'),
     resetLabel: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_RESET'),
     triggerLabel: this.t('PAYROLL.CANDIDATE_SIMULATION.FILTER_TRIGGER'),
-    // `daf-filter` seeds `initialValues` once, in its own internal shape — a `select`
-    // field is a `string[]` there (normalizes to a scalar only on `apply`).
+    // `daf-filter` seeds `initialValues` once, in its own internal shape — a
+    // `multiselect` field is a `string[]` there.
     initialValues: {
-      status: this.statusFilter() ? [this.statusFilter()] : [],
-      position:  this.positionFilter() ? [this.positionFilter()!] : [],
-      location:  this.locationFilter() ? [this.locationFilter()!] : [],
+      status:    this.statusFilter(),
+      position:  this.positionFilter(),
+      location:  this.locationFilter(),
       submitted: this.submittedFilter(),
     },
   }));
 
   applyFilters(result: FilterResult): void {
-    this.statusFilter.set((result['status'] as string | null) ?? '');
-    this.positionFilter.set(pickValue(result, 'position'));
-    this.locationFilter.set(pickValue(result, 'location'));
+    this.statusFilter.set(many(result['status']));
+    this.positionFilter.set(many(result['position']));
+    this.locationFilter.set(many(result['location']));
     this.submittedFilter.set(rangeSeed(result['submitted']));
     this.page.set(0);
     // Pays : plus dans le panneau — ce sont les drapeaux de la barre (`followPays`).
@@ -401,9 +405,9 @@ export class CandidateSimulationComponent implements OnInit {
     this.loadedPays = this.candidatePaysId();
     if (saved) {
       this.searchText.set(saved.searchText);
-      this.statusFilter.set(saved.statusFilter);
-      this.positionFilter.set(saved.positionFilter);
-      this.locationFilter.set(saved.locationFilter);
+      this.statusFilter.set(many(saved.statusFilter));
+      this.positionFilter.set(many(saved.positionFilter));
+      this.locationFilter.set(many(saved.locationFilter));
       this.submittedFilter.set(saved.submittedFilter);
       this.candidateSort.set(saved.sort);
       this.pageSize.set(saved.pageSize);

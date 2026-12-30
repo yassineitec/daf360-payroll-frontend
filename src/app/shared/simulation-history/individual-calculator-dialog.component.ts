@@ -346,7 +346,8 @@ export class IndividualCalculatorDialogComponent implements OnInit {
     const ref = this.modal.open({
       title: this.t('PAYROLL.SIMULATION_SAVE.TITLE'),
       icon: 'save',
-      size: 'sm',
+      // Plus large que `sm` : le titre « Enregistrer cette simulation ? » s'affiche en entier.
+      width: '520px',
       closeOnBackdrop: false,
       body: this.confirmTpl(),
       buttons: [],

@@ -317,7 +317,7 @@ export class AdvanceRulesAdminComponent implements OnInit {
     return [
       { name: 'state', label: this.t('PAYROLL.SALARY_ADVANCES.RULES.STATE'), type: 'select', placeholder: all, options: this.stateOptions() },
       {
-        name: 'currency', label: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CURRENCY'), type: 'select', placeholder: all,
+        name: 'currency', label: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CURRENCY'), type: 'multiselect', placeholder: all,
         options: [...new Set(this.scopedPolicies().map(p => p.currency))].sort().map(c => ({ value: c, label: c })),
       },
     ];
@@ -333,7 +333,7 @@ export class AdvanceRulesAdminComponent implements OnInit {
     // Amorçage de `daf-filter` (lu une fois), à sa forme interne : un `select` y est un `string[]`.
     initialValues: {
       state:    seedSelect(this.filters(), 'state'),
-      currency: seedSelect(this.filters(), 'currency'),
+      currency: many(this.filters()['currency']),
     },
   }));
 
@@ -355,11 +355,11 @@ export class AdvanceRulesAdminComponent implements OnInit {
   readonly rows = computed<TableRow[]>(() => {
     const q = this.search().trim().toLowerCase();
     const state = pickValue(this.filters(), 'state');
-    const currency = pickValue(this.filters(), 'currency');
+    const currencies = many(this.filters()['currency']);
     return this.scopedPolicies()
       .filter(p => (!q || this.paysName(p.paysId).toLowerCase().includes(q))
         && (!state || p.isActive === (state === 'open'))
-        && (!currency || p.currency === currency))
+        && (currencies.length === 0 || currencies.includes(p.currency)))
       .map(p => ({
         pays: `${this.paysName(p.paysId)} · ${p.currency}`,
         months: this.t('PAYROLL.SALARY_ADVANCES.N_MONTHS', { count: p.maxInstallments }),
@@ -548,6 +548,12 @@ type PolicyForm = Omit<AdvancePolicy, 'maxInstallments' | 'minSeniorityMonths'> 
 function seedSelect(applied: FilterResult, name: string): string[] {
   const v = pickValue(applied, name);
   return v ? [v] : [];
+}
+
+/** Valeurs d'un `multiselect` appliqué — ou d'un ancien `select` mémorisé (`string`). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(String);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function blankPolicy(): PolicyForm {
