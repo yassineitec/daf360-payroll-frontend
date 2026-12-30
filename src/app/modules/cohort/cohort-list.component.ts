@@ -35,6 +35,10 @@ import { monthOfDate } from '../../core/currency.service';
 import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { type TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
+import { SimulationHistoryTabsComponent } from '../../shared/simulation-history/simulation-history-tabs.component';
+import { NewSimulationChooserService } from '../../shared/simulation-history/new-simulation-chooser.service';
+import { NewSimulationHostComponent } from '../../shared/simulation-history/new-simulation-host.component';
+import { NotificationService } from '../../core/notification.service';
 import { CohortHistoryService, type CohortEntryFigures, type CohortHistoryEntry } from './cohort-history.service';
 
 /** Une simulation : sa version la plus récente (`e`), son numéro (1re version) et son nombre de versions. */
@@ -67,9 +71,10 @@ interface SummaryCard {
     TranslatePipe,
     ButtonComponent, DafCellDirective, DataTableComponent, EntityCardComponent, MetricCardComponent,
     PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent, TabsComponent,
-    RowActionsMenuComponent,
+    RowActionsMenuComponent, SimulationHistoryTabsComponent, NewSimulationHostComponent,
   ],
   templateUrl: './cohort-list.component.html',
+  providers: [NewSimulationChooserService],
 })
 export class CohortListComponent implements OnInit {
   private readonly router    = inject(Router);
@@ -80,6 +85,8 @@ export class CohortListComponent implements OnInit {
   /** Devise d'affichage du shell, avec les taux finance du simulateur (même conversion partout). */
   private readonly fx        = inject(PayrollFxDisplayService);
   private readonly history   = inject(CohortHistoryService);
+  private readonly notify    = inject(NotificationService);
+  private readonly chooser   = inject(NewSimulationChooserService);
 
   readonly table = viewChild(DataTableComponent);
 
@@ -167,7 +174,7 @@ export class CohortListComponent implements OnInit {
   private readonly ofPays = computed((): Row[] => {
     const pays = this.paysFilter();
     const groups = new Map<string, CohortHistoryEntry[]>();
-    for (const e of this.history.entries()) {          // plus récente d'abord
+    for (const e of this.history.savedEntries()) {     // plus récente d'abord ; brouillons exclus
       if (pays != null && e.paysId !== pays) continue;
       const k = CohortHistoryService.scopeKey(e);
       groups.set(k, [...(groups.get(k) ?? []), e]);
@@ -524,18 +531,20 @@ export class CohortListComponent implements OnInit {
 
   // ── Actions ────────────────────────────────────────────────────────────────
   /** Depuis l'onglet « Par employé », le formulaire s'ouvre déjà en mode employé. */
+  /** « Nouvelle simulation » : pop-up Individuelle / Cohorte, puis le formulaire choisi. */
   newSimulation(): void {
-    this.router.navigate(['new'], {
-      relativeTo: this.route,
-      queryParams: this.scope() === 'EMPLOYEE' ? { scope: 'EMPLOYEE' } : {},
-    });
+    this.chooser.open();
   }
   open(id: number): void { this.router.navigate([id], { relativeTo: this.route }); }
   duplicate(id: number): void { this.router.navigate(['new'], { relativeTo: this.route, queryParams: { from: id } }); }
   /** Supprime la simulation avec toutes ses versions. */
   remove(id: number): void {
-    this.history.removeSimulation(id);
-    if (this.page() > 0 && this.page() >= this.totalPages()) this.page.set(this.totalPages() - 1);
+    this.history.removeSimulation(id).subscribe({
+      next: () => {
+        if (this.page() > 0 && this.page() >= this.totalPages()) this.page.set(this.totalPages() - 1);
+      },
+      error: () => this.notify.error(this.t('PAYROLL.SIMULATION_SAVE.DELETE_ERROR')),
+    });
   }
 
   // ── Formatage ──────────────────────────────────────────────────────────────

@@ -52,6 +52,7 @@ const MODULE_TONE: Record<string, Tone> = {
   'employee-config':      'secondary',
   'cohort':               'tertiary',
   'engine-results':       'teal',
+  'remunerations':        'teal',
   'period-closure':       'teal',
   'candidate-simulation': 'tertiary',
   'calibration':          'secondary',
@@ -90,7 +91,8 @@ export class HomeComponent {
 
     return PAYROLL_NAV_DEFS
       .flatMap(def => def.children ?? [def])
-      .filter(def => !!def.route && def.id !== 'accueil')
+      // « Historique » (simulations) n'a pas de page à lui : ses trois onglets ont leur carte.
+      .filter(def => !!def.route && def.id !== 'accueil' && def.id !== 'simulation-history')
       .filter(def =>
         !def.permissions.length ||
         def.permissions.some(code => this.userStore.hasPermission(code)),

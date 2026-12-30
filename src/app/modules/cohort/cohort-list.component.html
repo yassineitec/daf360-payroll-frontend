@@ -8,12 +8,15 @@
   <daf-page-header
     [breadcrumbs]="breadcrumbs()"
     (breadcrumbNavigate)="onCrumb($event)"
-    [title]="'PAYROLL.COHORT.TITLE' | translate"
+    [title]="'PAYROLL.SIM_HISTORY.TITLE' | translate"
     [subtitle]="(canSeeIndividuals() ? 'PAYROLL.COHORT.SUBTITLE_INDIVIDUAL' : 'PAYROLL.COHORT.SUBTITLE') | translate">
     <daf-button pageActions
-      [options]="{ variant: 'teal', label: ('PAYROLL.COHORT.HOME.NEW_BTN' | translate), iconStart: 'add' }"
+      [options]="{ variant: 'teal', label: ('PAYROLL.SIM_HISTORY.NEW_BTN' | translate), iconStart: 'add' }"
       (onClick)="newSimulation()" />
   </daf-page-header>
+
+  <!-- Onglets de l'historique : Individuelle | Cohorte (ici) | Offres. -->
+  <app-simulation-history-tabs active="cohort" />
 
   <!-- Synthèse de la simulation la plus récente : effectif, masse nette, cotisations &
        fiscalité, coût employeur (mis en avant). -->
@@ -98,3 +101,6 @@
 
 </daf-page>
 
+
+<!-- Calculatrices « Nouvelle simulation » (pop-up). -->
+<app-new-simulation-host />

@@ -5,17 +5,40 @@
   fiches de paie », 4 KPI en grille, barre de recherche + filtres + bascule cartes /
   tableau, puis les lots (cartes par défaut). Un clic ouvre le rapport du lot.
 -->
-<daf-page [loading]="loading()" [kpis]="4" headerSize="md">
+<!--
+  Deux enveloppes, même contenu (#body) :
+  - page seule (/payroll/payslips, entrée « Fiches de paie » du menu) : daf-page + en-tête ;
+  - `embedded` (liste insérée dans une autre page ; non utilisé aujourd'hui) :
+    pas de daf-page ni de titre, le bouton « Distribuer » passe en tête du contenu.
+-->
+@if (embedded()) {
+  <div class="flex flex-col gap-6">
+    <div class="flex justify-end" data-guide="ps-list-new">
+      <daf-button
+        [options]="{ variant: 'teal', label: ('PAYROLL.PAYSLIPS.LIST.NEW_BTN' | translate), iconStart: 'add' }"
+        (onClick)="newBatch()" />
+    </div>
+    @if (loading()) {
+      <p class="text-body-md text-on-surface-variant" role="status">{{ 'PAYROLL.PERIOD_CLOSURE.PAYSLIPS_LOADING' | translate }}</p>
+    } @else {
+      <ng-container [ngTemplateOutlet]="body" />
+    }
+  </div>
+} @else {
+  <daf-page [loading]="loading()" [kpis]="4" headerSize="md">
+    <daf-page-header data-guide="ps-list-header"
+      [title]="'PAYROLL.PAYSLIPS.TITLE' | translate"
+      [subtitle]="'PAYROLL.PAYSLIPS.SUBTITLE' | translate"
+      size="md">
+      <daf-button pageActions data-guide="ps-list-new"
+        [options]="{ variant: 'teal', label: ('PAYROLL.PAYSLIPS.LIST.NEW_BTN' | translate), iconStart: 'add' }"
+        (onClick)="newBatch()" />
+    </daf-page-header>
+    <ng-container [ngTemplateOutlet]="body" />
+  </daf-page>
+}
 
-  <daf-page-header data-guide="ps-list-header"
-    [title]="'PAYROLL.PAYSLIPS.TITLE' | translate"
-    [subtitle]="'PAYROLL.PAYSLIPS.SUBTITLE' | translate"
-    size="md">
-    <daf-button pageActions data-guide="ps-list-new"
-      [options]="{ variant: 'teal', label: ('PAYROLL.PAYSLIPS.LIST.NEW_BTN' | translate), iconStart: 'add' }"
-      (onClick)="newBatch()" />
-  </daf-page-header>
-
+<ng-template #body>
   <!-- KPI — sur le dernier lot de chaque pays + mois (un mois relancé ne compte qu'une fois).
        Tuiles de RÉSULTAT, aucune cliquable : les lots à vérifier se filtrent dans le panneau.
        D'abord la question qu'on se pose : quel mois est distribué, et à quel point. -->
@@ -33,12 +56,6 @@
       [label]="'PAYROLL.PAYSLIPS.LIST.KPI.BATCHES' | translate"
       [value]="kpiBatches()" [options]="kpiBatchesOptions()" />
   </section>
-
-  <!-- Le journal ne vit que dans ce navigateur (le service RH ne garde pas les lots). -->
-  <div data-guide="ps-list-note" class="notice notice--info" role="note">
-    <span class="material-symbols-outlined notice__icon" aria-hidden="true">info</span>
-    <span>{{ 'PAYROLL.PAYSLIPS.LIST.BROWSER_NOTE' | translate }}</span>
-  </div>
 
   <daf-search-toolbar data-guide="ps-list-toolbar"
     [placeholder]="'PAYROLL.PAYSLIPS.LIST.SEARCH' | translate"
@@ -99,7 +116,9 @@
       </ng-template>
     </daf-data-table>
   </div>
-</daf-page>
+</ng-template>
 
-<app-page-guide storageKey="payslips" [steps]="guideSteps" />
+@if (!embedded()) {
+  <app-page-guide storageKey="payslips" [steps]="guideSteps" />
+}
 

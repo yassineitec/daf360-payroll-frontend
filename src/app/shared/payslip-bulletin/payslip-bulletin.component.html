@@ -3,6 +3,7 @@
 
 <!-- ── Indicateurs : Brut → CNSS → IRPP → Net, à lire comme un bulletin. Les écarts N-1
      (`deltas`) ne sont passés que par /payroll/engine-run. ── -->
+@if (showKpis() && show('overview')) {
 <section class="kpi-section kpi-grid">
   <daf-metric-card
     [label]="'PAYROLL.ENGINE_RUN.KPI_GROSS' | translate"
@@ -33,7 +34,9 @@
                  help: 'PAYROLL.ENGINE_RUN.KPI_NET_HELP' | translate, helpPlacement: 'top' }">
   </daf-metric-card>
 </section>
+}
 
+@if (show('rubriques')) {
 <!-- Actions propres à la page (projetées) : exports, impression… -->
 <ng-content />
 
@@ -68,11 +71,12 @@
   <span>{{ 'PAYROLL.ENGINE_RUN.KPI_NET_PAY' | translate }}</span>
   <span class="bulletin__amount">{{ money(totals().net) }}</span>
 </div>
+}
 
 <!-- ── Coût pour l'entreprise : ce que l'employeur paie EN PLUS du brut (cotisations
      patronales des Règles de paie actives) et le coût employeur, mois et an. Calcul ancien
      (charges patronales fausses avant la correction du moteur) : un message à la place. ── -->
-@if (employerCost(); as c) {
+@if (show('overview') && employerCost(); as c) {
   <section class="bulletin">
     <daf-section-title [title]="'PAYROLL.ENGINE_RUN.SECTION_EMPLOYER' | translate" />
     @if (c.legacy) {
@@ -99,7 +103,7 @@
      donne que les parts (%) : les montants sont dans les indicateurs et le bulletin (ils
      restent dans l'infobulle de chaque part). Info-bulle sans titre : le titre de la
      section le porte déjà. ── -->
-@if (grossSplit().length) {
+@if (show('overview') && grossSplit().length) {
   <daf-section-card helpTrigger="hover"
     [help]="'PAYROLL.ENGINE_RUN.SPLIT_HELP' | translate">
     <div class="split">

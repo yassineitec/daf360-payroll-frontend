@@ -225,6 +225,34 @@
           (breadcrumbNavigate)="onCrumb($event)" />
 
         <aside class="dp">
+          <!-- Fin de simulation : Enregistrer / Ne pas enregistrer. Le calcul reste hors de
+               l'historique tant qu'il n'est pas enregistré. -->
+          @if (isDraft()) {
+            <daf-section-card>
+              <div class="flex flex-col gap-3 border-l-4 border-teal bg-surface-container p-5" role="region"
+                   [attr.aria-label]="'PAYROLL.SIMULATION_SAVE.TITLE' | translate">
+                <div class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-teal" aria-hidden="true">bookmark_add</span>
+                  <div>
+                    <p class="text-body-md font-bold text-on-surface">{{ 'PAYROLL.SIMULATION_SAVE.TITLE' | translate }}</p>
+                    <p class="text-body-sm text-on-surface-variant">{{ 'PAYROLL.SIMULATION_SAVE.TEXT' | translate }}</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'delete',
+                                 disabled: draftBusy(),
+                                 label: ('PAYROLL.SIMULATION_SAVE.DISCARD' | translate) }"
+                    (onClick)="discardDraft()" />
+                  <daf-button
+                    [options]="{ variant: 'teal', size: 'sm', fullWidth: true, iconStart: 'save',
+                                 disabled: draftBusy(),
+                                 label: ((draftBusy() ? 'PAYROLL.SIMULATION_SAVE.SAVING' : 'PAYROLL.SIMULATION_SAVE.SAVE') | translate) }"
+                    (onClick)="saveDraft()" />
+                </div>
+              </div>
+            </daf-section-card>
+          }
           <daf-section-card>
             <!-- Plusieurs simulations du même périmètre : Toutes | Sim. A | Sim. B… (un clic sur une
                  colonne de l'histogramme choisit aussi l'onglet). -->

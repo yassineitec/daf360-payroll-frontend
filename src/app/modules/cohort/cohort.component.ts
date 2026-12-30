@@ -24,6 +24,7 @@ import {
 import { UserStore } from '../../core/user.store';
 import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { monthOfDate } from '../../core/currency.service';
+import { NotificationService } from '../../core/notification.service';
 import { CohortHistoryService, type CohortHistoryEntry } from './cohort-history.service';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
 import { saveBlob } from '../../shared/blob-download';
@@ -343,6 +344,7 @@ interface StratumLine { key: string; label: string; current: number; projected: 
 })
 export class CohortComponent implements OnInit {
   private readonly router    = inject(Router);
+  private readonly notify    = inject(NotificationService);
   private readonly route     = inject(ActivatedRoute);
   private readonly api       = inject(PayrollApiService);
   private readonly hrRef     = inject(HrRefApiService);
@@ -1459,7 +1461,9 @@ export class CohortComponent implements OnInit {
   ngOnInit(): void {
     this.api.listPayrollPays().subscribe(list => this.paysList.set(list));
     // `new` | `:id` | `:id/edit` (voir `cohortMatcher`) — même composant, il suit l'URL.
-    this.route.paramMap.subscribe(p => this.onRouteChange(p.get('id'), !!p.get('edit')));
+    // L'historique enregistré vient du serveur : la fiche `:id` attend qu'il soit chargé.
+    this.route.paramMap.subscribe(p =>
+      this.history.ensureLoaded().subscribe(() => this.onRouteChange(p.get('id'), !!p.get('edit'))));
   }
 
   // ── Historique (ce navigateur) ────────────────────────────────────────────
@@ -1564,9 +1568,12 @@ export class CohortComponent implements OnInit {
     else if (this.figuresDimmed()) setTimeout(() => this.openCoverageModal());
   }
 
-  /** Un calcul réussi : rangé dans l'historique, puis sa fiche `/payroll/cohort/:id`. */
+  /**
+   * Un calcul réussi : brouillon (hors historique), puis sa fiche `/payroll/cohort/:id`, qui
+   * propose « Enregistrer » / « Ne pas enregistrer ».
+   */
   private saveAndOpen(result: CohortAggregateResponse | null, employeeResult: EmployeeWhatIfResponse | null): void {
-    const entry = this.history.add({
+    const entry = this.history.addDraft({
       paysId: this.paysId()!,
       scopeMode: this.scopeMode(), scopeLabel: this.scopeLabel(),
       grade: this.grade(), discipline: this.discipline(), contractType: this.contractType(),
@@ -1582,6 +1589,41 @@ export class CohortComponent implements OnInit {
     const p = this.route.snapshot.paramMap;
     if (p.get('id') === String(root) && !p.get('edit')) this.onRouteChange(String(root), false);
     else this.router.navigate([String(root)], { relativeTo: this.route.parent });
+  }
+
+  // ── Enregistrer / Ne pas enregistrer ──────────────────────────────────────
+  /** La fiche affichée est un calcul pas encore enregistré. */
+  readonly isDraft = computed(() => !!this.currentEntry()?.draft && !this.editing());
+  readonly draftBusy = signal(false);
+
+  /** « Enregistrer » : la simulation entre dans l'historique (serveur), sa fiche reste ouverte. */
+  saveDraft(): void {
+    const id = this.currentId();
+    if (id == null || this.draftBusy()) return;
+    this.draftBusy.set(true);
+    this.history.saveDraft(id).subscribe({
+      next: saved => {
+        this.draftBusy.set(false);
+        this.notify.success(this.t('PAYROLL.SIMULATION_SAVE.SAVED'));
+        const root = this.history.rootId(saved.id);
+        const p = this.route.snapshot.paramMap;
+        if (p.get('id') === String(root) && !p.get('edit')) this.onRouteChange(String(root), false);
+        else this.router.navigate([String(root)], { relativeTo: this.route.parent, replaceUrl: true });
+      },
+      error: () => {
+        this.draftBusy.set(false);
+        this.notify.error(this.t('PAYROLL.SIMULATION_SAVE.SAVE_ERROR'));
+      },
+    });
+  }
+
+  /** « Ne pas enregistrer » : le calcul est oublié, retour à l'historique. */
+  discardDraft(): void {
+    const id = this.currentId();
+    if (id == null || this.draftBusy()) return;
+    this.history.discardDraft(id);
+    this.notify.success(this.t('PAYROLL.SIMULATION_SAVE.DISCARDED'));
+    this.backToHome();
   }
 
   setScope(mode: string): void {

@@ -220,7 +220,7 @@
         "ENGINE_RUN": "Payroll run",
         "ENGINE_RESULTS": "Salary cost",
         "PERIOD_CLOSURE": "Payroll closing",
-        "CANDIDATE_SIMULATION": "History",
+        "CANDIDATE_SIMULATION": "Candidate offers",
         "CALIBRATION": "Calibration",
         "PARAMETER_SETS": "Parameters",
         "SETTINGS_GROUP": "Administration",
@@ -228,8 +228,10 @@
         "PAY_GROUP": "Pay & Compensation",
         "SIMULATOR_FULL": "Individual simulation",
         "COHORT_FULL": "Cohort simulation",
-        "CANDIDATE_SIMULATION_FULL": "History",
-        "BUDGET": "Forecast budget"
+        "CANDIDATE_SIMULATION_FULL": "Candidate offers",
+        "BUDGET": "Forecast budget",
+        "SIMULATION_HISTORY": "History",
+        "REMUNERATIONS": "Compensation"
       },
       "SECTION": "Payroll management"
     },
@@ -256,6 +258,18 @@
     },
     "PERIOD_CLOSURE": {
       "TITLE": "Payroll closing",
+      "VIEW_LABEL": "View",
+      "VIEW_CARDS": "Cards",
+      "VIEW_TABLE": "Table",
+      "PAYSLIPS_TITLE": "Payslips",
+      "PAYSLIPS_NONE": "No batch imported for this month.",
+      "PAYSLIPS_FILED": "{{filed}} / {{total}} payslips filed",
+      "ACTION_IMPORT": "Import payslips",
+      "ACTION_VIEW_BATCH": "View batch",
+      "IMPORT_NOW": "Import now",
+      "TAB_CLOSURE": "Closing",
+      "TAB_PAYSLIPS": "Payslips",
+      "PAYSLIPS_LOADING": "Loading payslip batches…",
       "SUBTITLE": "A closed month can no longer be recalculated. Reopening requires a reason.",
       "SUBTITLE_PAYS": "{{pays}} — A closed month can no longer be recalculated. Reopening requires a reason.",
       "YEAR": "Year",
@@ -276,7 +290,11 @@
       "CHECKLIST_ALL_OK": "All good",
       "SHOW_DETAILS": "Details",
       "HIDE_DETAILS": "Hide",
-      "CHECK_STATUS": { "OK": "OK", "ISSUE": "To review", "UNKNOWN": "Could not be checked" },
+      "CHECK_STATUS": {
+        "OK": "OK",
+        "ISSUE": "To review",
+        "UNKNOWN": "Could not be checked"
+      },
       "COL_AUTO": "Planned auto-close",
       "COL_STATE": "Status",
       "COL_CLOSED": "Closed by / on",
@@ -944,7 +962,7 @@
       "OT_CLEAR": "Back to the role / country cap",
       "OT_ERR": "The cap must be between 0 and 24 hours.",
       "REASON_REQUIRED": "Enter the reason for the change to save.",
-      "NET_AUTO_HINT": "Enter the base salary or the net: the other is calculated automatically by the payroll engine (payslip net).",
+      "NET_AUTO_HINT": "Enter the base salary, the gross or the net: the others are calculated automatically by the payroll engine (payslip net).",
       "NET_TAX_PERIOD_FROM_HIRE": "IRPP computed on {{months}} months this year (hired on {{date}}, HR file).",
       "NET_AFTER_SAVE": "Country, contract or benefits changed: the net will be recalculated on save.",
       "NET_NEEDS_PAYS": "Choose the employee's country: the gross and net will then be calculated automatically.",
@@ -1083,8 +1101,9 @@
       "GROSS_SALARY": "Gross salary",
       "GROSS_SALARY_FORM": "Base salary",
       "GROSS_TOTAL_FORM": "Gross salary",
-      "GROSS_TOTAL_HINT": "Calculated: base salary + the country's fixed bonuses and allowances. Excludes one-off bonuses and the month's absences.",
+      "GROSS_TOTAL_HINT": "Base salary + the country’s fixed bonuses and allowances. Type it in: the payroll engine works out the base salary.",
       "GROSS_TOTAL_CALCULATING": "Calculating the gross…",
+      "BASE_FROM_GROSS_CALCULATING": "Working out the base salary…",
       "CURRENCY_LABEL": "Entered currency",
       "CURRENCY_HINT": "The country's working currency is {{working}}. Pick a different one if you're entering in another currency.",
       "ENTERED_AS": "Entered as: {{amount}}",
@@ -1219,7 +1238,6 @@
         "STATUS_TO_CHECK": "To check ({{count}})",
         "STATUS_TO_CHECK_SHORT": "To check",
         "EMPTY_FILTERED": "No batch matches the search or the filters.",
-        "BROWSER_NOTE": "This browser's history: batches distributed from another computer or by a colleague are not listed here.",
         "KPI": {
           "BATCHES": "Batches processed",
           "BATCHES_HELP": "Number of payroll files processed from this browser (the latest 20).",
@@ -1250,7 +1268,7 @@
         "PROCESSING": "Processing…",
         "CANCEL": "Cancel",
         "SHAREPOINT_NOTE": "Each payslip matched by its matricule is filed to the employee's HR SharePoint folder",
-        "ALREADY_DONE": "This month was already distributed for this country on {{date}}. The same employees’ payslips will be replaced in SharePoint.",
+        "ALREADY_DONE": "This month was already distributed for this country on {{date}}. When sending, you can complete this batch or replace it.",
         "ALREADY_DONE_LINK": "View that report"
       },
       "CONFIRM": {
@@ -1261,11 +1279,11 @@
         "REPLACE_KNOWN": "This month was already distributed on {{date}}: the existing payslips will be replaced.",
         "EXISTING_TITLE": "This month was already distributed",
         "EXISTING_BODY": "The {{period}} – {{pays}} payslips were already distributed on {{date}} (file {{file}}, {{count}} payslip(s)).",
-        "EXISTING_QUESTION": "Change: the new file is distributed and replaces the same employees’ payslips in SharePoint. Keep: the existing distribution stays as it is and nothing is sent.",
-        "KEEP": "Keep",
-        "CHANGE": "Change",
+        "EXISTING_QUESTION": "Complete: the new file’s payslips are added to this batch (an employee already in it keeps the new payslip). Replace: the new file becomes the month’s batch, the old one can be restored. Either way, SharePoint only replaces the payslips of the employees in the new file.",
+        "CHANGE": "Replace",
         "CANCEL": "Cancel",
-        "OK": "Distribute"
+        "OK": "Distribute",
+        "APPEND": "Complete"
       },
       "MONTHS": {
         "JANUARY": "January",
@@ -1286,7 +1304,11 @@
         "BRAND": "Payslips",
         "MESSAGE": "Splitting the payslips and filing them to SharePoint…",
         "MESSAGE_COUNT": "Splitting the {{count}} payslips and filing them to SharePoint…",
-        "HINT": "This can take a few minutes. Please do not close this page."
+        "HINT": "This can take a few minutes. Please do not close this page.",
+        "ARIA": "Payslip distribution progress",
+        "STAGE_UPLOAD": "Uploading file",
+        "STAGE_PROCESS": "Distributing",
+        "STAGE_DONE": "Done"
       },
       "SUMMARY": {
         "TOTAL": "Pages",
@@ -1392,7 +1414,8 @@
       "NOTIFY": {
         "DONE": "Processing complete: {{success}} / {{total}} payslips distributed",
         "ERROR": "Could not process the file — check the format and try again",
-        "SAVE_FAILED": "Batch kept in this browser: saving it to the database failed, it will be retried the next time the list loads"
+        "SAVE_FAILED": "Batch kept in this browser: saving it to the database failed, it will be retried the next time the list loads",
+        "APPENDED": "{{sent}} payslip(s) added to the month’s batch: {{total}} payslip(s) in total"
       },
       "FILE": {
         "READY": "Ready for distribution",
@@ -1884,7 +1907,7 @@
       "EXISTING_CONFIRM_BODY": "A calculation already exists for {{name}} in {{period}} (result no. {{id}}). A new result will be saved alongside the existing one: both will appear in \"Salary cost\".",
       "EXISTING_CONFIRM_OK": "Run it anyway",
       "EXISTING_CONFIRM_CANCEL": "Cancel",
-      "SAVE_NOTE": "The calculation is saved in \"Salary cost\".",
+      "SAVE_NOTE": "The calculation is saved in the employee's « Calculated pay » tab.",
       "RUNNING": "Calculating...",
       "RUN_BUTTON": "Run the calculation",
       "RESULT_TITLE": "Result — Employee {{employeeId}} — {{month}}/{{year}}",
@@ -2119,7 +2142,39 @@
       "DEDUCTED": "Deducted",
       "PAID": "Paid",
       "SET_DEDUCTED": "Deduct from the salary",
-      "SET_PAID": "Stop deducting (paid leave)"
+      "SET_PAID": "Stop deducting (paid leave)",
+      "PERIOD_SUBTITLE": "{{pays}} — pay period, closing dates and input deadline.",
+      "OVERTIME_SUBTITLE": "{{pays}} — hours approved in the timesheet on weekend days: premium per day and cap of hours per day.",
+      "LEAVES_SUBTITLE": "{{pays}} — {{summary}}. Each approved day of a « Deducted » type is withheld from the salary.",
+      "KPI_PERIOD_NOW": "Current period",
+      "KPI_INPUT_LOCK": "Input locked",
+      "KPI_CLOSING_TARGET": "Closing target",
+      "KPI_AUTO_CLOSE": "Automatic closing",
+      "KPI_NONE": "None",
+      "REL_TODAY": "today",
+      "REL_IN_DAYS": "in {{days}} day(s)",
+      "REL_DAYS_AGO": "{{days}} day(s) ago",
+      "OT_KPI_CAP_VALUE": "{{hours}} h / day",
+      "OT_SRC_OWN": "Country-specific",
+      "OT_SRC_PARAMS": "Rates and scales",
+      "OT_SRC_DEFAULT": "Default",
+      "OT_CAPS_HINT_SHORT": "Hours above the cap are not paid for that day.",
+      "OT_PRIORITY_HELP": "Cap used, in this order: 1. the employee (their record in Employee salaries); 2. their role (table below); 3. the country (PLAFOND_HS_JOUR in Rates and scales); 4. otherwise 8 h per day.",
+      "OT_EXAMPLE_TITLE": "Calculation example",
+      "OT_EXAMPLE": "{{hours}} h on a {{day}}, hourly rate {{rate}} → {{hours}} × {{rate}} × {{factor}} = {{total}}",
+      "OT_COL_APPLIED": "Cap applied",
+      "OT_COL_SOURCE": "Source",
+      "OT_SOURCE_ROLE": "Role",
+      "OT_SOURCE_COUNTRY": "Country",
+      "OT_FILTER_OWN": "Own cap",
+      "OT_FILTER_COUNTRY": "Follows the country",
+      "OT_RESET_ROLE": "Back to the country's cap",
+      "DED_CARD_TITLE": "How the deduction is calculated",
+      "DED_CARD_HINT": "Each approved day of a « Deducted » type withholds one day of salary: salary ÷ working days of the period.",
+      "DED_EXAMPLE": "{{days}} days of « {{type}} » for a salary of {{salary}} and {{workDays}} working days → {{salary}} ÷ {{workDays}} × {{days}} = {{total}} withheld from pay",
+      "COL_UPDATED": "Changed on",
+      "DED_SAVED_ON": "« {{type}} »: deducted from the salary.",
+      "DED_SAVED_OFF": "« {{type}} »: paid, no more deduction."
     },
     "VARIABLE_INPUTS": {
       "TITLE": "Variable elements of the month",
@@ -2190,6 +2245,15 @@
       "BATCH_BUTTON": "Run country payroll",
       "BATCH_TITLE": "Run country payroll",
       "BATCH_SUBTITLE": "Every employee in post in the country, for one month",
+      "TAB_PAY_OVERVIEW": "Overview",
+      "TAB_PAY_LINES": "Pay items",
+      "TAB_PAY_INPUTS": "Monthly inputs",
+      "BATCH_PANEL": "Batch summary",
+      "BATCH_HERO": "Employees to calculate",
+      "BATCH_L_STAFF": "In post in this country",
+      "BATCH_L_DONE": "Already calculated this month",
+      "BATCH_L_UNPRICED": "Contract without payroll rules",
+      "BATCH_L_TODO": "To calculate",
       "BATCH_WORKDAYS": "Days worked",
       "BATCH_SKIP_DONE": "Skip employees already calculated this month",
       "BATCH_TARGETS": "{{count}} employee(s) to calculate for {{period}}",
@@ -2383,7 +2447,19 @@
           "irpp": "Income tax",
           "loadedCost": "Employer cost"
         }
-      }
+      },
+      "CALC_PANEL": "Month preview",
+      "CALC_HERO": "Estimated net pay",
+      "CALC_L_GROSS": "Gross salary",
+      "CALC_L_DEDUCTIONS": "Employee contributions and deductions",
+      "CALC_L_IRPP": "Income tax",
+      "CALC_L_NET": "Net pay",
+      "CALC_EMPLOYER_COST": "Employer cost",
+      "CALC_EMPLOYER_COST_TEXT": "Gross + employer contributions ({{charges}}).",
+      "CALC_PARTIAL": "The calculation did not fully converge: amounts are estimates.",
+      "CALC_PREVIEW_NOTE": "Estimate: nothing is saved until you run the calculation.",
+      "CALC_EMPTY": "Choose the country, month and contract type to see the month's net, contributions and employer cost.",
+      "CALC_NOTE_TITLE": "Where is the calculation saved?"
     },
     "CANDIDATE_SIMULATION": {
       "EMPTY_HISTORY_TITLE": "No proposal",
@@ -2995,6 +3071,17 @@
         "PARENS": "Unbalanced parentheses.",
         "UNKNOWN": "{{name}} cannot be used in this formula."
       },
+      "COL_NAME": "Formula",
+      "COL_EXPRESSION": "Calculation",
+      "COL_STATUS": "Status",
+      "COMPUTED": "Computed",
+      "EMPTY": "No formula.",
+      "EDIT_TITLE": "Edit “{{name}}”",
+      "EDITOR_SUBTITLE": "Saved for this parameter set",
+      "EDITOR_HINT": "Operators: + - * / and parentheses. Click a variable below to insert it at the cursor.",
+      "READABLE": "Reads as",
+      "INSERT_VAR": "Available variables",
+      "TAB_ASSEMBLY": "Simulator formulas",
       "SHOW_CODES": "Show technical codes",
       "FORMULA_HINT": "Result of the « {{name}} » formula above",
       "PREVIEW_TITLE": "Before / after preview",
@@ -3109,7 +3196,10 @@
         "BENEFITS": "Benefits in kind",
         "ENGINE_PARAMS": "Rates and scales",
         "RULES": "Payroll rules",
-        "RULES_COUNT": "Payroll rules ({{count}})"
+        "RULES_COUNT": "Payroll rules ({{count}})",
+        "PAY_PERIOD": "Pay period and closing",
+        "OVERTIME": "Overtime",
+        "LEAVE_DEDUCTIONS": "Leave deducted from salary"
       },
       "FILTER_ALL": "All",
       "FILTER_TRIGGER": "Filter",
@@ -3447,7 +3537,10 @@
         "LEAVE_SETTINGS": "Per country: the pay period (e.g. 21st to 20th), the weekend-overtime premium and cap, and which HR leave types are deducted from the salary.",
         "EMPLOYEE_CONFIG": "Each employee's salary, contract, benefits and bonuses.",
         "AUDIT": "History of payroll changes, for internal control.",
-        "HELP_FAQ": "Questions and answers added to the help assistant, on top of the FAQ shipped with the app."
+        "HELP_FAQ": "Questions and answers added to the help assistant, on top of the FAQ shipped with the app.",
+        "PAY_PERIOD": "Per country: the pay period (calendar month or shifted, e.g. 21st to 20th), the closing day, automatic closing and the input deadline.",
+        "OVERTIME": "Per country: the overtime premium of each weekend day and the cap of paid hours per day, per role.",
+        "LEAVE_DEDUCTIONS": "Per country: which HR leave types are deducted from the salary, and which stay paid."
       },
       "NO_RESULT": "No result for this search or filter.",
       "LIST": {
@@ -3473,7 +3566,9 @@
         "BENEFITS": "benefit(s)",
         "AUDIT": "change(s)",
         "VERSIONS": "version(s)",
-        "PARAMS": "parameter(s)"
+        "PARAMS": "parameter(s)",
+        "ROLES": "role(s)",
+        "LEAVE_TYPES": "leave type(s)"
       },
       "ACTIVITY": {
         "BUTTON": "Activity",
@@ -3490,6 +3585,139 @@
       "EMPLOYEE_EMPTY": "No employee found",
       "PAYS_PLACEHOLDER": "Search for a country…",
       "PAYS_EMPTY": "No country found"
+    },
+    "SIM_HISTORY": {
+      "TITLE": "Simulation history",
+      "NEW_BTN": "New simulation",
+      "TABS_ARIA": "History type",
+      "TAB": {
+        "INDIVIDUAL": "Individual",
+        "COHORT": "Cohort",
+        "OFFERS": "Offers"
+      },
+      "NEW": {
+        "TITLE": "New simulation",
+        "TEXT": "Which type of simulation do you want to run?",
+        "INDIVIDUAL": "Individual",
+        "COHORT": "Cohort"
+      },
+      "SUBTITLE": "Individual, cohort and candidate offer simulations, most recent first.",
+      "SEARCH": "Search a simulation, a candidate, a position…",
+      "EMPTY": "No simulation for this country.",
+      "FILTER_KIND": "Type",
+      "KIND": {
+        "INDIVIDUAL": "Individual",
+        "COHORT": "Cohort",
+        "OFFER": "Offer"
+      }
+    },
+    "SIMULATION_SAVE": {
+      "TITLE": "Save this simulation?",
+      "TEXT": "It will only appear in the history if you save it.",
+      "SAVE": "Save",
+      "SAVING": "Saving…",
+      "DISCARD": "Don't save",
+      "CANCEL": "Cancel",
+      "FINISH": "Finish",
+      "SAVED": "Simulation saved to the history.",
+      "DISCARDED": "Simulation not saved.",
+      "SAVE_ERROR": "Saving failed. Please try again.",
+      "DISCARD_ERROR": "The simulation could not be discarded. Please try again.",
+      "DELETE_ERROR": "Deletion failed. Please try again."
+    },
+    "CALC": {
+      "CLOSE": "Close",
+      "PAYS": "Country",
+      "GRADE": "Grade",
+      "DISCIPLINE": "Discipline",
+      "CONTRACT": "Contract type",
+      "ALL": "All",
+      "YES": "Yes",
+      "NO": "No",
+      "MONTH": "month",
+      "LOADING": "Loading…",
+      "COMPUTING": "Computing…",
+      "ERROR": "The calculation failed. Check the inputs.",
+      "IND": {
+        "TITLE": "Individual simulation",
+        "SUBTITLE": "Payroll parameters — the result updates live.",
+        "SUBJECT": "Who to simulate?",
+        "CANDIDATE": "Candidate",
+        "EMPLOYEE": "Employee",
+        "CANDIDATE_NAME": "Candidate name",
+        "POSTE": "Position",
+        "POSTE_PH": "e.g. Structural engineer",
+        "PICK_EMPLOYEE": "Pick an employee",
+        "EMPLOYEE_HINT": "Family situation, contract and grade taken from their HR file.",
+        "MODE": "I know the salary",
+        "NET": "Net",
+        "GROSS": "Gross",
+        "COMPUTE_GROSS": "compute Gross",
+        "COMPUTE_NET": "compute Net",
+        "MARRIED": "Head of household",
+        "CHILDREN": "Dependent children",
+        "CHILDREN_N": "{{n}} child(ren)",
+        "CONTRACT_FROM_HR": "Contract from HR file",
+        "NET_MONTHLY": "Monthly net salary",
+        "GROSS_MONTHLY": "Monthly gross salary",
+        "RULES_TITLE": "{{year}} rules — parameter set v{{version}}",
+        "RULES_TEXT": "Contributions, benefits and income-tax scale of the country's active parameter set.",
+        "NO_PARAMSET": "No active parameter set for this country: simulation is not possible.",
+        "HERO_GROSS": "Gross salary needed",
+        "HERO_NET": "Resulting net salary",
+        "L_GROSS": "Gross salary",
+        "L_EMPLOYEE_CHARGES": "Employee contributions",
+        "L_TAXABLE": "Monthly taxable",
+        "L_IRPP": "Income tax",
+        "L_OTHER": "Other deductions and benefits",
+        "L_NET": "Net salary",
+        "EMPLOYER_COST": "Employer cost",
+        "EMPLOYER_COST_TEXT": "Gross + benefits + employer contributions ({{charges}} {{cur}}).",
+        "EMPLOYER_COST_FX": "That is {{eur}} € or {{usd}} $ per month",
+        "T_CHARGES": "Employee contributions",
+        "T_IRPP": "Income tax rate",
+        "T_NET_GROSS": "Net / Gross",
+        "PARTIAL": "Partial convergence: amounts are estimates.",
+        "EMPTY": "Enter a salary to see the gross, net, contributions and employer cost.",
+        "PANEL": "Payroll calculation"
+      },
+      "COH": {
+        "TITLE": "Cohort simulation",
+        "SUBTITLE": "Impact of a salary change on a group or an employee.",
+        "SCOPE": "Scope",
+        "SCOPE_GROUP": "A group",
+        "SCOPE_EMPLOYEE": "An employee",
+        "EMPLOYEE": "Employee",
+        "CHANGE": "Change",
+        "PERCENT": "As a percentage",
+        "AMOUNT": "As an amount",
+        "VALUE_PCT": "Increase (%)",
+        "VALUE_AMOUNT": "Monthly increase",
+        "BASE": "Applied to the salary",
+        "BASE_NET": "Net",
+        "BASE_GROSS": "Gross",
+        "NOTE_TITLE": "Based on current salaries",
+        "NOTE_TEXT": "Every employee in scope is recalculated with their payroll configuration, before and after the change.",
+        "HERO": "Employer cost difference",
+        "L_HEADCOUNT": "Headcount computed",
+        "L_CURRENT": "Current monthly cost",
+        "L_PROJECTED": "Monthly cost after change",
+        "L_AVG_NET": "Average net",
+        "L_AVG_GROSS": "Average gross",
+        "L_ANNUAL": "Annual difference",
+        "EUR": "Monthly cost in euros",
+        "T_NET": "Net diff.",
+        "T_GROSS": "Gross diff.",
+        "T_COST": "Cost diff.",
+        "COMPUTE": "Compute",
+        "RECOMPUTE": "Recompute",
+        "EMPTY": "Choose the scope and the change, then \"Compute\".",
+        "PANEL": "Payroll cost impact"
+      }
+    },
+    "REMUNERATIONS": {
+      "LIST_SUBTITLE": "Payroll setup and payroll cost of each employee.",
+      "TAB_PAY": "Calculated pay"
     }
   },
   "GUIDE": {
@@ -3795,7 +4023,7 @@
           },
           "REDO": {
             "Q": "Can I redistribute a month?",
-            "A": "Yes: run a distribution again with the same country and month. The same employees’ payslips are replaced in SharePoint, and the indicators count only the month’s latest batch."
+            "A": "Yes: run a distribution again with the same country and month. “Complete” adds the new payslips to the month’s batch (e.g. 100 + 5 = 105); “Replace” makes the new file the month’s batch. SharePoint only replaces the payslips of the employees in the new file."
           },
           "RIGHTS": {
             "Q": "Who can distribute payslips?",
@@ -3809,7 +4037,7 @@
           },
           "ALREADY": {
             "Q": "« This month was already distributed »",
-            "A": "A batch for the same country and month is in this browser's history. Distributing again replaces the same employees’ payslips in SharePoint; « View that report » opens the previous batch."
+            "A": "A batch for the same country and month already exists. When sending, “Complete” adds the new payslips to that batch, “Replace” makes the new file the month’s batch (the old one can be restored); “View this report” opens the existing batch."
           },
           "LONG": {
             "Q": "Processing takes a while",
@@ -4157,7 +4385,7 @@
       "WELCOME_TITLE": "Distributing the month's payslips",
       "WELCOME_TEXT": "Two things to give — the country and month, then the PDF — and a confirmation. Processing splits the file, one page per payslip, and files each payslip in the employee's HR SharePoint folder.",
       "PERIOD_TITLE": "1. Country and payroll month",
-      "PERIOD_TEXT": "The country tells among which employees to look up the IDs and in which SharePoint tree to file. If this month was already distributed for this country from this browser, a banner says so: the same employees’ payslips will be replaced.",
+      "PERIOD_TEXT": "The country tells which employees to look up by ID and which SharePoint tree to file into. If this month was already distributed for this country, a banner says so: when sending, you choose to complete the existing batch or replace it.",
       "FILE_TITLE": "2. The payroll file",
       "FILE_TEXT": "A PDF of 50 MB at most, one payslip per page, as the payroll software outputs it. The number of pages detected is shown; « Replace file » or « Remove » to change file.",
       "SUBMIT_TITLE": "Distribute",

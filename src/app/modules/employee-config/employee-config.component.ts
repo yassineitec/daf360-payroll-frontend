@@ -1,7 +1,7 @@
 import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
-import { EMPTY, Observable } from 'rxjs';
+import { EMPTY, Observable, firstValueFrom } from 'rxjs';
 import { ChangeDetectionStrategy, Component, DestroyRef, TemplateRef, computed, effect, inject, OnInit, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -48,9 +48,10 @@ import {
 } from '../../core/payroll-nav';
 import {
   EmployeeConfigService, EmployeePayrollConfigDto, EmployeePayrollBonusDto, EmployeePayrollConfigHistoryDto,
-  toEditableConfig, type CalculationFormValues,
+  toEditableConfig, type CalculationFormValues, type CalculateNetResponse,
 } from './employee-config.service';
 import { recallEmployee } from './employee-config-employee';
+import { EngineResultsComponent } from '../engine-results/engine-results.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
@@ -100,7 +101,7 @@ const GUIDE_STEPS: GuideStep[] = [
     EmployeeDetailsCardComponent, MetricCardComponent, PageComponent, PageHeaderComponent, SearchToolbarComponent, SectionCardComponent,
     SectionTitleComponent, SelectComponent, SkeletonComponent, TabsComponent, PageGuideComponent,
     MultiDatePickerComponent, DrawerComponent, BodyPortalDirective, HistoryTableComponent,
-    RowActionsMenuComponent,
+    RowActionsMenuComponent, EngineResultsComponent,
   ],
   templateUrl: './employee-config.component.html',
   styleUrl: './employee-config.component.scss',
@@ -208,7 +209,7 @@ export class EmployeeConfigComponent implements OnInit {
     const tab = this.tabs().find(t => t.id === this.activeTab());
     return [
       { label: this.t('PAYROLL.COMMON.BREADCRUMB_ROOT'), link: '/payroll' },
-      { label: this.t('PAYROLL.layout.NAV.EMPLOYEE_CONFIG'), link: '/payroll/employee-config' },
+      { label: this.t('PAYROLL.layout.NAV.REMUNERATIONS'), link: '/payroll/remunerations' },
       { label: this.employeeName() },
       ...(tab ? [{ label: tab.label }] : []),
     ];
@@ -373,28 +374,38 @@ export class EmployeeConfigComponent implements OnInit {
   readonly canViewResults = computed(() => this.userStore.hasPermission('PAYROLL_VIEW_RESULTS'));
   readonly canRunEngine   = computed(() => this.userStore.hasPermission('PAYROLL_RUN_ENGINE'));
 
+  /** Onglet « Paie calculée » de la même fiche (ex-page « Charge salariale »). */
+  readonly payTab = viewChild(EngineResultsComponent);
+
   openResults(): void {
-    this.router.navigate(['/payroll/engine-results', this.userId]);
+    this.activeTab.set('paie');
   }
 
   /** Calcul de paie : fiche « Charge salariale » du collaborateur, pop-up de calcul ouverte
    *  (`?calc=1`), pays pré-sélectionné (`?pays=`). */
   openEngineRun(): void {
     const paysId = this.savedConfig()?.paysId ?? this.employee()?.paysId ?? null;
-    this.router.navigate(['/payroll/engine-results', this.userId], {
-      queryParams: { calc: 1, ...(paysId != null ? { pays: paysId } : {}) },
-    });
+    // Onglet déjà ouvert : la pop-up de calcul s'ouvre tout de suite. Sinon l'onglet s'ouvre
+    // avec ?calc=1, qu'il lit à son premier rendu (puis retire de l'adresse).
+    const tab = this.payTab();
+    if (tab) { tab.openCalc(paysId); return; }
+    this.router.navigate([], { relativeTo: this.route, queryParamsHandling: 'merge',
+      queryParams: { tab: 'paie', calc: 1, ...(paysId != null ? { pays: paysId } : {}) } });
   }
 
   // ── Onglets : configuration / primes / historique — `tabParam` porte l'onglet actif
   //    dans `?tab=` (F5, lien partagé, précédent/suivant), comme parameter-sets.
-  readonly activeTab = tabParam(['config', 'bonuses', 'history'] as const, 'config');
+  /** Onglets permis — « Paie calculée » seulement avec le droit de voir les calculs. */
+  private readonly tabIds = computed(() =>
+    ['config', 'bonuses', 'history', ...(this.canViewResults() ? ['paie'] : [])] as ('config' | 'bonuses' | 'history' | 'paie')[]);
+
+  readonly activeTab = tabParam(this.tabIds, 'config');
 
   // ── Guide (« Aide & guides ») — tant que la configuration n'est pas chargée, il n'y a
   //    ni onglets ni formulaire à montrer : seule la présentation reste.
   readonly guideSteps = computed(() => this.config() ? GUIDE_STEPS : GUIDE_STEPS.slice(0, 1));
   /** L'onglet de l'utilisateur, rendu à la fermeture du guide (qui ouvre ceux qu'il explique). */
-  private tabBeforeGuide: 'config' | 'bonuses' | 'history' | null = null;
+  private tabBeforeGuide: 'config' | 'bonuses' | 'history' | 'paie' | null = null;
 
   onGuideTab(tab: string): void {
     this.tabBeforeGuide ??= this.activeTab();
@@ -414,6 +425,9 @@ export class EmployeeConfigComponent implements OnInit {
       count: this.bonusesLoading() ? null : this.bonuses().length,
     },
     // L'historique n'est plus un onglet : panneau « Activité » (carte de gauche).
+    ...(this.canViewResults()
+      ? [{ id: 'paie', label: this.t('PAYROLL.REMUNERATIONS.TAB_PAY'), icon: 'receipt_long' }]
+      : []),
   ]);
 
   // ── Référentiels ───────────────────────────────────────────────────────
@@ -971,6 +985,7 @@ export class EmployeeConfigComponent implements OnInit {
       window.removeEventListener('beforeunload', beforeUnload);
       if (this.grossTimer) clearTimeout(this.grossTimer);
       if (this.netTimer) clearTimeout(this.netTimer);
+      if (this.grossTotalTimer) clearTimeout(this.grossTotalTimer);
     });
   }
 
@@ -1145,6 +1160,9 @@ export class EmployeeConfigComponent implements OnInit {
     if (this.grossTimer) clearTimeout(this.grossTimer);
     // Le brut fait foi : il prend la main sur un calcul net → brut en attente.
     if (this.netTimer) clearTimeout(this.netTimer);
+    if (this.grossTotalTimer) clearTimeout(this.grossTotalTimer);
+    this.grossTotalSeq++;
+    this.calculatingBase.set(false);
     this.netTyped = null;
     this.grossApproximate.set(false);
     const cfg = this.config();
@@ -1160,8 +1178,98 @@ export class EmployeeConfigComponent implements OnInit {
   /** Dernier net saisi (devise affichée) — sert à ignorer une réponse périmée. */
   private netTyped: number | null = null;
 
+  /** Brut total saisi → salaire de base recherché par le moteur (`calculateBaseFromGross`).
+   *  Toute autre saisie (base, net, pays…) incrémente `grossTotalSeq` et l'annule. */
+  private grossTotalTimer: ReturnType<typeof setTimeout> | null = null;
+  private grossTotalSeq = 0;
+  readonly calculatingBase = signal(false);
+
+  onGrossTotalChange(target: number | null): void {
+    this.cancelPendingCalculations();
+    const seq = ++this.grossTotalSeq;
+    if (target == null || target <= 0) return;
+    this.grossTotalTimer = setTimeout(() => void this.calculateBaseFromGross(target, seq), 600);
+  }
+
+  private cancelPendingCalculations(): void {
+    if (this.grossTimer) clearTimeout(this.grossTimer);
+    if (this.netTimer) clearTimeout(this.netTimer);
+    if (this.grossTotalTimer) clearTimeout(this.grossTotalTimer);
+    this.grossTotalSeq++;
+    this.netTyped = null;
+  }
+
+  /**
+   * Salaire de base qui donne le brut saisi (devise affichée). Le moteur seul sait ce qu'il
+   * ajoute à la base (primes fixes, pourcentages de la base…) : on part de base = brut −
+   * primes connues, puis quelques itérations de la sécante sur `calculate-net` jusqu'au
+   * centime. Base, net et brut affichés sont ceux du dernier calcul du moteur.
+   */
+  private async calculateBaseFromGross(target: number, seq: number): Promise<void> {
+    const cfg = this.config();
+    if (!this.canCalculate(cfg)) return;
+    const key = this.formKey(cfg);
+    const stale = () => {
+      const current = this.config();
+      return seq !== this.grossTotalSeq || !current || this.formKey(current) !== key;
+    };
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+    const run = async (base: number) => {
+      const res = await firstValueFrom(this.svc.calculateNet(this.userId, base, cfg.inputCurrency, this.formValues(cfg)));
+      return { res, gross: res.grossTotal == null ? null : this.toCurrentCurrency(res.grossTotal) };
+    };
+
+    // Point de départ : écart brut − base du dernier calcul (primes fixes), sinon 0.
+    const knownGross = this.grossTotalInCurrentCurrency();
+    const knownBase = cfg.currentGrossSalary;
+    const offset = knownGross != null && knownBase != null && knownBase > 0 ? Math.max(0, knownGross - knownBase) : 0;
+    let base = round2(Math.max(0.01, target - offset));
+    let prev: { base: number; gross: number } | null = null;
+
+    this.calculatingBase.set(true);
+    try {
+      for (let i = 0; i < 8; i++) {
+        const { res, gross } = await run(base);
+        if (stale()) return;
+        if (gross == null) {
+          // Moteur sans brut total : on garde brut = base.
+          this.applyBaseResult(base, res, null);
+          return;
+        }
+        const gap = target - gross;
+        if (Math.abs(gap) < 0.005 || i === 7) {
+          this.applyBaseResult(base, res, res.grossTotal ?? null);
+          return;
+        }
+        const slope = prev && base !== prev.base ? (gross - prev.gross) / (base - prev.base) : 1;
+        prev = { base, gross };
+        const next = round2(Math.max(0.01, base + gap / (slope > 0.05 ? slope : 1)));
+        if (next === base) { this.applyBaseResult(base, res, res.grossTotal ?? null); return; }
+        base = next;
+      }
+    } catch (err) {
+      if (stale()) return;
+      const body = (err as { error?: { detail?: string } } | null)?.error;
+      this.notify.error(body?.detail ?? this.t('PAYROLL.EMPLOYEE_CONFIG.CALCULATE_ERROR'));
+    } finally {
+      if (seq === this.grossTotalSeq) this.calculatingBase.set(false);
+    }
+  }
+
+  private applyBaseResult(base: number, res: CalculateNetResponse, grossTotal: number | null): void {
+    const current = this.config();
+    if (!current) return;
+    this.config.set({ ...current, currentGrossSalary: base, currentNetSalary: res.netInHand });
+    this.grossTotal.set(grossTotal ?? base);
+    this.grossApproximate.set(false);
+    this.taxPeriod.set(res);
+  }
+
   /** Net saisi → brut recalculé automatiquement après une courte pause de frappe. */
   onNetSalaryChange(net: number | null): void {
+    if (this.grossTotalTimer) clearTimeout(this.grossTotalTimer);
+    this.grossTotalSeq++;
+    this.calculatingBase.set(false);
     if (this.netTimer) clearTimeout(this.netTimer);
     // La saisie du net prend la main sur un calcul brut → net en attente.
     if (this.grossTimer) clearTimeout(this.grossTimer);
@@ -1362,6 +1470,9 @@ export class EmployeeConfigComponent implements OnInit {
     if (this.grossTimer) clearTimeout(this.grossTimer);
     if (this.netTimer) clearTimeout(this.netTimer);
     this.saveError.set(null);
+    if (this.grossTotalTimer) clearTimeout(this.grossTotalTimer);
+    this.grossTotalSeq++;
+    this.calculatingBase.set(false);
     this.saving.set(true);
     this.upsert(cfg, this.reason().trim(), () => this.afterSave());
   }

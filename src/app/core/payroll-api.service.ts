@@ -324,6 +324,27 @@ export interface SimulationResultDto {
   /** NET_TO_BRUT | BRUT_TO_NET — null for legacy rows without a mode column. */
   mode: SimulationMode | null;
   simulatedAt: string;
+  /** false = brouillon du simulateur, pas encore dans l'historique (« Enregistrer » / « Ne pas
+   *  enregistrer » sur la fiche). Absent sur un backend antérieur : considérée enregistrée. */
+  saved?: boolean;
+}
+
+/** Une simulation cohorte enregistrée (V36) : `payload` = l'entrée d'historique du front. */
+export interface SavedCohortSimulationDto {
+  id: number;
+  paysId: number;
+  scopeKey: string;
+  scopeMode: 'GROUP' | 'EMPLOYEE';
+  createdAt: string;
+  createdBy: number | null;
+  payload: Record<string, unknown>;
+}
+
+export interface SaveCohortSimulationRequest {
+  paysId: number;
+  scopeKey: string;
+  scopeMode: 'GROUP' | 'EMPLOYEE';
+  payload: Record<string, unknown>;
 }
 
 export interface CohortSimulationRequest {
@@ -868,6 +889,13 @@ export class PayrollApiService {
     return this.http.get<AuditEntryDto[]>(`${this.base}/admin/audit`, { params });
   }
 
+  /** Journal ENTIER du pays (`all=true`) — Admin › Journal cherche, filtre, regroupe et
+   *  compte côté navigateur, il lui faut donc toutes les entrées, pas les N dernières. */
+  getFullAudit(paysId: number): Observable<AuditEntryDto[]> {
+    const params = new HttpParams().set('paysId', paysId).set('all', true);
+    return this.http.get<AuditEntryDto[]>(`${this.base}/admin/audit`, { params });
+  }
+
   // ── Parameter Sets ────────────────────────────────────────────────────────
 
   listParameterSets(paysId: number): Observable<ParameterSetDto[]> {
@@ -946,8 +974,12 @@ export class PayrollApiService {
   // ── Simulations ───────────────────────────────────────────────────────────
 
   /** `sourceSimulationId` : simulation dont celle-ci est la version modifiée (« Modifier »). */
-  runIndividualSimulation(req: SimulationRequest, sourceSimulationId?: number | null): Observable<SimulationResultDto> {
-    const params = sourceSimulationId != null ? { sourceSimulationId: String(sourceSimulationId) } : undefined;
+  runIndividualSimulation(req: SimulationRequest, sourceSimulationId?: number | null,
+                          draft = false): Observable<SimulationResultDto> {
+    const params: Record<string, string> = {};
+    if (sourceSimulationId != null) params['sourceSimulationId'] = String(sourceSimulationId);
+    // Simulateur : brouillon, hors historique jusqu'à « Enregistrer ».
+    if (draft) params['draft'] = 'true';
     return this.http.post<SimulationResultDto>(`${this.base}/simulations/individual`, req, { params });
   }
 
@@ -979,6 +1011,21 @@ export class PayrollApiService {
   /** Fiche `/payroll/simulator/:id`. */
   getSimulation(id: number): Observable<SimulationResultDto> {
     return this.http.get<SimulationResultDto>(`${this.base}/simulations/${id}`);
+  }
+
+  /** Calculatrice (pop-up « Nouvelle simulation ») : calcul complet, rien n'est enregistré (id null). */
+  previewIndividualSimulation(req: SimulationRequest): Observable<SimulationResultDto> {
+    return this.http.post<SimulationResultDto>(`${this.base}/simulations/individual/preview`, req);
+  }
+
+  /** « Enregistrer » : le brouillon du simulateur entre dans l'historique. */
+  saveSimulation(id: number): Observable<SimulationResultDto> {
+    return this.http.post<SimulationResultDto>(`${this.base}/simulations/${id}/save`, {});
+  }
+
+  /** « Ne pas enregistrer » : le brouillon est supprimé (refusé sur une simulation enregistrée). */
+  discardSimulationDraft(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/simulations/${id}`);
   }
 
   downloadSimulationPdf(id: number): Observable<Blob> {
@@ -1027,6 +1074,26 @@ export class PayrollApiService {
 
   getCohortResults(cohortId: number): Observable<SimulationResultDto[]> {
     return this.http.get<SimulationResultDto[]>(`${this.base}/simulations/cohort/${cohortId}`);
+  }
+
+  // ── Simulations cohorte enregistrées (V36) ──────────────────────────────────
+
+  /** Tout le périmètre pays de l'utilisateur, plus récentes d'abord. */
+  listSavedCohortSimulations(): Observable<SavedCohortSimulationDto[]> {
+    return this.http.get<SavedCohortSimulationDto[]>(`${this.base}/simulations/cohort/saved`);
+  }
+
+  saveCohortSimulation(req: SaveCohortSimulationRequest): Observable<SavedCohortSimulationDto> {
+    return this.http.post<SavedCohortSimulationDto>(`${this.base}/simulations/cohort/saved`, req);
+  }
+
+  acknowledgeSavedCohortCoverage(id: number): Observable<SavedCohortSimulationDto> {
+    return this.http.post<SavedCohortSimulationDto>(`${this.base}/simulations/cohort/saved/${id}/coverage-ack`, {});
+  }
+
+  /** `all` : la simulation entière (toutes ses versions) ; sinon cette version seule. */
+  deleteSavedCohortSimulation(id: number, all: boolean): Observable<void> {
+    return this.http.delete<void>(`${this.base}/simulations/cohort/saved/${id}`, { params: { all } });
   }
 
   // ── Calibration ───────────────────────────────────────────────────────────

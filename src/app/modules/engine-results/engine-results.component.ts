@@ -2,7 +2,7 @@ import { DrawerComponent, type DrawerConfig } from '@khalilrebhiitec/daf360';
 import { BodyPortalDirective } from '../../shared/body-portal.directive';
 import { HistoryEntry, HistoryTableComponent } from '../../shared/history/history-table.component';
 import { EMPTY, Observable, forkJoin } from 'rxjs';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, TemplateRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, TemplateRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { UserStore } from '../../core/user.store';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of } from 'rxjs';
@@ -21,6 +21,7 @@ import { closedText } from '../period-closure/closed-text';
 import { recallEmployee } from './engine-results-employee';
 import { EmployeeConfigService } from '../employee-config/employee-config.service';
 import { EngineResultDetailComponent } from './engine-result-detail.component';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import { VariableInputsCardComponent } from '../../shared/variable-inputs/variable-inputs-card.component';
 import { LeaveBalanceCardsComponent } from '../../shared/variable-inputs/leave-balance-cards.component';
@@ -29,8 +30,8 @@ import {
   ButtonComponent,
   CardComponent,
   FormFieldComponent,
-  ModalRef,
   ModalService,
+  type ModalRef,
   SelectComponent,
   type SelectOption,
   DafCellDirective,
@@ -47,6 +48,7 @@ import {
   type EntityCardOptions,
   type FilterField,
   type FilterResult,
+  type MetricCardOptions,
   type MetricDelta,
   type SearchToolbarFilterConfig,
   type TableAction,
@@ -109,9 +111,12 @@ const GUIDE_PAYSLIP = guideStep('PAYSLIP', 'receipt_long', 'res-detail-payslip')
     SearchToolbarComponent, SectionCardComponent,
     EngineResultDetailComponent, PageGuideComponent, VariableInputsCardComponent, LeaveBalanceCardsComponent,
     DrawerComponent, BodyPortalDirective, HistoryTableComponent, RowActionsMenuComponent,
+    ExcelExportButtonComponent,
   ],
   templateUrl: './engine-results.component.html',
-  styleUrl: './engine-results.component.scss',
+  // calculator.scss : la pop-up « Calculer la paie » a la mise en page des calculatrices
+  // « Nouvelle simulation » (paramètres à gauche, aperçu sombre à droite).
+  styleUrls: ['./engine-results.component.scss', '../../shared/simulation-history/calculator.scss'],
 })
 export class EngineResultsComponent {
   /** Vue tableau uniquement (undefined en vue cartes) — passé au `[table]` de la barre pour placer réinitialiser + choix des
@@ -202,7 +207,12 @@ export class EngineResultsComponent {
   }
 
   /** `userId` RH du collaborateur, pris dans l'URL — la même clé que `getResults`. */
-  readonly employeeId = Number(this.route.snapshot.paramMap.get('employeeId'));
+  /** Onglet « Paie calculée » de la fiche Rémunérations : seulement la colonne de droite
+   *  (+ exports et activité) — la fiche hôte porte le titre, la carte Détails et le calcul. */
+  readonly embedded = input(false);
+
+  // Fiche « Rémunérations » (/payroll/remunerations/:userId) : même id que l'ancienne adresse.
+  readonly employeeId = Number(this.route.snapshot.paramMap.get('employeeId') ?? this.route.snapshot.paramMap.get('userId'));
   /** Fiche transmise par la liste ; `null` si la page est ouverte directement par lien. */
   readonly employee = signal(recallEmployee(this.employeeId));
   readonly employeeName = computed(() =>
@@ -216,9 +226,10 @@ export class EngineResultsComponent {
     const open = id != null ? this.results().find(r => r.resultId === id) : undefined;
     return [
       { label: this.t('PAYROLL.COMMON.BREADCRUMB_ROOT'), link: '/payroll' },
-      { label: this.t('PAYROLL.ENGINE_RESULTS.BREADCRUMB'), link: '/payroll/engine-results' },
+      { label: this.t('PAYROLL.layout.NAV.REMUNERATIONS'), link: '/payroll/remunerations' },
       open
-        ? { label: this.employeeName(), link: ['/payroll/engine-results', this.employeeId] }
+        // Sans lien (le lien ne peut pas porter ?section=charge) : onCrumb referme le bulletin.
+        ? { label: this.employeeName() }
         : { label: this.employeeName() },
       ...(open
         ? [{ label: `${monthName(open.periodMonth, this.translate.currentLang() ?? 'fr')} ${open.periodYear}` }]
@@ -252,6 +263,11 @@ export class EngineResultsComponent {
       // Carte en mode dégradé (données de la liste) — l'historique de paie reste utilisable.
       error: () => this.profileLoading.set(false),
     });
+  }
+
+  /** Fil d'Ariane : le nom du collaborateur (sans lien) referme le bulletin ouvert. */
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link && this.selectedResultId() != null && crumb.label === this.employeeName()) this.closeDetail();
   }
 
   backToList(): void {
@@ -392,6 +408,41 @@ export class EngineResultsComponent {
       deductionsPct: totalGross > 0 ? totalDeductions / totalGross * 100 : null,
       missing,
     };
+  });
+
+  /**
+   * Tuiles de l'onglet « Paie calculée », que la fiche Rémunérations affiche AU-DESSUS de ses
+   * onglets : celles du bulletin ouvert (Brut, CNSS, IRPP, Net du mois), sinon le cumul de
+   * l'année. Vide tant qu'aucun mois n'est calculé.
+   */
+  readonly headerTiles = computed((): { label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions }[] => {
+    const id = this.selectedResultId();
+    const r = id != null ? this.results().find(x => x.resultId === id) : undefined;
+    if (r) {
+      return [
+        { label: this.t('PAYROLL.ENGINE_RUN.KPI_GROSS'), value: this.money(r.aggregateGross ?? (r.strate1 ?? 0) + (r.strate2 ?? 0)), delta: null,
+          options: { icon: 'account_balance_wallet', iconBg: 'bg-secondary/10', iconColor: 'text-secondary', help: this.t('PAYROLL.ENGINE_RUN.KPI_GROSS_HELP') } },
+        { label: this.t('PAYROLL.ENGINE_RUN.KPI_DEDUCTIONS_EMPLOYEE'), value: this.money(r.strate3 ?? 0), delta: null,
+          options: { icon: 'shield', iconBg: 'bg-warning/10', iconColor: 'text-warning', help: this.t('PAYROLL.ENGINE_RUN.KPI_CNSS_HELP') } },
+        { label: this.t('PAYROLL.ENGINE_RUN.KPI_DEDUCTIONS_IRPP'), value: this.money(r.aggregateIrpp ?? r.strate4 ?? 0), delta: null,
+          options: { icon: 'request_quote', iconBg: 'bg-warning/10', iconColor: 'text-warning', help: this.t('PAYROLL.ENGINE_RUN.KPI_IRPP_HELP') } },
+        { label: this.t('PAYROLL.ENGINE_RUN.KPI_NET_PAY'), value: this.money(r.aggregateNet ?? r.strate5 ?? 0), delta: null,
+          options: { valueColor: 'text-primary', icon: 'payments', iconBg: 'bg-primary/10', iconColor: 'text-primary',
+                     help: this.t('PAYROLL.ENGINE_RUN.KPI_NET_HELP'), helpPlacement: 'top' } },
+      ];
+    }
+    if (!this.results().length) return [];
+    const k = this.employeeKpis(), d = this.employeeKpiDeltas();
+    return [
+      { label: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_GROSS', { year: k.year }), value: this.money(k.totalGross), delta: d.gross,
+        options: { icon: 'account_balance_wallet', help: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_HELP', { year: k.year }) } },
+      { label: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_DEDUCTIONS', { year: k.year }), value: this.money(k.totalDeductions), delta: d.deductions,
+        options: { icon: 'receipt_long', help: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_DEDUCTIONS_HELP') } },
+      { label: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_NET', { year: k.year }), value: this.money(k.totalNet), delta: d.net,
+        options: { icon: 'payments', valueColor: 'text-primary', help: this.t('PAYROLL.ENGINE_RESULTS.KPI_YEAR_HELP', { year: k.year }) } },
+      { label: this.t('PAYROLL.ENGINE_RESULTS.KPI_MONTHS', { year: k.year }), value: k.months + ' / 12', delta: d.months,
+        options: { icon: 'calendar_month', help: this.t('PAYROLL.ENGINE_RESULTS.KPI_MONTHS_HELP', { year: k.year }), helpPlacement: 'top' } },
+    ];
   });
 
   /** Lignes sous les tuiles de cumul : moyennes mensuelles, taux de retenue, mois manquants. */
@@ -658,6 +709,78 @@ export class EngineResultsComponent {
     this.router.navigate([], { relativeTo: this.route, queryParams: { result: null }, queryParamsHandling: 'merge' });
   }
 
+  // ── Bulletin en pop-up (onglet « Paie calculée », `embedded`) ─────────────────
+  // `?result=` reste la source : présent → la pop-up s'ouvre ; retiré → elle se ferme ;
+  // ✕ de la pop-up → closeDetail() retire `?result`.
+  private readonly bulletinTpl = viewChild.required<TemplateRef<unknown>>('bulletinTpl');
+  private bulletinModalRef: ModalRef | null = null;
+  private destroyBulletinModal: (() => void) | null = null;
+  private bulletinOpenId: number | null = null;
+
+  private readonly syncBulletinModal = effect(() => {
+    const id = this.selectedResultId();
+    const show = this.embedded() && id != null && this.results().length > 0;
+    untracked(() => {
+      // Autre mois ouvert depuis le bulletin (« Ouvrir le dernier ») : on rouvre avec son titre.
+      if (this.bulletinModalRef && (!show || this.bulletinOpenId !== id)) {
+        const ref = this.bulletinModalRef;
+        this.bulletinModalRef = null; this.destroyBulletinModal = null; this.bulletinOpenId = null;
+        ref.close();
+      }
+      if (show && !this.bulletinModalRef) { this.bulletinOpenId = id; this.openBulletinModal(); }
+    });
+  });
+
+  private readonly destroyBulletinOnLeave = inject(DestroyRef).onDestroy(() => {
+    const destroy = this.destroyBulletinModal;
+    this.bulletinModalRef = null; this.destroyBulletinModal = null;
+    destroy?.();
+  });
+
+  private bulletinTitle(): string {
+    const id = this.selectedResultId();
+    const r = id != null ? this.results().find(x => x.resultId === id) : undefined;
+    if (!r) return this.t('PAYROLL.ENGINE_RESULTS.DETAIL_LINK');
+    return this.t('PAYROLL.ENGINE_RESULTS.PAYSLIP_TITLE', { period: `${monthName(r.periodMonth, this.translate.currentLang() ?? 'fr')} ${r.periodYear}` });
+  }
+
+  /** Sous-titre : collaborateur · date du calcul. */
+  private bulletinSubtitle(): string {
+    const id = this.selectedResultId();
+    const r = id != null ? this.results().find(x => x.resultId === id) : undefined;
+    const d = r?.calculatedAt ? new Date(r.calculatedAt) : null;
+    if (!d || Number.isNaN(d.getTime())) return this.employeeName();
+    const date = d.toLocaleString(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+    return `${this.employeeName()} · ${this.t('PAYROLL.ENGINE_RESULTS.CALCULATED_ON', { date })}`;
+  }
+
+  private openBulletinModal(): void {
+    const ref = this.modal.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      width: '1120px',
+      title: this.bulletinTitle(),
+      subtitle: this.bulletinSubtitle(),
+      icon: 'receipt_long',
+      size: 'xl',
+      closeOnBackdrop: false,
+      body: this.bulletinTpl(),
+      buttons: [],
+    });
+    // La lib n'expose pas d'événement de fermeture : on enveloppe `_destroy` (fin de l'animation).
+    const destroy = ref._destroy.bind(ref);
+    this.bulletinModalRef = ref;
+    this.destroyBulletinModal = destroy;
+    ref._destroy = () => {
+      destroy();
+      if (this.bulletinModalRef !== ref) return;
+      this.bulletinModalRef = null; this.destroyBulletinModal = null; this.bulletinOpenId = null;
+      this.closeDetail();
+    };
+  }
+
   /**
    * Montant de colonne : en devise quand on la connaît (`type: 'currency'` de la lib).
    * Taux provisoire (`fxApproximate`) : la cellule devient le texte de `money()`, préfixé
@@ -770,17 +893,14 @@ export class EngineResultsComponent {
   ]);
 
   // ── « Calculer la paie » : le calcul de /payroll/engine-run, en formulaire pop-up ──────
-  // Même modèle que les formulaires de /payroll/salary-advances (`ModalService` + template).
+  // Calculatrice en pop-up (2026-12-28) : paramètres à gauche, aperçu du mois à droite.
   // Le collaborateur est celui de la page : restent le pays, la période, le contrat et les
   // jours travaillés. Mêmes règles que /payroll/engine-run : contrats tarifés par le jeu de
   // paramètres actif du pays, contrat de la fiche RH repris d'office, avertissement quand le
   // mois est déjà calculé (un nouveau lancement AJOUTE un résultat).
-  private readonly modal        = inject(ModalService);
   private readonly notification = inject(NotificationService);
   private readonly paysNames    = inject(PaysNamesService);
   private readonly userStore    = inject(UserStore);
-  private readonly calcTpl = viewChild<TemplateRef<unknown>>('calcTpl');
-  private calcRef: ModalRef | null = null;
 
   /** Anciens codes RH (assistant d'intégration d'avant migration) → codes de la paie. */
   private static readonly LEGACY_CONTRACT: Record<string, string> = {
@@ -875,6 +995,56 @@ export class EngineResultsComponent {
   // Rejoué à chaque changement de pays / période / contrat / jours tant que la pop-up est
   // ouverte : heures sup. de week-end, absences, autorisations, primes, avances et net estimé.
   readonly calcOpen           = signal(false);
+
+  // ── Pop-up de la lib (ModalService), même configuration que « Simulation individuelle ».
+  //    `calcOpen` reste la source : le passer à false (Annuler, calcul lancé…) ferme la pop-up,
+  //    et la fermer par ✕ le repasse à false. ──
+  private readonly modal = inject(ModalService);
+  private readonly calcTpl = viewChild.required<TemplateRef<unknown>>('calcTpl');
+  private calcModalRef: ModalRef | null = null;
+  /** `_destroy` d'origine (retrait sans animation), pour la destruction de la page. */
+  private destroyCalcModal: (() => void) | null = null;
+
+  private readonly syncCalcModal = effect(() => {
+    if (this.calcOpen() || !this.calcModalRef) return;
+    const ref = this.calcModalRef;
+    this.calcModalRef = null; this.destroyCalcModal = null;
+    ref.close();
+  });
+
+  private readonly destroyCalcOnLeave = inject(DestroyRef).onDestroy(() => {
+    const destroy = this.destroyCalcModal;
+    this.calcModalRef = null; this.destroyCalcModal = null;
+    destroy?.();
+  });
+
+  private openCalcModal(): void {
+    if (this.calcModalRef) return;
+    const ref = this.modal.open({
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      minHeight: '260px',
+      width: '1120px',
+      title: this.t('PAYROLL.ENGINE_RESULTS.CALC_TITLE'),
+      subtitle: this.employeeName(),
+      icon: 'calculate',
+      size: 'xl',
+      closeOnBackdrop: false,
+      body: this.calcTpl(),
+      buttons: [],
+    });
+    // La lib n'expose pas d'événement de fermeture : on enveloppe `_destroy` (fin de l'animation).
+    const destroy = ref._destroy.bind(ref);
+    this.calcModalRef = ref;
+    this.destroyCalcModal = destroy;
+    ref._destroy = () => {
+      destroy();
+      if (this.calcModalRef !== ref) return;
+      this.calcModalRef = null; this.destroyCalcModal = null;
+      this.calcOpen.set(false);
+    };
+  }
 
   private readonly closureLookup = inject(PeriodClosureLookupService);
   /** Le mois choisi dans la pop-up est clôturé (V46) : texte du bandeau, sinon null. */
@@ -1012,25 +1182,28 @@ export class EngineResultsComponent {
       this.payrollApi.listPayrollPays().pipe(catchError(() => of([] as PaysDto[])))
         .subscribe(list => this.calcPaysList.set(list));
     }
-    this.calcRef = this.modal.open({
-      resizable: true,
-      maximizable: true,
-      minWidth: '360px',
-      minHeight: '260px',
-      title: this.t('PAYROLL.ENGINE_RESULTS.CALC_TITLE'),
-      subtitle: this.employeeName(),
-      icon: 'calculate',
-      body: this.calcTpl()!,
-      size: 'md',
-      closeOnBackdrop: false,
-      buttons: [
-        { label: this.t('PAYROLL.ENGINE_RUN.EXISTING_CONFIRM_CANCEL'), variant: 'secondary',
-          action: r => { this.calcOpen.set(false); r.close(); } },
-        { label: this.t('PAYROLL.ENGINE_RUN.RUN_BUTTON'), variant: 'primary', icon: 'calculate', action: () => this.submitCalc() },
-      ],
-    });
     this.calcOpen.set(true);
+    this.openCalcModal();
   }
+
+  /** Ferme la calculatrice (« Annuler ») — pas pendant un calcul. */
+  closeCalc(): void {
+    if (this.calcRunning()) return;
+    this.calcOpen.set(false);
+  }
+
+  /** Cotisations et autres retenues salariales de l'aperçu : brut − IRPP − net. */
+  previewDeductions(p: RunPayrollResponse): number | null {
+    if (p.aggregateGross == null || p.aggregateNet == null) return null;
+    const d = p.aggregateGross - (p.aggregateIrpp ?? 0) - p.aggregateNet;
+    return Math.abs(d) >= 0.0005 ? d : null;
+  }
+
+  /** « Décembre 2026 » — mois calculé, sous le net de l'aperçu. */
+  readonly calcPeriodLabel = computed(() => {
+    const m = monthName(this.calcMonth(), this.translate.currentLang() ?? 'fr');
+    return `${m.charAt(0).toUpperCase()}${m.slice(1)} ${this.calcYear()}`;
+  });
 
   onCalcPaysChange(selected: string[]): void {
     const id = selected[0] ? +selected[0] : null;
@@ -1077,7 +1250,7 @@ export class EngineResultsComponent {
 
   /** Bouton « Lancer le calcul » de la pop-up — gardé ici aussi : un ModalButton n'a pas de
    *  `disabled` réactif. Succès : pop-up fermée, historique rechargé, bulletin ouvert. */
-  private submitCalc(): void {
+  submitCalc(): void {
     if (this.calcRunning()) return;
     if (this.calcClosedText()) { this.calcError.set(this.calcClosedText()); return; }
     if (!this.canCalc()) {
@@ -1097,7 +1270,6 @@ export class EngineResultsComponent {
       next: r => {
         this.calcRunning.set(false);
         this.calcOpen.set(false);
-        this.calcRef?.close();
         this.results.update(list => [...list, r]);
         this.empSearched.set(true);
         this.notification.success(this.t('PAYROLL.ENGINE_RESULTS.CALC_SUCCESS', { period: this.periodText(r), id: r.resultId }));

@@ -8,6 +8,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CandidateSimulationService, CandidateSimulationSummaryDto } from '../../core/candidate-simulation.service';
 import { CandidateSimulationListStateService } from './candidate-simulation-list-state.service';
 import {
+  ButtonComponent,
   DafCellDirective,
   DataTableComponent,
   CardComponent,
@@ -37,6 +38,9 @@ import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { dayRange, distinctSorted, inDayRange, pickValue, rangeSeed } from '../../shared/filter-utils';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
+import { SimulationHistoryTabsComponent } from '../../shared/simulation-history/simulation-history-tabs.component';
+import { NewSimulationChooserService } from '../../shared/simulation-history/new-simulation-chooser.service';
+import { NewSimulationHostComponent } from '../../shared/simulation-history/new-simulation-host.component';
 import { PaysNamesService } from '../../core/pays-names.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
@@ -69,12 +73,19 @@ const GUIDE_STEPS: GuideStep[] = [
     CardComponent, DafCellDirective, DataTableComponent, EntityCardComponent,
     MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent,
     SearchToolbarComponent, SkeletonComponent, PageGuideComponent, RowActionsMenuComponent,
+    ButtonComponent, SimulationHistoryTabsComponent, NewSimulationHostComponent,
   ],
   templateUrl: './candidate-simulation.component.html',
+  providers: [NewSimulationChooserService],
   styleUrl: './candidate-simulation.component.scss',
 })
 export class CandidateSimulationComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
+
+  /** « Nouvelle simulation » : pop-up Individuelle / Cohorte, puis le formulaire choisi. */
+  private readonly chooser = inject(NewSimulationChooserService);
+  readonly canCreate = this.chooser.canCreate();
+  newSimulation(): void { this.chooser.open(); }
 
   private readonly candSvc   = inject(CandidateSimulationService);
   private readonly api       = inject(PayrollApiService);

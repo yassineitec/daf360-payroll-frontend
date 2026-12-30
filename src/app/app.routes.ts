@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { inject, provideEnvironmentInitializer } from '@angular/core';
+import { DOCUMENT, inject, provideEnvironmentInitializer } from '@angular/core';
+import { installPopupNumberArrowKeys } from './shared/number-arrow-keys';
 import {
   TranslateService, TranslateLoader, provideChildTranslateService,
 } from '@ngx-translate/core';
@@ -16,6 +17,9 @@ import {
   PAYROLL_SIMULATOR_PERMISSIONS,
 } from './core/payroll-nav';
 import { payrollLandingGuard } from './core/payroll-landing.guard';
+import { toRemunerationsGuard } from './modules/remunerations/remunerations.routes';
+import { REMUNERATIONS_PERMISSIONS } from './modules/remunerations/remuneration-section';
+import { SIMULATION_HISTORY_PERMISSIONS } from './shared/simulation-history/simulation-history';
 import { environment } from '../environments/environment';
 
 /**
@@ -55,6 +59,8 @@ export const routes: Routes = [
             loader: { provide: TranslateLoader, useClass: InlineTranslateLoader },
           }),
           provideEnvironmentInitializer(() => registerTranslations()),
+          // ↑ / ↓ dans les champs chiffrés de toutes les pop-ups payroll (shared/number-arrow-keys).
+          provideEnvironmentInitializer(() => installPopupNumberArrowKeys(inject(DOCUMENT))),
         ],
     children: [
       // Nine modules are enabled; each route here must have a matching sidebar entry in
@@ -72,6 +78,16 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./modules/home/home.routes').then(m => m.HOME_ROUTES),
       },
+      // « Historique » des simulations (sidebar) : une seule liste, individuelles, cohortes et
+      // offres mêlées ; les anciennes listes redirigent ici.
+      {
+        path: 'simulations',
+        pathMatch: 'full',
+        canActivate: [permissionGuard],
+        data: { permissions: SIMULATION_HISTORY_PERMISSIONS },
+        loadComponent: () =>
+          import('./shared/simulation-history/simulation-history-page.component').then(m => m.SimulationHistoryPageComponent),
+      },
       {
         path: 'simulator',
         canActivate: [permissionGuard],
@@ -86,13 +102,18 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./modules/payslips/payslips.routes').then(m => m.PAYSLIPS_ROUTES),
       },
+      // « Rémunérations » (2026-12-28) : paramétrage (ex-employee-config) et charge salariale
+      // (ex-engine-results) réunis — une liste, une fiche (onglet « Paie calculée » = `?tab=paie`).
       {
-        path: 'employee-config',
+        path: 'remunerations',
         canActivate: [permissionGuard],
-        data: { permissions: PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS },
+        data: { permissions: REMUNERATIONS_PERMISSIONS },
         loadChildren: () =>
-          import('./modules/employee-config/employee-config.routes').then(m => m.EMPLOYEE_CONFIG_ROUTES),
+          import('./modules/remunerations/remunerations.routes').then(m => m.REMUNERATIONS_ROUTES),
       },
+      // Anciennes adresses → « Rémunérations » (favoris, liens partagés).
+      { path: 'employee-config', pathMatch: 'full', canActivate: [toRemunerationsGuard('remuneration')], children: [] },
+      { path: 'employee-config/:userId', canActivate: [toRemunerationsGuard('remuneration')], children: [] },
       {
         path: 'salary-advances',
         canActivate: [permissionGuard],
@@ -145,14 +166,9 @@ export const routes: Routes = [
       },
       // `/payroll/engine-run` supprimée le 2026-11-06 : le calcul se lance depuis « Charge
       // salariale » (pop-up par collaborateur, calcul groupé par pays). Ancien lien → la liste.
-      { path: 'engine-run', redirectTo: 'engine-results', pathMatch: 'full' },
-      {
-        path: 'engine-results',
-        canActivate: [permissionGuard],
-        data: { permissions: ['PAYROLL_VIEW_RESULTS'] },
-        loadChildren: () =>
-          import('./modules/engine-results/engine-results.routes').then(m => m.ENGINE_RESULTS_ROUTES),
-      },
+      { path: 'engine-run', redirectTo: 'remunerations', pathMatch: 'full' },
+      { path: 'engine-results', pathMatch: 'full', canActivate: [toRemunerationsGuard('charge')], children: [] },
+      { path: 'engine-results/:employeeId', canActivate: [toRemunerationsGuard('charge')], children: [] },
       {
         path: 'candidate-simulation',
         canActivate: [permissionGuard],

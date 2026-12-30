@@ -99,7 +99,10 @@
     @case ('rubriques')     { <app-engine-rubriques-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
     @case ('benefits')      { <app-benefits-catalogue-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
     @case ('advance-rules') { <app-advance-rules-admin [paysIds]="advanceRulesPaysIds()" /> }
-    @case ('leave-settings') { <app-leave-settings-admin [paysId]="listPaysId()" [paysLabel]="currentPays()" [paysIds]="listPaysIds()" /> }
+    <!-- Période / HS / absences retenues : trois sections, un même composant (entrée `view`). -->
+    @case ('pay-period')       { <app-leave-settings-admin view="period"   [paysId]="listPaysId()" [paysLabel]="currentPays()" [paysIds]="listPaysIds()" /> }
+    @case ('overtime')         { <app-leave-settings-admin view="overtime" [paysId]="listPaysId()" [paysLabel]="currentPays()" [paysIds]="listPaysIds()" /> }
+    @case ('leave-deductions') { <app-leave-settings-admin view="leaves"   [paysId]="listPaysId()" [paysLabel]="currentPays()" [paysIds]="listPaysIds()" /> }
     @case ('audit')         { <app-payroll-audit-admin [flagPaysId]="flagPaysId()" [paysIds]="listPaysIds()" /> }
     @case ('help-faq')      { <app-help-faq-admin /> }
 

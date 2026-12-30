@@ -1,23 +1,39 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Observable, catchError, forkJoin, of, switchMap, tap } from 'rxjs';
 import {
-  PayrollApiService, PayrollFormulaInput, PayrollFormulaPreviewCase, PayrollFormulaPreviewResult,
-  PayrollFormulaVariable, PayrollFormulaView, PayrollTrSettingsResponse, PayrollTrSettingsValues,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, TemplateRef, afterNextRender, computed, effect, inject, input, output,
+  signal, viewChild,
+} from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  BadgeCell, BadgeVariant, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, ModalRef, ModalService,
+  SearchToolbarComponent, TabsComponent, SkeletonComponent, TabItem, TableAction, TableColumn, TableConfig, TableRow, ToggleComponent,
+} from '@khalilrebhiitec/daf360';
+import { catchError, forkJoin, of } from 'rxjs';
+import {
+  PayrollApiService, PayrollFormulaVariable, PayrollFormulaView, PayrollTrSettingsResponse, PayrollTrSettingsValues,
 } from '../../../core/payroll-api.service';
-import { checkFormula, FormulaIssue, tokenize } from './formula-text';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
+import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { AdminModalFooterComponent } from '../admin/admin-section-kit';
+import { checkFormula, tokenize } from './formula-text';
 import { EMPTY_TR, normalizeTr, retenueDefault, sameTr } from './tr-settings';
 import { TrSettingsCardComponent } from './tr-settings-card.component';
 
 type ConfigLink = 'charges' | 'rubriques' | 'benefits' | 'irpp';
+type Token = ReturnType<typeof tokenize>[number];
 interface EditState { code: string; text: string; }
 
+/**
+ * Onglet « Formules » d'un jeu de paramètres, sur le modèle des autres onglets : recherche +
+ * `daf-data-table` (une ligne par formule, menu ⋮), édition d'une formule dans une pop-up
+ * de la lib (`ModalService`) qui l'enregistre directement.
+ */
 @Component({
   selector: 'app-payroll-formulas-panel',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, DecimalPipe, NgTemplateOutlet, TrSettingsCardComponent],
+  imports: [TranslatePipe, NgTemplateOutlet, TrSettingsCardComponent, ButtonComponent, FieldMessageComponent, FormFieldComponent, TabsComponent,
+    SkeletonComponent, ToggleComponent, SearchToolbarComponent, DataTableComponent, DafCellDirective, RowActionsMenuComponent,
+    AdminModalFooterComponent],
   templateUrl: './payroll-formulas-panel.component.html',
   styleUrl: './payroll-formulas-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,12 +42,12 @@ export class PayrollFormulasPanelComponent {
   private readonly api = inject(PayrollApiService);
   private readonly i18n = inject(TranslateService);
   private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly modalService = inject(ModalService);
+  private readonly editorTpl = viewChild<TemplateRef<unknown>>('editorTpl');
+  private editorRef: ModalRef | null = null;
   private loadSeq = 0;
-  private previewTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Une modification est arrivée pendant un aperçu en cours : le relancer à la fin. */
-  private previewPending = false;
-  private previewSeq = 0;
+  private loadedId: number | null = null;
 
   readonly set = input.required<{ id: number; status: string; version: number }>();
   readonly openConfig = output<ConfigLink>();
@@ -40,28 +56,28 @@ export class PayrollFormulasPanelComponent {
   readonly error = signal<string | null>(null);
   readonly formulas = signal<PayrollFormulaView[]>([]);
   readonly variables = signal<PayrollFormulaVariable[]>([]);
-  /** code → texte en cours (formules modifiées seulement). */
-  readonly drafts = signal<Record<string, string>>({});
-  readonly editing = signal<EditState | null>(null);
-  readonly selectedVar = signal<PayrollFormulaVariable | null>(null);
-  readonly preview = signal<PayrollFormulaPreviewResult[] | null>(null);
-  readonly previewStale = signal(true);
-  readonly previewing = signal(false);
-  readonly saving = signal(false);
-  readonly freeCase = signal<PayrollFormulaPreviewCase>({
-    label: 'LIBRE', direction: 'BRUT_TO_NET', amount: 2000, contractType: 'CDI', married: false, children: 0,
-  });
+  readonly search = signal('');
+  /** Sous-onglet affiché : formules d'assemblage du simulateur, ou ticket restaurant. */
+  readonly subTab = signal<string>('assembly');
+  /** Afficher les codes techniques à la place des noms lisibles. */
+  readonly showCodes = signal(false);
 
-  readonly setId = computed(() => this.set().id);
-  readonly varByCode = computed(() => new Map(this.variables().map(v => [v.code, v])));
-  readonly isActive = computed(() => this.set().status === 'ACTIVE');
+  /** Formule ouverte dans la pop-up d'édition. */
+  readonly editing = signal<EditState | null>(null);
+  readonly editError = signal<string | null>(null);
+  readonly saving = signal(false);
+
   /** Réglages du ticket restaurant du jeu (valeurs enregistrées, effectives, défauts). */
   readonly trSettings = signal<PayrollTrSettingsResponse | null>(null);
-  /** Réglages TR en cours ; null = inchangés. */
   /** Vrai quand /tr-settings a échoué au chargement. */
   readonly trUnavailable = signal(false);
+  /** Réglages TR en cours ; null = inchangés. */
   readonly trDraft = signal<PayrollTrSettingsValues | null>(null);
+  readonly trSaving = signal(false);
 
+  readonly setId = computed(() => this.set().id);
+  readonly isActive = computed(() => this.set().status === 'ACTIVE');
+  readonly varByCode = computed(() => new Map(this.variables().map(v => [v.code, v])));
   readonly assemblyFormulas = computed(() => this.formulas().filter(f => f.group !== 'TR'));
   readonly trFormulas = computed(() => this.formulas().filter(f => f.group === 'TR'));
   readonly trValue = computed(() => this.trDraft() ?? this.trSettings()?.saved ?? EMPTY_TR);
@@ -71,73 +87,109 @@ export class PayrollFormulasPanelComponent {
   });
   /** Méthode TR en vigueur : brouillon, sinon enregistrée, sinon défaut du moteur. */
   readonly trMethod = computed(() => this.trValue().grossUpMethod ?? this.trSettings()?.defaults.grossUpMethod ?? null);
-  readonly changed = computed(() => Object.keys(this.drafts()).length > 0 || this.trChanged());
-  readonly issues = computed<Record<string, FormulaIssue[]>>(() => {
-    const out: Record<string, FormulaIssue[]> = {};
-    for (const f of this.formulas()) {
-      const text = this.drafts()[f.code];
-      if (text !== undefined) out[f.code] = checkFormula(text, f.allowedNames);
-    }
-    return out;
+  readonly brutCustom = computed(() => !!this.formulas().find(f => f.code === 'BRUT_MENSUEL')?.custom);
+
+  /** Formule de la pop-up, ses erreurs de saisie et son état. */
+  readonly editFormula = computed(() => this.formulas().find(f => f.code === this.editing()?.code) ?? null);
+  readonly editIssues = computed(() => {
+    const e = this.editing(), f = this.editFormula();
+    return e && f ? checkFormula(e.text, f.allowedNames) : [];
   });
-  readonly hasIssues = computed(() => Object.values(this.issues()).some(l => l.length > 0));
-  readonly canSave = computed(() => this.changed() && !this.hasIssues() && !this.previewStale() && !this.saving());
-  readonly brutCustom = computed(() => {
-    const brut = this.formulas().find(f => f.code === 'BRUT_MENSUEL');
-    const draft = this.drafts()['BRUT_MENSUEL'];
-    return draft !== undefined ? draft.trim() !== brut?.defaultExpression : !!brut?.custom;
+  readonly editTokens = computed(() => tokenize(this.editing()?.text ?? ''));
+  readonly editIsDefault = computed(() => {
+    const e = this.editing(), f = this.editFormula();
+    return !!e && !!f && e.text.trim() === this.effectiveDefault(f).trim();
   });
+
+  // ── Tableaux ────────────────────────────────────────────────────────────────
+  readonly columns = computed<TableColumn[]>(() => [
+    { key: 'name', label: this.t('PAYROLL.FORMULAS.COL_NAME'), sortable: true, width: '14rem' },
+    { key: 'expression', label: this.t('PAYROLL.FORMULAS.COL_EXPRESSION'), type: 'custom' },
+    { key: 'status', label: this.t('PAYROLL.FORMULAS.COL_STATUS'), type: 'badge', width: '9rem' },
+    rowMenuColumn(),
+  ]);
+
+  readonly assemblyRows = computed(() =>
+    searchTableRows([...this.assemblyFormulas().map(f => this.row(f)), this.salaireBaseRow()], this.columns(), this.search()));
+  readonly trRows = computed(() => searchTableRows(this.trFormulas().map(f => this.row(f)), this.columns(), this.search()));
+
+  readonly subTabs = computed<TabItem[]>(() => [
+    { id: 'assembly', label: this.t('PAYROLL.FORMULAS.TAB_ASSEMBLY'), icon: 'function', count: this.assemblyFormulas().length + 1 },
+    { id: 'tr', label: this.t('PAYROLL.FORMULAS.TR_TITLE'), icon: 'restaurant', count: this.trFormulas().length },
+  ]);
+
+  readonly tableConfig = computed<TableConfig>(() => ({
+    showHeader: false,
+    emptyMessage: this.t(this.search().trim() ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.FORMULAS.EMPTY'),
+    ...tableTools(this.i18n),
+  }));
+
+  readonly rowActions = computed<TableAction[]>(() => [
+    { id: 'edit', icon: 'edit', label: this.t('PAYROLL.FORMULAS.EDIT'),
+      hidden: r => !r['_editable'], onClick: r => this.openEditor(r['id'] as string) },
+    { id: 'reset', icon: 'restart_alt', label: this.t('PAYROLL.FORMULAS.RESET'),
+      hidden: r => !r['_editable'] || !r['_custom'], onClick: r => this.resetFormula(r['id'] as string) },
+  ]);
 
   constructor() {
     effect(() => { const id = this.setId(); this.load(id); });
-    // Aperçu automatique (plus de bouton) : relancé 500 ms après chaque modification des formules, des réglages TR ou du cas libre.
-    effect(() => {
-      if (this.loading() || this.hasIssues()) return;
-      JSON.stringify([this.setId(), this.inputs(), this.trChanged() ? this.trDraft() : null, this.freeCase()]);
-      untracked(() => this.schedulePreview());
-    });
-    inject(DestroyRef).onDestroy(() => { if (this.previewTimer) clearTimeout(this.previewTimer); });
+    inject(DestroyRef).onDestroy(() => this.editorRef?.close());
   }
 
-  private schedulePreview(): void {
-    if (this.previewTimer) clearTimeout(this.previewTimer);
-    this.previewTimer = setTimeout(() => { this.previewTimer = null; this.runPreview(); }, 500);
+  private row(f: PayrollFormulaView): TableRow {
+    const text = this.textOf(f);
+    const tokens = tokenize(text);
+    return {
+      id: f.code,
+      name: this.nameOf(f.code),
+      expression: this.readable(tokens),
+      _tokens: tokens,
+      _note: this.retenueNote(f),
+      status: this.badge(f.custom ? 'PAYROLL.FORMULAS.CUSTOM' : 'PAYROLL.FORMULAS.DEFAULT', f.custom ? 'teal' : 'neutral'),
+      _editable: true,
+      _custom: f.custom,
+    };
   }
 
-  /** Défaut réel d'une formule : TR_RETENUE suit la méthode TR en vigueur (même changée, non enregistrée). */
-  effectiveDefault(f: PayrollFormulaView): string {
-    return f.code === 'TR_RETENUE' && this.trSettings() ? retenueDefault(this.trMethod()) : f.defaultExpression;
+  /** Salaire de base : calculé à partir du brut, jamais modifiable directement. */
+  private salaireBaseRow(): TableRow {
+    const tokens = this.brutCustom() ? null : tokenize('BRUT_MENSUEL - GAINS_SOUMIS_COTIS - TR_BRUT');
+    return {
+      id: 'SALAIRE_BASE',
+      name: this.nameOf('SALAIRE_BASE'),
+      expression: tokens ? this.readable(tokens) : this.t('PAYROLL.FORMULAS.BASE_SOLVED'),
+      _tokens: tokens,
+      _note: tokens ? this.t('PAYROLL.FORMULAS.BASE_HINT') : null,
+      status: this.badge('PAYROLL.FORMULAS.COMPUTED', 'secondary'),
+      _editable: false,
+      _custom: false,
+    };
   }
 
-  textOf(f: PayrollFormulaView): string {
-    return this.drafts()[f.code] ?? (f.custom ? f.expression : this.effectiveDefault(f));
+  private badge(key: string, variant: BadgeVariant): BadgeCell {
+    return { label: this.t(key), options: { variant, size: 'sm', pill: true } };
   }
 
-  /** Note sous TR_RETENUE quand un changement de méthode déplace son défaut. */
-  retenueNote(f: PayrollFormulaView): string | null {
-    if (f.code !== 'TR_RETENUE' || !this.trChanged()) return null;
-    const d = this.effectiveDefault(f);
-    return d !== f.defaultExpression ? d : null;
+  private readable(tokens: Token[]): string {
+    return tokens.map(t => t.kind === 'name' ? this.nameOf(t.text) : t.text).join(' ');
   }
-  tokens(f: PayrollFormulaView) { return tokenize(this.textOf(f)); }
-  label(v: PayrollFormulaVariable): string { return this.i18n.currentLang() === 'en' ? v.labelEn : v.labelFr; }
 
-  /** Afficher les codes techniques à la place des noms lisibles (case à cocher de l'écran). */
-  readonly showCodes = signal(false);
+  tokensOf(row: TableRow): Token[] | null { return row['_tokens'] as Token[] | null; }
 
+  // ── Libellés ───────────────────────────────────────────────────────────────
   private static readonly FORMULA_CODES = ['BRUT_MENSUEL', 'BASE_IMPOSABLE', 'NET', 'COUT_CHARGE', 'SALAIRE_BASE',
     'TR_NET', 'TR_RETENUE', 'TR_BASE_EXCEDENT', 'TR_BRUT_LIGNE'];
   private static readonly TR_EXTRA = ['TR_IRPP_PART', 'TR_CSS_PART', 'TR_CNSS_EXC_SAL_CALC', 'TR_CNSS_EXC_PAT_CALC'];
-  private static readonly TR_ROWS = ['TR_NET', 'TR_RETENUE', 'TR_BASE_EXCEDENT', 'TR_PART_IMPOSABLE',
-    'TR_CNSS_EXC_SAL', 'TR_CNSS_EXC_PAT', 'TR_BRUT_LIGNE'];
+
+  label(v: PayrollFormulaVariable): string { return this.i18n.currentLang() === 'en' ? v.labelEn : v.labelFr; }
 
   /** Nom lisible d'une variable ou d'une formule (le code reste ce qui est enregistré). */
   nameOf(code: string): string {
     if (this.showCodes()) return code;
     const v = this.varByCode().get(code);
     if (v) return this.label(v);
-    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.' + code);
-    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code);
+    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.t('PAYROLL.FORMULAS.' + code);
+    if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code)) return this.t('PAYROLL.FORMULAS.CODE.' + code);
     return code;
   }
 
@@ -145,186 +197,156 @@ export class PayrollFormulasPanelComponent {
   hintOf(code: string): string {
     const v = this.varByCode().get(code);
     if (v) return `${v.definitionFr} — ${code}`;
-    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.i18n.instant('PAYROLL.FORMULAS.' + code) + ` — ${code}`;
+    if (PayrollFormulasPanelComponent.TR_EXTRA.includes(code)) return this.t('PAYROLL.FORMULAS.' + code) + ` — ${code}`;
     if (PayrollFormulasPanelComponent.FORMULA_CODES.includes(code))
-      return this.i18n.instant('PAYROLL.FORMULAS.FORMULA_HINT', { name: this.i18n.instant('PAYROLL.FORMULAS.CODE.' + code) }) + ` — ${code}`;
+      return this.t('PAYROLL.FORMULAS.FORMULA_HINT', { name: this.t('PAYROLL.FORMULAS.CODE.' + code) }) + ` — ${code}`;
     return code;
   }
 
-  startEdit(f: PayrollFormulaView): void { this.editing.set({ code: f.code, text: this.textOf(f) }); }
+  private t(key: string, params?: Record<string, unknown>): string { return this.i18n.instant(key, params); }
+
+  // ── Formules ───────────────────────────────────────────────────────────────
+  /** Défaut réel d'une formule : TR_RETENUE suit la méthode TR en vigueur (même changée, non enregistrée). */
+  effectiveDefault(f: PayrollFormulaView): string {
+    return f.code === 'TR_RETENUE' && this.trSettings() ? retenueDefault(this.trMethod()) : f.defaultExpression;
+  }
+
+  private textOf(f: PayrollFormulaView): string { return f.custom ? f.expression : this.effectiveDefault(f); }
+
+  /** Note sous TR_RETENUE quand un changement de méthode TR déplace son défaut. */
+  private retenueNote(f: PayrollFormulaView): string | null {
+    if (f.code !== 'TR_RETENUE' || !this.trChanged()) return null;
+    const d = this.effectiveDefault(f);
+    return d !== f.defaultExpression ? this.t('PAYROLL.FORMULAS.TR_RETENUE_DEFAULT_NOTE', { expr: this.readable(tokenize(d)) }) : null;
+  }
+
+  openEditor(code: string): void {
+    const f = this.formulas().find(x => x.code === code);
+    const tpl = this.editorTpl();
+    if (!f || !tpl) return;
+    this.editorRef?.close();
+    this.editing.set({ code, text: this.textOf(f) });
+    this.editError.set(null);
+    this.editorRef = this.modalService.open({
+      title: this.t('PAYROLL.FORMULAS.EDIT_TITLE', { name: this.nameOf(code) }),
+      subtitle: this.t('PAYROLL.FORMULAS.EDITOR_SUBTITLE'),
+      icon: 'function',
+      size: 'lg',
+      resizable: true,
+      maximizable: true,
+      minWidth: '360px',
+      body: tpl,
+      closeOnBackdrop: false,
+    });
+  }
+
+  closeEditor(): void {
+    this.editorRef?.close();
+    this.editorRef = null;
+    this.editing.set(null);
+  }
 
   onEditText(text: string): void {
     const e = this.editing();
-    if (!e) return;
-    this.editing.set({ ...e, text });
-    this.setDraft(e.code, text);
+    if (e) this.editing.set({ ...e, text });
   }
 
-  insert(name: string, area: HTMLTextAreaElement): void {
+  /** Insère une variable à l'endroit du curseur (la pop-up est rendue hors de l'onglet). */
+  insert(name: string): void {
     const e = this.editing();
     if (!e) return;
-    const start = area.selectionStart ?? e.text.length, end = area.selectionEnd ?? e.text.length;
-    const text = e.text.slice(0, start) + name + e.text.slice(end);
-    this.onEditText(text);
-    // Après le rendu : ngModel réécrit la valeur du textarea, ce qui ramènerait le curseur à la fin.
-    afterNextRender(() => { area.focus(); area.selectionStart = area.selectionEnd = start + name.length; }, { injector: this.injector });
+    const area = this.document.querySelector<HTMLTextAreaElement>('.pf-editor textarea');
+    const start = area?.selectionStart ?? e.text.length, end = area?.selectionEnd ?? e.text.length;
+    const before = e.text.slice(0, start), after = e.text.slice(end);
+    const pad = before && !before.endsWith(' ') ? ' ' : '';
+    this.onEditText(before + pad + name + after);
+    const caret = start + pad.length + name.length;
+    if (area) afterNextRender(() => { area.focus(); area.selectionStart = area.selectionEnd = caret; }, { injector: this.injector });
   }
 
-  resetToDefault(f: PayrollFormulaView): void {
-    const d = this.effectiveDefault(f);
-    this.editing.set({ code: f.code, text: d });
-    this.setDraft(f.code, d);
+  resetEditorToDefault(): void {
+    const f = this.editFormula();
+    if (f) this.onEditText(this.effectiveDefault(f));
   }
 
-  closeEdit(): void { this.editing.set(null); }
-
-  onTrChange(v: PayrollTrSettingsValues): void { this.trDraft.set(normalizeTr(v)); this.previewStale.set(true); }
-
-  cancelAll(): void {
-    this.drafts.set({}); this.trDraft.set(null); this.editing.set(null); this.preview.set(null); this.previewStale.set(true);
+  saveEditor(): void {
+    const e = this.editing(), f = this.editFormula();
+    if (!e || !f || this.saving() || this.editIssues().length) return;
+    const text = e.text.trim();
+    this.saveOne(f.code, text === this.effectiveDefault(f).trim() ? null : text, () => this.closeEditor(), m => this.editError.set(m));
   }
 
-  showVar(name: string): void {
-    const v = this.varByCode().get(name) ?? null;
-    this.selectedVar.set(v);
-    if (v) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pf-var')?.focus(), { injector: this.injector });
-  }
-
-  closeVar(): void { this.selectedVar.set(null); }
-
-  goToConfig(v: PayrollFormulaVariable): void {
-    if (v.configLink !== 'input' && v.configLink !== 'tr') this.openConfig.emit(v.configLink as ConfigLink);
-  }
-
-  updateFreeCase(patch: Partial<PayrollFormulaPreviewCase>): void {
-    // Ne rend pas l'aperçu périmé : le cas libre n'influe pas sur ce qui est enregistré.
-    this.freeCase.update(c => ({ ...c, ...patch }));
-  }
-
-  private runPreview(): void {
-    const cases: PayrollFormulaPreviewCase[] = [
-      { label: 'REF_A', direction: 'BRUT_TO_NET', amount: 462, contractType: 'CDI', married: false, children: 0 },
-      { label: 'REF_B', direction: 'BRUT_TO_NET', amount: 15278.572, contractType: 'CDI', married: true, children: 2 },
-      this.freeCase(),
-    ];
-    if (this.previewing()) { this.previewPending = true; return; }
+  /** Menu ⋮ « Revenir au défaut » : enregistre directement la formule par défaut. */
+  resetFormula(code: string): void {
     this.error.set(null);
-    this.previewing.set(true);
-    const inputs = this.inputs();
-    const tr = this.trChanged() ? this.trDraft() : null;
-    const snapshot = JSON.stringify([inputs, tr]);
-    const id = this.set().id;
-    this.api.previewFormulas(id, inputs, cases, tr).subscribe({
-      next: r => {
-        if (id !== this.setId()) { this.previewing.set(false); return; }
-        this.preview.set(r);
-        // Périmé si les formules ont encore changé pendant l'appel.
-        if (JSON.stringify([this.inputs(), this.trChanged() ? this.trDraft() : null]) === snapshot) this.previewStale.set(false);
-        this.previewing.set(false);
-        this.afterPreview();
-      },
-      error: err => { this.error.set(this.message(err)); this.previewing.set(false); this.afterPreview(); },
-    });
+    this.saveOne(code, null, () => undefined, m => this.error.set(m));
   }
 
-  private afterPreview(): void {
-    if (this.previewPending) { this.previewPending = false; this.runPreview(); }
-  }
-
-  save(): void {
-    if (!this.canSave()) return;
-    this.error.set(null);
+  private saveOne(code: string, expression: string | null, done: () => void, fail: (m: string) => void): void {
+    const id = this.setId();
     this.saving.set(true);
-    const id = this.set().id;
-    const inputs = this.inputs();
-    // Réglages d'abord : la valeur par défaut de TR_RETENUE dépend de la méthode enregistrée.
-    let trSaved = false;
-    const tr$: Observable<unknown> = this.trChanged()
-      ? this.api.saveTrSettings(id, this.trDraft()!).pipe(tap(() => { trSaved = true; })) : of(null);
-    tr$.pipe(switchMap((): Observable<unknown> => inputs.length ? this.api.saveFormulas(id, inputs) : of(null))).subscribe({
-      next: () => { this.saving.set(false); this.load(id); },
-      error: err => {
-        this.error.set(this.message(err)); this.saving.set(false);
-        // Les réglages TR sont déjà enregistrés : l'écran doit le refléter (l'erreur reste affichée).
-        if (trSaved) this.api.getTrSettings(id).subscribe({
-          next: tr => { if (id === this.setId()) { this.trSettings.set(tr); this.trDraft.set(null); } },
-        });
-      },
+    this.api.saveFormulas(id, [{ code, expression }]).subscribe({
+      next: () => { this.saving.set(false); done(); this.load(id); },
+      error: err => { this.saving.set(false); fail(this.message(err)); },
     });
   }
 
-  delta(before: number | undefined, after: number | undefined): number {
-    return (after ?? 0) - (before ?? 0);
-  }
-
-  resultRows(r: PayrollFormulaPreviewResult): { key: string; before?: number; after?: number }[] {
-    const main = [
-      { key: 'BRUT_MENSUEL', before: r.before?.brutMensuel, after: r.after?.brutMensuel },
-      { key: 'BASE_IMPOSABLE', before: r.before?.baseImposable, after: r.after?.baseImposable },
-      { key: 'NET', before: r.before?.net, after: r.after?.net },
-      { key: 'COUT_CHARGE', before: r.before?.coutCharge, after: r.after?.coutCharge },
-      { key: 'SALAIRE_BASE', before: r.before?.salaireBase, after: r.after?.salaireBase },
-    ];
-    const vars = this.variables().filter(v => v.code !== 'SALAIRE_BASE' && v.group !== 'TR').map(v => ({
-      key: v.code, before: r.before?.variables[v.code], after: r.after?.variables[v.code],
-    }));
-    return [...main, ...vars];
-  }
-
-  /** Détail ticket restaurant : un tableau par rubrique (lignes avant/après appariées par code). */
-  trTables(r: PayrollFormulaPreviewResult): { code: string | null; rows: { key: string; before?: number; after?: number }[] }[] {
-    const before = r.before?.tr ?? [], after = r.after?.tr ?? [];
-    const codes: (string | null)[] = [];
-    for (const l of [...before, ...after]) if (!codes.includes(l.rubriqueCode)) codes.push(l.rubriqueCode);
-    return codes.map(code => {
-      const b = before.find(l => l.rubriqueCode === code), a = after.find(l => l.rubriqueCode === code);
-      return {
-        code,
-        rows: [
-          ...PayrollFormulasPanelComponent.TR_ROWS.map(k => ({ key: k, before: b?.variables[k], after: a?.variables[k] })),
-          { key: 'TR_CNSS_EXC_SAL_CALC', before: b?.cnssExcessEmployee, after: a?.cnssExcessEmployee },
-          { key: 'TR_CNSS_EXC_PAT_CALC', before: b?.cnssExcessEmployer, after: a?.cnssExcessEmployer },
-          { key: 'TR_IRPP_PART', before: b?.irppPart, after: a?.irppPart },
-          { key: 'TR_CSS_PART', before: b?.cssPart, after: a?.cssPart },
-        ],
-      };
+  /** Clic sur une variable : sa définition dans une petite pop-up, avec un lien vers sa configuration. */
+  showVar(code: string): void {
+    const v = this.varByCode().get(code);
+    if (!v) return;
+    const linked = v.configLink !== 'input' && v.configLink !== 'tr';
+    this.modalService.open({
+      title: this.label(v),
+      subtitle: v.code,
+      icon: 'info',
+      size: 'sm',
+      body: v.definitionFr,
+      buttons: [
+        { label: this.t('PAYROLL.FORMULAS.CLOSE'), variant: 'secondary', action: ref => ref.close() },
+        ...(linked ? [{ label: this.t('PAYROLL.FORMULAS.SEE_CONFIG'), variant: 'primary' as const, icon: 'open_in_new',
+          action: (ref: ModalRef) => { ref.close(); this.openConfig.emit(v.configLink as ConfigLink); } }] : []),
+      ],
     });
   }
 
-  private setDraft(code: string, text: string): void {
-    const f = this.formulas().find(x => x.code === code);
-    this.drafts.update(d => {
-      const next = { ...d };
-      // Inchangé : texte enregistré, ou défaut effectif pour une formule non personnalisée.
-      const tx = text.trim(), def = f ? this.effectiveDefault(f) : '';
-      if (f && (f.custom ? tx === f.expression.trim() && tx !== def : tx === def)) delete next[code]; else next[code] = text;
-      return next;
+  // ── Réglages TR ────────────────────────────────────────────────────────────
+  onTrChange(v: PayrollTrSettingsValues): void { this.trDraft.set(normalizeTr(v)); }
+
+  cancelTr(): void { this.trDraft.set(null); }
+
+  saveTr(): void {
+    const draft = this.trDraft();
+    if (!draft || this.trSaving()) return;
+    const id = this.setId();
+    this.error.set(null);
+    this.trSaving.set(true);
+    this.api.saveTrSettings(id, draft).subscribe({
+      // Le défaut de TR_RETENUE dépend de la méthode enregistrée : on recharge tout.
+      next: () => { this.trSaving.set(false); this.load(id); },
+      error: err => { this.trSaving.set(false); this.error.set(this.message(err)); },
     });
-    this.previewStale.set(true);
   }
 
-  private inputs(): PayrollFormulaInput[] {
-    return Object.entries(this.drafts()).map(([code, text]) => {
-      const f = this.formulas().find(x => x.code === code);
-      return { code, expression: f && text.trim() === this.effectiveDefault(f) ? null : text.trim() };
-    });
-  }
-
+  // ── Chargement ─────────────────────────────────────────────────────────────
   private load(id: number): void {
-    this.loading.set(true); this.error.set(null);
+    this.error.set(null);
+    // Spinner au premier chargement d'un jeu ; un rechargement après enregistrement garde le tableau.
+    if (id !== this.loadedId) this.loading.set(true);
     const seq = ++this.loadSeq;
     forkJoin({ f: this.api.getFormulas(id), tr: this.api.getTrSettings(id).pipe(catchError(() => of(null))) }).subscribe({
       next: ({ f, tr }) => {
         if (seq !== this.loadSeq) return;
-        this.formulas.set(f.formulas); this.variables.set(f.variables); this.trSettings.set(tr); this.trUnavailable.set(tr === null);
-        this.cancelAll(); this.loading.set(false);
+        this.formulas.set(f.formulas); this.variables.set(f.variables);
+        this.trSettings.set(tr); this.trUnavailable.set(tr === null); this.trDraft.set(null);
+        this.loadedId = id; this.loading.set(false);
       },
       error: err => { if (seq !== this.loadSeq) return; this.error.set(this.message(err)); this.loading.set(false); },
     });
   }
 
   private message(err: unknown): string {
-    const e = err as { error?: { message?: string; detail?: string } ; message?: string };
-    return e?.error?.message ?? e?.error?.detail ?? e?.message ?? this.i18n.instant('PAYROLL.FORMULAS.ERROR');
+    const e = err as { error?: { message?: string; detail?: string }; message?: string };
+    return e?.error?.message ?? e?.error?.detail ?? e?.message ?? this.t('PAYROLL.FORMULAS.ERROR');
   }
 }

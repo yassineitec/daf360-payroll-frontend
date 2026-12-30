@@ -5,7 +5,7 @@ import { flagEntity, injectHeaderPays } from '../../core/header-pays';
 import { CountryPickerService } from '../../core/country-picker.service';
 import { forkJoin, of, catchError, map, switchMap } from 'rxjs';
 import { PayrollFormulasPanelComponent } from './formulas/payroll-formulas-panel.component';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, type ParamMap } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -98,7 +98,16 @@ type WorkflowStep = 'submit' | 'hr' | 'finance';
 /** Réglage IRPP modifiable sur place dans l'onglet « Vue d'ensemble ». */
 type SettingKey = 'ratePct' | 'cap' | 'married' | 'perChild' | 'maxChildren';
 
-type ParamSetsSection = 'create' | 'list' | 'countries' | 'engine-params' | 'rubriques' | 'benefits' | 'advance-rules' | 'leave-settings' | 'audit' | 'help-faq';
+type ParamSetsSection = 'create' | 'list' | 'countries' | 'engine-params' | 'rubriques' | 'benefits' | 'advance-rules'
+  | 'pay-period' | 'overtime' | 'leave-deductions' | 'audit' | 'help-faq';
+
+/**
+ * Ancienne section « Absences, HS et période de paie » (`?tab=leave-settings&sub=…`), séparée
+ * en trois sections : un ancien lien ouvre la bonne, puis l'adresse est réécrite.
+ */
+const LEGACY_LEAVE_SUB: Record<string, ParamSetsSection> = {
+  period: 'pay-period', overtime: 'overtime', leaves: 'leave-deductions',
+};
 
 /** Même langage ton → couleur d'icône que les cartes de /rh/admin. */
 const TONE_ICON = {
@@ -144,8 +153,11 @@ const CARDS: AdminCard[] = [
   { key: 'rubriques', category: 'calc',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.RUBRIQUES',        icon: 'receipt_long',    tone: 'primary',   permissions: PAYROLL_ENGINE_RUBRIQUES_PERMISSIONS, helpKey: 'RUBRIQUES' },
   // { key: 'benefits', category: 'calc',        labelKey: 'PAYROLL.ADMIN_HOME.CARDS.BENEFITS',         icon: 'redeem',          tone: 'teal',      permissions: PAYROLL_BENEFITS_PERMISSIONS, helpKey: 'BENEFITS' },
   { key: 'advance-rules', category: 'setup',   labelKey: 'PAYROLL.ADMIN_HOME.CARDS.ADVANCE_RULES',    icon: 'request_quote',   tone: 'warning',   permissions: PAYROLL_SALARY_ADVANCES_PERMISSIONS, helpKey: 'ADVANCE_RULES' },
-  // Période de paie et absences déduites du salaire, par pays (V42).
-  { key: 'leave-settings', category: 'setup',  labelKey: 'PAYROLL.ADMIN_HOME.CARDS.LEAVE_SETTINGS',   icon: 'event_busy',      tone: 'teal',      permissions: PAYROLL_LEAVE_SETTINGS_PERMISSIONS, helpKey: 'LEAVE_SETTINGS' },
+  // Par pays (V42/V43/V46) : une carte par sujet, comme les autres réglages — période et
+  // clôture, heures supplémentaires de week-end, absences retenues sur le salaire.
+  { key: 'pay-period', category: 'setup',       labelKey: 'PAYROLL.ADMIN_HOME.CARDS.PAY_PERIOD',       icon: 'date_range',      tone: 'teal',      permissions: PAYROLL_LEAVE_SETTINGS_PERMISSIONS, helpKey: 'PAY_PERIOD' },
+  { key: 'overtime', category: 'setup',         labelKey: 'PAYROLL.ADMIN_HOME.CARDS.OVERTIME',         icon: 'schedule',        tone: 'primary',   permissions: PAYROLL_LEAVE_SETTINGS_PERMISSIONS, helpKey: 'OVERTIME' },
+  { key: 'leave-deductions', category: 'setup', labelKey: 'PAYROLL.ADMIN_HOME.CARDS.LEAVE_DEDUCTIONS', icon: 'event_busy',      tone: 'secondary', permissions: PAYROLL_LEAVE_SETTINGS_PERMISSIONS, helpKey: 'LEAVE_DEDUCTIONS' },
   // Rémunération : entrée de la barre latérale depuis le 2026-11-10.
   // { key: 'employee-config', category: 'setup', labelKey: 'PAYROLL.ADMIN_HOME.CARDS.EMPLOYEE_CONFIG',  icon: 'manage_accounts', tone: 'teal',      permissions: PAYROLL_EMPLOYEE_CONFIG_PERMISSIONS, route: '/payroll/employee-config', helpKey: 'EMPLOYEE_CONFIG' },
   { key: 'audit', category: 'follow',           labelKey: 'PAYROLL.ADMIN_HOME.CARDS.AUDIT',            icon: 'history',         tone: 'secondary', permissions: PAYROLL_AUDIT_PERMISSIONS, helpKey: 'AUDIT' },
@@ -165,12 +177,14 @@ function sectionParam(ids: () => readonly ParamSetsSection[]) {
   const route      = inject(ActivatedRoute);
   const router     = inject(Router);
   const destroyRef = inject(DestroyRef);
-  const read = (value: string | null) => (value || null) as ParamSetsSection | null;
+  const read = (value: string | null, sub: string | null = null) =>
+    (value === 'leave-settings' ? LEGACY_LEAVE_SUB[sub ?? ''] ?? 'pay-period' : value || null) as ParamSetsSection | null;
+  const readMap = (map: ParamMap) => read(map.get('tab'), map.get('sub'));
 
-  const state = signal<ParamSetsSection | null>(read(route.snapshot.queryParamMap.get('tab')));
+  const state = signal<ParamSetsSection | null>(readMap(route.snapshot.queryParamMap));
 
   route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(map => {
-    const fromUrl = read(map.get('tab'));
+    const fromUrl = readMap(map);
     if (fromUrl !== state()) state.set(fromUrl);
   });
 
@@ -181,9 +195,11 @@ function sectionParam(ids: () => readonly ParamSetsSection[]) {
 
   effect(() => {
     const value = state();
-    if (read(route.snapshot.queryParamMap.get('tab')) === value) return;
+    // Comparé à la valeur brute : un ancien `?tab=leave-settings` est réécrit, et son `?sub=`
+    // (plus utilisé sur cette page) retiré.
+    if ((route.snapshot.queryParamMap.get('tab') || null) === value) return;
     // `null` RETIRE le paramètre : l'accueil est l'URL sans `?tab=`.
-    router.navigate([], { relativeTo: route, queryParams: { tab: value }, queryParamsHandling: 'merge', replaceUrl: true });
+    router.navigate([], { relativeTo: route, queryParams: { tab: value, sub: null }, queryParamsHandling: 'merge', replaceUrl: true });
   });
 
   return state;

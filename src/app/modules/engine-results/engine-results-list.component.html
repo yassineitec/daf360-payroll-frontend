@@ -1,7 +1,7 @@
 <daf-page>
   <daf-page-header data-guide="res-list-header"
-    [title]="'PAYROLL.ENGINE_RESULTS.TITLE' | translate"
-    [subtitle]="'PAYROLL.ENGINE_RESULTS.LIST_SUBTITLE' | translate">
+    [title]="'PAYROLL.layout.NAV.REMUNERATIONS' | translate"
+    [subtitle]="'PAYROLL.REMUNERATIONS.LIST_SUBTITLE' | translate">
     <!-- Calcul groupé de la paie d'un pays pour un mois (pop-up, voir `openBatch()`). -->
     @if (canRunEngine()) {
       <daf-button pageActions data-guide="res-list-batch"
@@ -121,117 +121,149 @@
 <!-- Formulaire « Calculer la paie du pays » (pop-up). Les boutons sont ici, pas dans le pied
      de la pop-up : ceux-là ne sont pas réactifs (grisés pendant le calcul, « Fermer » à la fin). -->
 <ng-template #batchTpl>
-  <div class="flex flex-col gap-5">
-    <daf-select
-      [options]="batchPaysOptions()"
-      [selected]="batchPaysId() ? ['' + batchPaysId()] : []"
-      [config]="{
-        label: 'PAYROLL.ENGINE_RUN.PAYS' | translate,
-        placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate,
-        searchable: true, required: true, fullWidth: true,
-        disabled: batchRunning()
-      }"
-      (selectedChange)="onBatchPaysChange($event)" />
+  <!-- Même mise en page que « Nouvelle simulation » et « Calculer la paie » d'un collaborateur :
+       paramètres à gauche, résumé du lot (fond sombre) à droite. -->
+  <div class="calc-modal">
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <!-- ══ Paramètres ══ -->
+    <section class="calc-form">
       <daf-select
-        [options]="batchMonthOptions()"
-        [selected]="['' + batchMonth()]"
-        [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_MONTH' | translate, required: true, fullWidth: true, disabled: batchRunning() }"
-        (selectedChange)="setBatchMonth($event)" />
-      <daf-select
-        [options]="batchYearOptions()"
-        [selected]="['' + batchYear()]"
-        [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_YEAR' | translate, required: true, fullWidth: true, disabled: batchRunning() }"
-        (selectedChange)="setBatchYear($event)" />
+        [options]="batchPaysOptions()"
+        [selected]="batchPaysId() ? ['' + batchPaysId()] : []"
+        [config]="{
+          label: 'PAYROLL.ENGINE_RUN.PAYS' | translate,
+          placeholder: 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate,
+          searchable: true, required: true, fullWidth: true,
+          disabled: batchRunning()
+        }"
+        (selectedChange)="onBatchPaysChange($event)" />
+
+      <div class="calc-row">
+        <daf-select
+          [options]="batchMonthOptions()"
+          [selected]="['' + batchMonth()]"
+          [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_MONTH' | translate, required: true, fullWidth: true, disabled: batchRunning() }"
+          (selectedChange)="setBatchMonth($event)" />
+        <daf-select
+          [options]="batchYearOptions()"
+          [selected]="['' + batchYear()]"
+          [config]="{ label: 'PAYROLL.ENGINE_RUN.PERIOD_YEAR' | translate, required: true, fullWidth: true, disabled: batchRunning() }"
+          (selectedChange)="setBatchYear($event)" />
+      </div>
+
       <daf-form-field
         [value]="batchJours()"
         (valueChange)="batchJours.set(+($event ?? 0))"
         [options]="{ label: 'PAYROLL.ENGINE_RESULTS.BATCH_WORKDAYS' | translate, type: 'number', required: true, fullWidth: true,
-                     suffixText: 'j', disabled: batchRunning() }" />
-    </div>
-    @if (batchClosedText()) {
-      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-        <span class="material-symbols-outlined text-[18px]">lock</span>
-        {{ batchClosedText() }}
+                     prefixIcon: 'calendar_view_day', suffixText: 'j', disabled: batchRunning() }" />
+
+      @if (batchClosedText()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">lock</span>
+          {{ batchClosedText() }}
+        </div>
+      }
+
+      <daf-checkbox
+        [options]="{ label: 'PAYROLL.ENGINE_RESULTS.BATCH_SKIP_DONE' | translate, disabled: batchRunning() }"
+        [checked]="batchSkipDone()"
+        (checkedChange)="batchSkipDone.set($event)" />
+
+      <div class="calc-note">
+        <strong>{{ 'PAYROLL.ENGINE_RESULTS.CALC_NOTE_TITLE' | translate }}</strong>
+        <p>{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
       </div>
-    }
+    </section>
 
-    <daf-checkbox
-      [options]="{ label: 'PAYROLL.ENGINE_RESULTS.BATCH_SKIP_DONE' | translate, disabled: batchRunning() }"
-      [checked]="batchSkipDone()"
-      (checkedChange)="batchSkipDone.set($event)" />
-
-    <!-- Ce qui va se passer, avant de lancer. -->
-    @if (batchPaysId()) {
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
-        @if (batchPrepLoading()) {
-          <span>{{ 'PAYROLL.COMMON.LOADING' | translate }}</span>
-        } @else if (batchPsMissing()) {
-          <span class="text-danger">{{ 'PAYROLL.ENGINE_RUN.CONTRACT_NO_PS' | translate }}</span>
-        } @else {
-          @let plan = batchPlan();
-          <span class="text-[22px] font-black leading-tight text-on-surface">
-            {{ 'PAYROLL.ENGINE_RESULTS.BATCH_TARGETS' | translate: { count: plan.targets.length, period: batchPeriodText() } }}
-          </span>
-          <span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_STAFF' | translate: { count: plan.staff } }}</span>
-          @if (plan.alreadyDone) {
-            <span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_ALREADY_DONE' | translate: { count: plan.alreadyDone } }}</span>
-          } @else if (!batchSkipDone() && plan.doneCount) {
-            <span class="text-warning">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_RERUN_WARNING' | translate: { count: plan.doneCount } }}</span>
-          }
-          @if (plan.unpriced.length) {
-            <span class="text-warning">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_UNPRICED_COUNT' | translate: { count: plan.unpriced.length } }}</span>
-          }
+    <!-- ══ Résumé du lot ══ -->
+    <section class="calc-result" aria-live="polite">
+      <div class="calc-head">
+        <span class="calc-head__icon"><span class="material-symbols-outlined">groups</span></span>
+        <p>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_PANEL' | translate }}</p>
+        @if (batchPrepLoading() || batchRunning()) {
+          <span class="calc-busy"><i></i>{{ (batchRunning() ? 'PAYROLL.ENGINE_RUN.RUNNING' : 'PAYROLL.COMMON.LOADING') | translate }}</span>
         }
       </div>
-    }
+      <div class="calc-body">
+        @if (!batchPaysId()) {
+          <div class="calc-empty"><p>{{ 'PAYROLL.SELECT.PAYS_PLACEHOLDER' | translate }}</p></div>
+        } @else if (batchPrepLoading()) {
+          <div class="calc-empty"><p>{{ 'PAYROLL.COMMON.LOADING' | translate }}</p></div>
+        } @else if (batchPsMissing()) {
+          <div class="calc-msg is-error"><span class="material-symbols-outlined">error</span>{{ 'PAYROLL.ENGINE_RUN.CONTRACT_NO_PS' | translate }}</div>
+        } @else {
+          @let plan = batchPlan();
+          <div class="calc-hero">
+            <p class="calc-hero__label">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_HERO' | translate }}</p>
+            <p class="calc-hero__value">{{ plan.targets.length }}</p>
+            <p class="calc-hero__unit">{{ batchPeriodText() }}</p>
+          </div>
 
-    <!-- Avancement, puis bilan. -->
-    @if (batchRunning() || batchFinished()) {
-      @let p = batchProgress();
-      <div class="flex flex-col gap-2">
-        <div class="flex justify-between text-sm text-on-surface">
-          <span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_PROGRESS' | translate: { done: p.done, total: p.total } }}</span>
-          <span>{{ batchPercent() }} %</span>
-        </div>
-        <div class="h-2 w-full overflow-hidden rounded-full bg-surface-container-high">
-          <div class="h-full rounded-full bg-primary transition-all" [style.width.%]="batchPercent()"></div>
-        </div>
-        <div class="flex gap-4 text-sm">
-          <span class="text-success">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_OK' | translate: { count: p.ok } }}</span>
+          <div class="calc-lines">
+            <div class="calc-line is-strong"><span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_L_STAFF' | translate }}</span><b>{{ plan.staff }}</b></div>
+            @if (plan.alreadyDone) {
+              <div class="calc-line is-sub"><span>− {{ 'PAYROLL.ENGINE_RESULTS.BATCH_L_DONE' | translate }}</span><b>−{{ plan.alreadyDone }}</b></div>
+            }
+            @if (plan.unpriced.length) {
+              <div class="calc-line is-minus"><span>− {{ 'PAYROLL.ENGINE_RESULTS.BATCH_L_UNPRICED' | translate }}</span><b>−{{ plan.unpriced.length }}</b></div>
+            }
+            <div class="calc-line is-total"><span>= {{ 'PAYROLL.ENGINE_RESULTS.BATCH_L_TODO' | translate }}</span><b>{{ plan.targets.length }}</b></div>
+          </div>
+
+          @if (!batchSkipDone() && plan.doneCount) {
+            <div class="calc-msg"><span class="material-symbols-outlined">warning</span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_RERUN_WARNING' | translate: { count: plan.doneCount } }}</div>
+          }
+          @if (plan.unpriced.length) {
+            <div class="calc-msg"><span class="material-symbols-outlined">warning</span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_UNPRICED_COUNT' | translate: { count: plan.unpriced.length } }}</div>
+          }
+        }
+
+        <!-- Avancement, puis bilan. -->
+        @if (batchRunning() || batchFinished()) {
+          @let p = batchProgress();
+          <div class="calc-cost">
+            <div class="calc-cost__head">
+              <span>{{ 'PAYROLL.ENGINE_RESULTS.BATCH_PROGRESS' | translate: { done: p.done, total: p.total } }}</span>
+              <b>{{ batchPercent() }} %</b>
+            </div>
+            <div class="h-2 w-full overflow-hidden rounded-full bg-white/10">
+              <div class="h-full rounded-full bg-[#4ade80] transition-all" [style.width.%]="batchPercent()"></div>
+            </div>
+            <p>
+              <span class="text-[#4ade80]">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_OK' | translate: { count: p.ok } }}</span>
+              @if (batchFailures().length) {
+                · <span class="text-[#f87171]">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_FAILED' | translate: { count: batchFailures().length } }}</span>
+              }
+            </p>
+          </div>
           @if (batchFailures().length) {
-            <span class="text-danger">{{ 'PAYROLL.ENGINE_RESULTS.BATCH_FAILED' | translate: { count: batchFailures().length } }}</span>
+            <ul class="calc-msg is-error m-0 flex max-h-40 list-none flex-col gap-1 overflow-y-auto">
+              @for (f of batchFailures(); track $index) {
+                <li><b>{{ f.name }}</b> — {{ f.reason }}</li>
+              }
+            </ul>
+          }
+        }
+
+        <div class="calc-actions" [class.calc-actions--single]="batchFinished()">
+          @if (batchRunning()) {
+            <daf-button
+              [options]="{ variant: 'secondary', fullWidth: true, iconStart: 'stop_circle', label: ('PAYROLL.ENGINE_RESULTS.BATCH_STOP' | translate) }"
+              (onClick)="stopBatch()" />
+          } @else {
+            <daf-button
+              [options]="{ variant: 'secondary', fullWidth: true,
+                           label: ((batchFinished() ? 'PAYROLL.ENGINE_RESULTS.BATCH_CLOSE' : 'PAYROLL.ENGINE_RUN.EXISTING_CONFIRM_CANCEL') | translate) }"
+              (onClick)="closeBatch()" />
+          }
+          @if (!batchFinished()) {
+            <daf-button
+              [options]="{ variant: 'teal', fullWidth: true, iconStart: 'calculate', loading: batchRunning(), disabled: !canBatch(),
+                           label: ((batchRunning() ? 'PAYROLL.ENGINE_RUN.RUNNING' : 'PAYROLL.ENGINE_RESULTS.BATCH_RUN') | translate: { count: batchPlan().targets.length }) }"
+              (onClick)="runBatch()" />
           }
         </div>
       </div>
-      @if (batchFailures().length) {
-        <ul class="m-0 flex max-h-48 list-none flex-col gap-1 overflow-y-auto rounded-xl bg-danger/10 px-4 py-3 text-sm">
-          @for (f of batchFailures(); track $index) {
-            <li><span class="font-semibold text-on-surface">{{ f.name }}</span> — <span class="text-danger">{{ f.reason }}</span></li>
-          }
-        </ul>
-      }
-    }
-
-    <p class="m-0 text-body-sm text-on-surface-variant">{{ 'PAYROLL.ENGINE_RUN.SAVE_NOTE' | translate }}</p>
-
-    <div class="flex justify-end gap-3">
-      @if (batchRunning()) {
-        <daf-button
-          [options]="{ variant: 'secondary', iconStart: 'stop_circle', label: ('PAYROLL.ENGINE_RESULTS.BATCH_STOP' | translate) }"
-          (onClick)="stopBatch()" />
-      } @else {
-        <daf-button
-          [options]="{ variant: 'secondary', label: ((batchFinished() ? 'PAYROLL.ENGINE_RESULTS.BATCH_CLOSE' : 'PAYROLL.ENGINE_RUN.EXISTING_CONFIRM_CANCEL') | translate) }"
-          (onClick)="closeBatch()" />
-      }
-      @if (!batchFinished()) {
-        <daf-button
-          [options]="{ variant: 'primary', iconStart: 'calculate', loading: batchRunning(), disabled: !canBatch(),
-                       label: ((batchRunning() ? 'PAYROLL.ENGINE_RUN.RUNNING' : 'PAYROLL.ENGINE_RESULTS.BATCH_RUN') | translate: { count: batchPlan().targets.length }) }"
-          (onClick)="runBatch()" />
-      }
-    </div>
+    </section>
   </div>
 </ng-template>

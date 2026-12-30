@@ -9,7 +9,8 @@ import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { HttpEventType, type HttpEvent, type HttpResponse } from '@angular/common/http';
 
 import {
   ButtonComponent,
@@ -17,7 +18,7 @@ import {
   DafCellDirective,
   DataTableComponent,
   FileUploadComponent,
-  LoadingComponent,
+  GaugeComponent,
   MetricCardComponent,
   ModalService,
   PageComponent,
@@ -48,7 +49,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { NotificationService } from '../../core/notification.service';
 import { PayrollApiService, PaysDto } from '../../core/payroll-api.service';
-import { PayslipBatchService, PayslipPageResult } from '../../core/payslip-batch.service';
+import { PayslipBatchService, PayslipPageResult, type PayslipBatchResult } from '../../core/payslip-batch.service';
 import { searchTableRows, tableTools } from '../../shared/table-tools';
 import { pickValue } from '../../shared/filter-utils';
 import { saveBlob } from '../../shared/blob-download';
@@ -107,7 +108,7 @@ type PageOutcome = 'FILED' | 'NOT_FILED' | 'UNIDENTIFIED' | 'UNKNOWN_MATRICULE' 
     CommonModule, TranslatePipe,
     ButtonComponent, CardComponent, DafCellDirective, DataTableComponent, FileUploadComponent,
     MetricCardComponent, PageComponent, PageHeaderComponent, SectionCardComponent, SectionTitleComponent,
-    LoadingComponent, PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent,
+    GaugeComponent, PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent,
     PageGuideComponent,
     DrawerComponent, BodyPortalDirective, HistoryTableComponent, RowActionsMenuComponent,
   ],
@@ -125,21 +126,34 @@ export class PayslipBatchComponent implements OnInit {
   protected readonly translate  = inject(TranslateService);
   private readonly paysNames    = inject(PaysNamesService);
 
-  /** Pop-up d'attente pendant le traitement — `ModalService` de la lib, corps =
-   *  `#processingTpl` (un `daf-loading`). Le backend traite tout le lot en UNE requête
-   *  et ne renvoie aucun avancement : c'est donc un indicateur d'attente, pas une barre
-   *  de progression en %. Fermé dès que la réponse (ou l'erreur) arrive. */
+  /** Pop-up de distribution — `ModalService` de la lib, corps = `#processingTpl` (un
+   *  `daf-gauge` de 0 à 100 %). Le backend traite tout le lot en UNE requête :
+   *  ① envoi du fichier, mesuré (`UploadProgress`) → 0 à {@link UPLOAD_SHARE} % ;
+   *  ② traitement serveur, sans avancement renvoyé → estimé d'après le nombre de fiches,
+   *     courbe qui ralentit et plafonne à {@link ESTIMATE_CAP} % ;
+   *  ③ réponse + enregistrement du lot → 100 %, puis le pop-up se ferme. */
   private readonly processingTpl = viewChild<TemplateRef<unknown>>('processingTpl');
   private processingModalRef: ModalRef | null = null;
   /** Nombre de fiches du lot en cours, figé à l'envoi (le fichier est retiré ensuite). */
   readonly processingPages = signal<number | null>(null);
+  /** Avancement affiché dans le cercle, 0 → 100, jamais décroissant. */
+  readonly processingPct = signal(0);
+  readonly processingStage = signal<'UPLOAD' | 'PROCESS' | 'DONE'>('UPLOAD');
+  private static readonly UPLOAD_SHARE = 20;
+  private static readonly ESTIMATE_CAP = 95;
+  /** Temps estimé par fiche (découpage + lecture + dépôt SharePoint), en ms. */
+  private static readonly MS_PER_PAGE = 700;
+  private progressTimer: ReturnType<typeof setInterval> | null = null;
 
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     // Le pop-up vit sous la racine de l'appli, hors de cette vue : on le ferme si
     // l'utilisateur quitte la page pendant le traitement.
-    this.destroyRef.onDestroy(() => this.closeProcessingModal());
+    this.destroyRef.onDestroy(() => {
+      this.stopProcessingEstimate();
+      this.closeProcessingModal();
+    });
   }
 
   /** Même pattern que les autres pages : traduction synchrone pour ce qui ne passe pas
@@ -235,6 +249,7 @@ export class PayslipBatchComponent implements OnInit {
     : [{ ...REPORT_GUIDE_STEPS[0], target: 'ps-new-header' }]);
 
   ngOnInit(): void {
+    this.presetFromQuery();
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
       this.routeId.set(p.get('id'));
       this.detailSearch.set('');
@@ -252,6 +267,24 @@ export class PayslipBatchComponent implements OnInit {
       this.presetToFix();
       this.loading.set(false);
     });
+  }
+
+  /** Ouverte depuis « Clôture de paie » : le fil d'Ariane ramène à cette page. */
+  readonly fromClosure = signal(false);
+
+  /**
+   * `/payroll/payslips/new?paysId=179&year=2026&month=11&from=closure` — bouton « Importer
+   * les fiches » d'un mois de la page de clôture : pays et mois pré-remplis (modifiables).
+   */
+  private presetFromQuery(): void {
+    const q = this.route.snapshot.queryParamMap;
+    this.fromClosure.set(q.get('from') === 'closure');
+    const pays = Number(q.get('paysId'));
+    const year = Number(q.get('year'));
+    const month = Number(q.get('month'));
+    if (Number.isInteger(pays) && pays > 0) this.chosenPays.set(pays);
+    if (Number.isInteger(year) && year >= 2000 && year <= 2100) this.periodYear.set(year);
+    if (Number.isInteger(month) && month >= 1 && month <= 12) this.periodMonth.set(month);
   }
 
   /** Rapport avec des pages à corriger : on les montre seules d'office (case décochable). */
@@ -338,7 +371,9 @@ export class PayslipBatchComponent implements OnInit {
 
   readonly breadcrumbs = computed((): BreadcrumbItem[] => [
     { label: this.t('PAYROLL.COMMON.BREADCRUMB_ROOT'), link: '/payroll' },
-    { label: this.t('PAYROLL.PAYSLIPS.BREADCRUMB'), link: '/payroll/payslips' },
+    this.fromClosure()
+      ? { label: this.t('PAYROLL.PERIOD_CLOSURE.TITLE'), link: '/payroll/period-closure' }
+      : { label: this.t('PAYROLL.PAYSLIPS.BREADCRUMB'), link: '/payroll/payslips' },
     { label: this.isNew() ? this.t('PAYROLL.PAYSLIPS.FORM.BREADCRUMB') : this.title() },
   ]);
 
@@ -580,9 +615,11 @@ export class PayslipBatchComponent implements OnInit {
       size: 'sm',
       body,
       buttons: [
-        { label: this.t(`${C}KEEP`), variant: 'secondary', action: ref => ref.close() },
-        { label: this.t(`${C}CHANGE`), variant: 'primary', icon: 'swap_horiz',
-          action: ref => { ref.close(); this.submit(); } },
+        { label: this.t(`${C}CANCEL`), variant: 'secondary', action: ref => ref.close() },
+        { label: this.t(`${C}CHANGE`), variant: 'secondary', icon: 'swap_horiz',
+          action: ref => { ref.close(); this.submit('REPLACE'); } },
+        { label: this.t(`${C}APPEND`), variant: 'primary', icon: 'playlist_add',
+          action: ref => { ref.close(); this.submit('APPEND'); } },
       ],
     });
   }
@@ -682,7 +719,9 @@ export class PayslipBatchComponent implements OnInit {
     });
   }
 
-  private submit(): void {
+  /** {@code mode} : REPLACE — le lot devient celui du mois ; APPEND (« Compléter ») — ses
+   *  fiches s'ajoutent au lot en cours du mois (le serveur fusionne). */
+  private submit(mode: 'REPLACE' | 'APPEND' = 'REPLACE'): void {
     if (!this.canSubmit()) return;
     const file = this.selectedFile()!.file;
     const paysId = this.paysId()!;
@@ -693,7 +732,10 @@ export class PayslipBatchComponent implements OnInit {
     this.openProcessingModal();
 
     const activityRef = this.newActivityRef();
-    this.svc.processBatch(file, paysId, year, month, activityRef).pipe(
+    this.svc.processBatchWithProgress(file, paysId, year, month, activityRef).pipe(
+      tap(ev => this.onProcessEvent(ev)),
+      filter((ev): ev is HttpResponse<PayslipBatchResult> => ev.type === HttpEventType.Response),
+      map(res => res.body as PayslipBatchResult),
       catchError(err => {
         this.notification.error(this.extractErrorMessage(err));
         return of(null);
@@ -712,26 +754,79 @@ export class PayslipBatchComponent implements OnInit {
           fileName:    file.name,
           result,
           activityRef,
-        });
+        }, mode).pipe(map(added => ({ ...added, sent: result.totalPages })));
       }),
     ).subscribe(added => {
-      this.processing.set(false);
-      this.closeProcessingModal();
-      if (!added) return;
-      const { entry, saved } = added;
-      this.clearFile();
-      const c = batchCounts(entry.result);
-      this.notification.success(this.t('PAYROLL.PAYSLIPS.NOTIFY.DONE', { success: c.filed, total: c.total }));
-      if (!saved) this.notification.warning(this.t('PAYROLL.PAYSLIPS.NOTIFY.SAVE_FAILED'));
-      // L'import est remplacé par le rapport : « Précédent » ramène à la liste, pas au formulaire vidé.
-      this.router.navigate(['/payroll/payslips', entry.id], { replaceUrl: true });
+      this.stopProcessingEstimate();
+      if (!added) {
+        this.processing.set(false);
+        this.closeProcessingModal();
+        return;
+      }
+      // 100 % visible un court instant avant de fermer le pop-up et d'ouvrir le rapport.
+      this.processingPct.set(100);
+      this.processingStage.set('DONE');
+      setTimeout(() => {
+        this.processing.set(false);
+        this.closeProcessingModal();
+        const { entry, saved } = added;
+        this.clearFile();
+        const c = batchCounts(entry.result);
+        this.notification.success(mode === 'APPEND' && saved
+          ? this.t('PAYROLL.PAYSLIPS.NOTIFY.APPENDED', { sent: added.sent, total: c.total })
+          : this.t('PAYROLL.PAYSLIPS.NOTIFY.DONE', { success: c.filed, total: c.total }));
+        if (!saved) this.notification.warning(this.t('PAYROLL.PAYSLIPS.NOTIFY.SAVE_FAILED'));
+        // L'import est remplacé par le rapport : « Précédent » ramène à la liste, pas au formulaire vidé.
+        this.router.navigate(['/payroll/payslips', entry.id], { replaceUrl: true });
+      }, 700);
     });
+  }
+
+  /** ① Envoi du fichier : mesuré, ramené sur 0 → UPLOAD_SHARE %. Fichier parti → ②. */
+  private onProcessEvent(ev: HttpEvent<PayslipBatchResult>): void {
+    if (ev.type === HttpEventType.UploadProgress) {
+      const share = PayslipBatchComponent.UPLOAD_SHARE;
+      if (ev.total) {
+        this.bumpProgress(Math.floor((ev.loaded / ev.total) * share));
+        if (ev.loaded >= ev.total) this.startProcessingEstimate();
+      }
+    } else if (ev.type === HttpEventType.ResponseHeader || ev.type === HttpEventType.Response) {
+      this.startProcessingEstimate();
+    }
+  }
+
+  /** ② Traitement serveur : aucune donnée d'avancement, donc une courbe qui avance vite
+   *  puis ralentit (1 − e^(−t/τ)), τ proportionnel au nombre de fiches, plafonnée à
+   *  ESTIMATE_CAP % : le cercle n'atteint 100 % qu'avec la vraie réponse. */
+  private startProcessingEstimate(): void {
+    if (this.progressTimer) return;
+    this.processingStage.set('PROCESS');
+    const from = Math.max(this.processingPct(), PayslipBatchComponent.UPLOAD_SHARE);
+    const cap = PayslipBatchComponent.ESTIMATE_CAP;
+    const tau = Math.max(4000, (this.processingPages() ?? 20) * PayslipBatchComponent.MS_PER_PAGE);
+    const start = Date.now();
+    this.bumpProgress(from);
+    this.progressTimer = setInterval(() => {
+      const t = Date.now() - start;
+      this.bumpProgress(Math.floor(from + (cap - from) * (1 - Math.exp(-t / tau))));
+    }, 250);
+  }
+
+  private stopProcessingEstimate(): void {
+    if (this.progressTimer) clearInterval(this.progressTimer);
+    this.progressTimer = null;
+  }
+
+  private bumpProgress(pct: number): void {
+    if (pct > this.processingPct()) this.processingPct.set(Math.min(pct, 100));
   }
 
   private openProcessingModal(): void {
     const tpl = this.processingTpl();
     if (!tpl) return;
     this.processingPages.set(this.detectedPages());
+    this.processingPct.set(0);
+    this.processingStage.set('UPLOAD');
     this.processingModalRef = this.modalService.open({
       resizable: true,
       maximizable: true,

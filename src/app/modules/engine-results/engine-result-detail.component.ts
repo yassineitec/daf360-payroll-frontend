@@ -4,7 +4,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-engine.service';
 import { NotificationService } from '../../core/notification.service';
 import { readBlobError, saveBlob } from '../../shared/blob-download';
-import { ButtonComponent, CardComponent } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, CardComponent, TabsComponent, type TabItem } from '@khalilrebhiitec/daf360';
 import { monthName } from '../../shared/filter-utils';
 import { PayslipBulletinComponent, employerCostOf, type PayslipTotals } from '../../shared/payslip-bulletin/payslip-bulletin.component';
 import { VariableInputsCardComponent } from '../../shared/variable-inputs/variable-inputs-card.component';
@@ -25,7 +25,7 @@ import { VariableInputsCardComponent } from '../../shared/variable-inputs/variab
   selector: 'app-engine-result-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, TranslatePipe, ButtonComponent, CardComponent, PayslipBulletinComponent, VariableInputsCardComponent],
+  imports: [CommonModule, TranslatePipe, ButtonComponent, CardComponent, TabsComponent, PayslipBulletinComponent, VariableInputsCardComponent],
   templateUrl: './engine-result-detail.component.html',
   styleUrl: './engine-result-detail.component.scss',
 })
@@ -45,6 +45,23 @@ export class EngineResultDetailComponent {
   readonly employeeName = input('');
   /** Devise du pays des résultats (code ISO 4217), calculée par la page. */
   readonly currency = input<string | null>(null);
+  /** Tuiles du bulletin affichées (faux dans l'onglet « Paie calculée » : elles sont au-dessus des onglets). */
+  readonly showKpis = input(true);
+  /** Bulletin en onglets (pop-up de l'onglet « Paie calculée ») : Vue d'ensemble / Rubriques /
+   *  Éléments du mois, au lieu des blocs l'un sous l'autre ; l'en-tête passe dans le titre de la pop-up. */
+  readonly tabbed = input(false);
+  readonly tab = signal<'overview' | 'rubriques' | 'inputs'>('overview');
+  readonly tabs = computed((): TabItem[] => [
+    { id: 'overview',  label: this.t('PAYROLL.ENGINE_RESULTS.TAB_PAY_OVERVIEW'), icon: 'dashboard' },
+    { id: 'rubriques', label: this.t('PAYROLL.ENGINE_RESULTS.TAB_PAY_LINES'),    icon: 'receipt_long' },
+    ...(this.result()?.variableInputs ? [{ id: 'inputs', label: this.t('PAYROLL.ENGINE_RESULTS.TAB_PAY_INPUTS'), icon: 'event_note' }] : []),
+  ]);
+  /** Partie du bulletin partagé selon l'onglet (`all` hors onglets). */
+  readonly part = computed((): 'all' | 'overview' | 'rubriques' | 'none' => {
+    const t = this.tab();
+    return !this.tabbed() ? 'all' : t === 'inputs' ? 'none' : t;
+  });
+  setTab(id: string): void { this.tab.set(id === 'rubriques' || id === 'inputs' ? id : 'overview'); }
 
   /** « Retour à la liste ». */
   readonly closed = output<void>();
@@ -109,7 +126,7 @@ export class EngineResultDetailComponent {
     // Autre résultat ouvert (lien `?result=`) : repartir d'un bulletin non filtré.
     effect(() => {
       this.resultId();
-      untracked(() => this.rubriqueSearch.set(''));
+      untracked(() => { this.rubriqueSearch.set(''); this.tab.set('overview'); });
     });
   }
 

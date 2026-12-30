@@ -1,0 +1,247 @@
+// Calculatrice des simulations (pop-up « Nouvelle simulation ») — individuelle et cohorte.
+// Mise en page de la calculatrice de paie : paramètres à gauche, résultat sombre à droite.
+// Couleurs de /finance/cost/new (facturation) : panneau bleu nuit #0b1c30, libellés #bdc9c4,
+// montants vert #4ade80 / bleu #60a5fa, retenues rouge #f87171 ; à gauche carte blanche,
+// texte #0b1c30 / #44474c, filets #f0f4f8, accent teal #006b58.
+
+// Variables posées sur le FOND, pas sur :host : `appBodyPortal` déplace `.calc-backdrop` à la fin
+// de <body>, hors de l'hôte — des variables sur :host n'y arriveraient pas (panneau transparent).
+.calc-backdrop, .calc-modal {
+  --c-navy: #0b1c30;
+  --c-navy-2: #13263d;
+  --c-navy-line: rgba(189, 201, 196, .14);
+  --c-label: #bdc9c4;
+  --c-green: #4ade80;
+  --c-blue: #60a5fa;
+  --c-red: #f87171;
+  --c-amber: #fbbf24;
+  --c-teal: #006b58;
+  --c-ink: #0b1c30;
+  --c-muted: #44474c;
+  --c-soft: #94a3b8;
+  --c-line: #f0f4f8;
+  --c-field: #f8fafc;
+  --c-field-line: #e2e8f0;
+  --c-tint: #eff4ff;
+}
+
+.calc-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  background: rgba(11, 28, 48, .45);
+  // Pas de backdrop-filter : il ferait de ce fond le bloc conteneur des listes `daf-select`
+  // (position: fixed), qui seraient alors coupées par la pop-up.
+}
+
+.calc-dialog {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px;
+  width: min(1120px, 100%); max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: 1.25rem;
+  background: #f4f7fb;
+  box-shadow: 0 24px 64px rgba(11, 28, 48, .28);
+  font-family: inherit;
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
+}
+
+.calc-close {
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--c-muted); cursor: pointer;
+  &:hover { background: rgba(11, 28, 48, .06); color: var(--c-ink); }
+  .material-symbols-outlined { font-size: 1.2rem; }
+}
+
+// ── Colonne gauche : paramètres ───────────────────────────────────────────────
+.calc-form {
+  display: flex; flex-direction: column; gap: 18px;
+  padding: 24px; border-radius: 1rem;
+  background: #fff; border: 1px solid var(--c-line);
+  box-shadow: 0 1px 2px rgba(11, 28, 48, .04);
+}
+
+.calc-title {
+  display: flex; align-items: center; gap: 12px;
+  h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--c-ink); }
+  p { margin: 2px 0 0; font-size: .75rem; color: var(--c-muted); }
+}
+.calc-title__icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 12px;
+  background: rgba(0, 107, 88, .07); color: var(--c-teal);
+  .material-symbols-outlined { font-size: 1.25rem; }
+}
+
+.calc-field { display: flex; flex-direction: column; gap: 8px; }
+.calc-label {
+  display: flex; align-items: center; gap: 6px;
+  font-size: .85rem; font-weight: 600; color: var(--c-ink);
+}
+.calc-hint { margin: 0; font-size: .72rem; color: var(--c-soft); }
+.calc-error { margin: 0; font-size: .75rem; color: #ba1a1a; }
+.calc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; > * { min-width: 0; } }
+.calc-check { display: flex; align-items: center; min-height: 100%; padding-top: 26px; }
+.calc-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--c-ink); }
+.calc-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px;
+  background: rgba(0, 88, 190, .05); font-size: 13px; color: var(--c-ink);
+  .material-symbols-outlined { font-size: 18px; color: #0058be; flex-shrink: 0; } }
+
+// Champs : composants de la lib (daf-select, daf-form-field, daf-radio-group, daf-chip-group).
+.calc-no-spinner {
+  ::ng-deep input[type=number] { -moz-appearance: textfield; }
+  ::ng-deep input::-webkit-outer-spin-button,
+  ::ng-deep input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+}
+
+.calc-note {
+  padding: 14px 16px; border-radius: 12px;
+  background: var(--c-tint); border: 1px solid #dbe6ff;
+  p { margin: 0; font-size: .75rem; line-height: 1.45; color: #1d4ed8; }
+  strong { display: block; margin-bottom: 4px; font-size: .85rem; color: #1e3a8a; }
+}
+
+// ── Colonne droite : résultat (panneau sombre) ────────────────────────────────
+.calc-result {
+  position: relative;
+  display: flex; flex-direction: column;
+  border-radius: 1rem; overflow: hidden;
+  background: var(--c-navy); color: #fff;
+  min-height: 520px;
+}
+
+// En-tête comme la carte « Conversion Forex » de /finance/cost/new.
+.calc-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--c-navy-line);
+  p { margin: 0; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--c-label); }
+}
+.calc-head__icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: rgba(74, 222, 128, .12);
+  .material-symbols-outlined { font-size: 1.1rem; color: var(--c-green); }
+}
+.calc-body {
+  flex: 1;
+  display: flex; flex-direction: column; gap: 18px;
+  padding: 20px 24px 24px;
+}
+
+.calc-hero { text-align: center; padding-top: 4px; }
+.calc-hero__label {
+  margin: 0; font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--c-label);
+}
+.calc-hero__value {
+  margin: 6px 0 0; font-size: 2.9rem; line-height: 1.1; font-weight: 900; color: var(--c-green);
+  font-variant-numeric: tabular-nums;
+  &.is-blue { color: var(--c-blue); }
+  &.is-red { color: var(--c-red); }
+}
+.calc-hero__unit { margin: 4px 0 0; font-size: .8rem; color: var(--c-label); }
+
+.calc-lines { display: flex; flex-direction: column; }
+.calc-line {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--c-navy-line);
+  font-size: .88rem; color: #e2e8f0;
+  b { font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  &.is-sub { color: var(--c-label); b { font-weight: 500; color: var(--c-label); } }
+  &.is-minus b { color: var(--c-red); }
+  &.is-total { border-bottom: 0; padding-top: 14px; font-weight: 800; color: #fff; b { font-size: 1.3rem; color: var(--c-green); } }
+  &.is-strong { font-weight: 700; color: #fff; }
+}
+
+.calc-cost {
+  padding: 16px; border-radius: 14px;
+  background: var(--c-navy-2); border: 1px solid var(--c-navy-line);
+  .calc-cost__head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .calc-cost__head span { font-size: .9rem; font-weight: 600; color: #e2e8f0; }
+  .calc-cost__head b { font-size: 1.1rem; font-weight: 900; color: var(--c-green); white-space: nowrap; }
+  p { margin: 6px 0 0; font-size: .72rem; line-height: 1.45; color: var(--c-label); }
+  .calc-cost__fx { margin-top: 8px; font-size: .82rem; font-weight: 700; color: var(--c-blue); }
+}
+
+.calc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.calc-tile {
+  padding: 12px 8px; border-radius: 12px; text-align: center;
+  background: var(--c-navy-2); border: 1px solid var(--c-navy-line);
+  span { display: block; font-size: .7rem; color: var(--c-label); }
+  b { display: block; margin-top: 4px; font-size: 1.1rem; font-weight: 800; color: var(--c-blue); font-variant-numeric: tabular-nums; }
+  &.is-amber b { color: var(--c-amber); }
+  &.is-green b { color: var(--c-green); }
+}
+
+.calc-msgs { display: flex; flex-direction: column; gap: 6px; }
+.calc-msg {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .2);
+  font-size: .74rem; line-height: 1.4; color: #fde68a;
+  &.is-error { background: rgba(248, 113, 113, .1); border-color: rgba(248, 113, 113, .25); color: #fca5a5; }
+  .material-symbols-outlined { font-size: 1rem; }
+}
+
+.calc-empty {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  font-size: .82rem; line-height: 1.5; color: rgba(189, 201, 196, .75);
+  p { margin: 0; }
+  .material-symbols-outlined { display: none; }
+}
+
+.calc-busy {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: .7rem; color: var(--c-label);
+  i { width: 8px; height: 8px; border-radius: 50%; background: var(--c-green); animation: calc-pulse 1s infinite ease-in-out; }
+}
+@keyframes calc-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+// Fin de simulation : Enregistrer / Ne pas enregistrer.
+.calc-actions {
+  margin-top: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  padding-top: 6px;
+}
+.calc-span { grid-column: 1 / -1; }
+.calc-save-error { margin: 0; text-align: center; font-size: .75rem; color: #fca5a5; }
+
+// ── Contenu d'une pop-up de la lib (ModalService) ─────────────────────────────
+// daf-modal-host fournit l'en-tête (icône, titre, ✕, agrandir) et le cadre blanc : la grille
+// tient sans défilement (formulaire sans carte, espacements resserrés, résultat étiré).
+.calc-modal {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px;
+  align-items: stretch;
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
+
+  .calc-form { gap: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .calc-row { gap: 14px; }
+  .calc-check { padding-top: 24px; }
+  .calc-result { min-height: 0; }
+  .calc-body { gap: 14px; padding: 16px 20px 20px; }
+  .calc-hero__value { font-size: 2.4rem; }
+  .calc-line { padding: 8px 0; }
+}
+
+// Règles de paie appliquées, au pied du résultat.
+.calc-rules {
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--c-navy-2); border: 1px solid var(--c-navy-line);
+  strong { display: block; margin-bottom: 2px; font-size: .78rem; color: #e2e8f0; }
+  p { margin: 0; font-size: .72rem; line-height: 1.4; color: var(--c-label); }
+}
+
+// Un seul bouton (« Terminer ») au pied du résultat.
+.calc-actions--single { grid-template-columns: 1fr; }
+
+// Pop-up « Enregistrer cette simulation ? » (ModalService, taille sm).
+.calc-confirm {
+  display: flex; flex-direction: column; gap: 12px;
+  p { margin: 0; }
+  .calc-confirm__error { font-size: .8rem; color: #ba1a1a; }
+  .calc-confirm__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+}

@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, effect, inje
 import { concat, last } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, ModalService, PaginationComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, ModalService,
   RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent, SelectComponent,
-  StepperComponent, TabsComponent, ToggleComponent, tabParam,
-  type BadgeCell, type TabItem, type FilterField, type FilterResult, type ModalRef, type RadioOption, type SearchToolbarFilterConfig,
+  StepperComponent, ToggleComponent,
+  type BadgeCell, type FilterField, type FilterResult, type ModalRef, type RadioOption, type SearchToolbarFilterConfig,
   type SelectOption, type StepperStep, type TableAction, type TableColumn, type TableConfig, type TableRow,
 } from '@khalilrebhiitec/daf360';
 import { catchError, of } from 'rxjs';
@@ -13,6 +13,7 @@ import {
   PayrollApiService, type LeaveSettingsDto, type LeaveTypeRuleDto, type OvertimeSettingsDto, type PaysDto,
 } from '../../../core/payroll-api.service';
 import { PaysNamesService } from '../../../core/pays-names.service';
+import { NotificationService } from '../../../core/notification.service';
 import { flagDataUri } from '../../../shared/country-flags';
 import { AdminPaysPickerComponent } from './admin-pays-picker.component';
 import { PAYROLL_CLOSE_PERIOD_PERMISSIONS, PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS } from '../../../core/payroll-nav';
@@ -22,31 +23,32 @@ import { pickValue } from '../../../shared/filter-utils';
 import { delegatedSort, tableTools } from '../../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ADMIN_SECTION_STYLES, AdminSectionHeaderComponent } from './admin-section-header.component';
-import { AdminModalFooterComponent, AdminPager, AdminSpinnerComponent } from './admin-section-kit';
+import { AdminModalFooterComponent, AdminPager, AdminSpinnerComponent, AdminTableFooterComponent } from './admin-section-kit';
 import { rememberAdminState } from './admin-section-state';
 
 type PeriodMode = 'calendar' | 'shifted';
 
-/** Same page sizes and default as the other payroll tables (/payroll/engine-results, …). */
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-const DEFAULT_PAGE_SIZE = 20;
+/** Les trois sections de l'administration paie servies par ce composant (une carte chacune). */
+export type LeaveSettingsView = 'period' | 'overtime' | 'leaves';
 
 /**
- * Section « Absences et période de paie » de l'administration paie (/payroll/admin, V42).
+ * Réglages par pays de l'administration paie (/payroll/admin, V42), en TROIS sections — une
+ * carte chacune, comme les autres réglages (entrée `view`) : « Période et clôture de paie »
+ * (`?tab=pay-period`), « Heures supplémentaires » (`?tab=overtime`) et « Absences retenues sur
+ * salaire » (`?tab=leave-deductions`). Plus d'onglets internes (l'ancien `?sub=`).
  *
  * Le pays n'est PAS choisi ici : c'est l'entité de la page (drapeaux de la barre ou `?pays=`),
  * comme pour toute l'administration — `paysId` arrive de parameter-sets (`listPaysId()`).
  *
- * En-tête de section, puis trois onglets (`daf-tabs`, gardés dans l'adresse en
- * `?sub=period|overtime|leaves`). Période et HS suivent les cartes de configuration des autres
- * administrations (`daf-section-card` : valeur en vigueur en lecture, « Modifier » ouvre une
- * pop-up) ; les listes restent des tableaux (recherche, tableau, pagination). Détail :
+ * Chaque section suit le modèle des autres : en-tête (titre, sous-titre avec le pays, choix du
+ * pays, recherche et filtres), puis le contenu — cartes en lecture dont « Modifier » ouvre une
+ * pop-up (`daf-section-card`), ou tableau avec `app-admin-table-footer`. Détail :
  *  - « Période de paie » : mois civil ou période décalée (`daf-radio-group`) ; en décalé, le
  *    jour de début (2 à 28, `daf-select`) — le jour de fin en découle (veille du début, champ
  *    grisé) ; une frise des mois précédent / en cours / suivant (`daf-stepper` en tête seule) ;
  *  - « Absences retenues sur le salaire » : recherche, puis les types d'absence configurés dans
  *    RH avec, pour ce pays, un interrupteur (`daf-toggle`) dans le tableau — enregistré au
- *    clic — et la pagination standard (`daf-pagination`, 10 / 20 / 50 / 100, 20 par défaut).
+ *    clic — et le bas de tableau des autres sections (`app-admin-table-footer`).
  * Seuls les éléments variables suivent la période ; salaire de base, primes et avances restent
  * sur le mois payé.
  */
@@ -57,251 +59,58 @@ const DEFAULT_PAGE_SIZE = 20;
   imports: [
     AdminPaysPickerComponent,
     TranslatePipe, AdminModalFooterComponent, AdminSectionHeaderComponent, AdminSpinnerComponent,
-    ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, PaginationComponent,
+    ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
     RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SectionTitleComponent, SelectComponent,
-    StepperComponent, TabsComponent, ToggleComponent, RowActionsMenuComponent,
+    StepperComponent, ToggleComponent, RowActionsMenuComponent, AdminTableFooterComponent,
   ],
   template: `
     <div class="admin-section">
-      <app-admin-section-header
-        [title]="'PAYROLL.ADMIN_HOME.CARDS.LEAVE_SETTINGS' | translate"
-        [subtitle]="subtitle()">
-        <!-- Plusieurs pays affichés par la barre : choix du pays réglé ici. -->
+      <!-- En-tête comme les autres sections : titre, sous-titre (pays + aide), puis les
+           commandes — pays (plusieurs drapeaux), recherche et filtres de la liste. -->
+      <app-admin-section-header [title]="title()" [subtitle]="subtitle()">
         <app-admin-pays-picker [options]="paysOptions()" [paysIds]="paysIds()" [selected]="paysId()" (picked)="pickPays($event)" />
-      </app-admin-section-header>
-
-      @if (!paysId()) {
-        <div class="admin-empty"><p>{{ 'PAYROLL.ADMIN_HOME.NO_PAYS' | translate }}</p></div>
-      } @else if (loading()) {
-        <app-admin-spinner />
-      } @else if (loadError()) {
-        <div class="admin-error-banner" role="alert">{{ 'PAYROLL.ADMIN_HOME.LOAD_ERROR' | translate }}</div>
-      } @else if (settings(); as s) {
-
-        <!-- Onglets (gardés dans l'adresse : ?sub=period|overtime|leaves), même bandeau que
-             le détail des règles de paie. -->
-        <div class="ls-tabs">
-          <daf-tabs [tabs]="subTabs()" [(active)]="activeSub"
-            [tabsLabel]="'PAYROLL.ADMIN_HOME.CARDS.LEAVE_SETTINGS' | translate" idPrefix="leave-settings-tabs" />
-        </div>
-
-        @switch (activeSub()) {
-        @case ('period') {
-        <!-- ── Onglet « Période de paie » ─────────────────────────────────── -->
-        <!-- Comme les cartes de configuration des autres administrations (Finance › API
-             de change) : la valeur en vigueur en lecture, « Modifier » ouvre la pop-up. -->
-        <div class="ls-grid">
-          <daf-section-card
-            [title]="'PAYROLL.LEAVE_SETTINGS.PERIOD_CARD_TITLE' | translate"
-            [hint]="'PAYROLL.LEAVE_SETTINGS.PERIOD_HINT' | translate"
-            [help]="'PAYROLL.LEAVE_SETTINGS.PERIOD_HELP' | translate">
-            <div class="ls-card">
-              <dl class="ls-facts">
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_MODE' | translate }}</dt>
-                  <dd>{{ savedModeText() }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.START_DAY' | translate }}</dt>
-                  <dd>{{ savedStartText() }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.END_DAY' | translate }}</dt>
-                  <dd>{{ savedEndText() }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_CURRENT' | translate }}</dt>
-                  <dd class="ls-fact__strong">{{ currentPeriodText() }}</dd>
-                </div>
-              </dl>
-              @if (canEdit()) {
-                <div class="ls-card__actions">
-                  <daf-button
-                    [label]="'PAYROLL.LEAVE_SETTINGS.EDIT_PERIOD' | translate"
-                    variant="teal"
-                    [options]="{ iconStart: 'edit', size: 'sm' }"
-                    (onClick)="openPeriod()" />
-                </div>
-              }
-            </div>
-          </daf-section-card>
-
-          <daf-section-card
-            [title]="'PAYROLL.LEAVE_SETTINGS.TIMELINE_TITLE' | translate"
-            [hint]="'PAYROLL.LEAVE_SETTINGS.TIMELINE_HINT' | translate">
-            <div class="ls-card">
-              <daf-stepper
-                [steps]="savedTimeline()"
-                [currentStep]="1"
-                [config]="{ chrome: 'header-only', labelDensity: 'quiet',
-                            stepperLabel: ('PAYROLL.LEAVE_SETTINGS.TIMELINE_LABEL' | translate) }" />
-            </div>
-          </daf-section-card>
-
-          <daf-section-card
-            [title]="'PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE' | translate"
-            [hint]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HINT' | translate"
-            [help]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HELP' | translate">
-            <div class="ls-card">
-              <dl class="ls-facts">
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.CLOSING_DAY' | translate }}</dt>
-                  <dd>{{ s.closingDay ?? ('PAYROLL.LEAVE_SETTINGS.CLOSING_NONE' | translate) }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY' | translate }}</dt>
-                  <dd>{{ s.autoCloseDelayDays == null
-                        ? ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_OFF' | translate)
-                        : ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DAYS' | translate: { days: s.autoCloseDelayDays }) }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate }}</dt>
-                  <dd>{{ s.inputDeadlineDay == null
-                        ? ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_NONE' | translate)
-                        : ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_VALUE' | translate: { day: s.inputDeadlineDay }) }}</dd>
-                </div>
-                <div class="ls-fact">
-                  <dt>{{ 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FACT' | translate }}</dt>
-                  <dd>{{ (s.plRequiresPayrollClosure !== false
-                        ? 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_AFTER_PAYROLL'
-                        : 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FREE') | translate }}</dd>
-                </div>
-                @if (closingExampleText(s.closingDay ?? null, s.autoCloseDelayDays ?? null, s.inputDeadlineDay ?? null); as ex) {
-                  <div class="ls-fact">
-                    <dt>{{ 'PAYROLL.LEAVE_SETTINGS.FACT_CURRENT' | translate }}</dt>
-                    <dd class="ls-fact__strong">{{ ex }}</dd>
-                  </div>
-                }
-              </dl>
-              @if (canEditClosing()) {
-                <div class="ls-card__actions">
-                  <daf-button
-                    [label]="'PAYROLL.LEAVE_SETTINGS.EDIT_CLOSING' | translate"
-                    variant="teal"
-                    [options]="{ iconStart: 'edit', size: 'sm' }"
-                    (onClick)="openClosing()" />
-                </div>
-              }
-            </div>
-          </daf-section-card>
-        </div>
+        @if (view() === 'overtime' && overtime()?.roles?.length) {
+          <div class="admin-search">
+            <daf-search-toolbar
+              [card]="false"
+              [placeholder]="'PAYROLL.LEAVE_SETTINGS.OT_SEARCH_ROLE' | translate"
+              [value]="roleSearch()" [debounce]="200" (valueChange)="onRoleSearch($event)"
+              [filterFields]="roleFilterFields()"
+              [filterConfig]="roleFilterConfig()"
+              (filterApply)="onRoleFilters($event)"
+              [table]="table() ?? null" />
+          </div>
         }
-        @case ('overtime') {
-        <!-- ── Onglet « Heures supplémentaires » (V43) ────────────────────── -->
-        <section class="ls-block">
-          <!-- Échec du chargement ; les erreurs d'enregistrement s'affichent dans la pop-up. -->
-          @if (otError() && !overtime()) {
-            <div class="admin-error-banner" role="alert">{{ otError() }}</div>
-          }
-          @if (overtime(); as ot) {
-            @if (!ot.hrRead) {
-              <div class="admin-error-banner" role="alert">{{ 'PAYROLL.LEAVE_SETTINGS.OT_HR_UNREACHABLE' | translate }}</div>
-            }
-
-            <div class="ls-grid">
-              <!-- Majoration par jour de week-end du pays : lecture, « Modifier » ouvre la pop-up. -->
-              <daf-section-card
-                [title]="'PAYROLL.LEAVE_SETTINGS.OT_DAYS_TITLE' | translate"
-                [hint]="'PAYROLL.LEAVE_SETTINGS.OT_HINT' | translate">
-                <div class="ls-card">
-                  <dl class="ls-facts">
-                    @for (d of ot.days; track d.dayOfWeek) {
-                      <div class="ls-fact">
-                        <dt>{{ dayLabel(d.dayOfWeek) }}</dt>
-                        <dd>
-                          @if (d.ownPct != null) {
-                            <span class="ls-fact__strong">{{ d.ownPct }} %</span>
-                          } @else {
-                            <span class="ls-fact__muted">{{ inheritedPctText() }}</span>
-                          }
-                        </dd>
-                      </div>
-                    }
-                  </dl>
-                  @if (canEdit()) {
-                    <div class="ls-card__actions">
-                      <daf-button
-                        [label]="'PAYROLL.LEAVE_SETTINGS.OT_EDIT_DAYS' | translate"
-                        variant="teal"
-                        [options]="{ iconStart: 'edit', size: 'sm' }"
-                        (onClick)="openDays()" />
-                    </div>
-                  }
-                </div>
-              </daf-section-card>
-
-              <!-- Plafond d'heures payées par jour : l'ordre de priorité, et celui du pays. -->
-              <daf-section-card
-                [title]="'PAYROLL.LEAVE_SETTINGS.OT_CAPS_TITLE' | translate"
-                [hint]="'PAYROLL.LEAVE_SETTINGS.OT_CAPS_HINT' | translate">
-                <div class="ls-card">
-                  <dl class="ls-facts">
-                    <div class="ls-fact">
-                      <dt>{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_COUNTRY' | translate }}</dt>
-                      <dd class="ls-fact__strong">{{ countryCapText() }}</dd>
-                    </div>
-                    <div class="ls-fact">
-                      <dt>{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_ROLES' | translate }}</dt>
-                      <dd>{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_ROLES_VALUE' | translate: { count: ownCapRoles(), total: ot.roles.length } }}</dd>
-                    </div>
-                  </dl>
-                  <ol class="ls-priority" [attr.aria-label]="'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_LABEL' | translate">
-                    <li><span class="ls-priority__n">1</span>{{ 'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_EMPLOYEE' | translate }}</li>
-                    <li><span class="ls-priority__n">2</span>{{ 'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_ROLE' | translate }}</li>
-                    <li><span class="ls-priority__n">3</span>{{ 'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_COUNTRY' | translate }}</li>
-                    <li><span class="ls-priority__n">4</span>{{ 'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_DEFAULT' | translate }}</li>
-                  </ol>
-                </div>
-              </daf-section-card>
-            </div>
-
-            <!-- Plafond par rôle (le plafond propre à un collaborateur se règle sur sa fiche paie) -->
-            <daf-section-title [title]="'PAYROLL.LEAVE_SETTINGS.OT_ROLES_TITLE' | translate" />
-            <p class="ls-hint">{{ 'PAYROLL.LEAVE_SETTINGS.OT_ROLES_HINT' | translate }}</p>
-            <div class="admin-toolbar">
-              <daf-search-toolbar
-                [card]="false"
-                [showFilter]="false"
-                [placeholder]="'PAYROLL.LEAVE_SETTINGS.OT_SEARCH_ROLE' | translate"
-                [value]="roleSearch()" [debounce]="200" (valueChange)="onRoleSearch($event)" />
-            </div>
-            @if (!roleRows().length) {
-              <div class="admin-empty"><p>{{ ((overtime()?.roles?.length ?? 0) ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.LEAVE_SETTINGS.OT_NO_ROLES') | translate }}</p></div>
-            } @else {
-              <div class="admin-table-scroll">
-                <daf-data-table [columns]="roleColumns()" [rows]="rolePager.rows()" [config]="roleTableConfig()"
-                  (sortChange)="rolePager.onSort($event)" (resetClick)="rolePager.onSort(null)">
-                  <ng-template dafCell="_actions" let-row><app-row-actions [actions]="roleActions()" [row]="row" /></ng-template>
-                </daf-data-table>
-              </div>
-              <daf-pagination
-                [currentPage]="rolePager.current()"
-                [totalPages]="rolePager.totalPages()"
-                [totalElements]="rolePager.total()"
-                [pageSize]="rolePageSize()"
-                [pageSizeOptions]="pageSizeOptions"
-                [perPageLabel]="'PAYROLL.COMMON.PAGINATION.PER_PAGE' | translate"
-                [summaryLabel]="'PAYROLL.COMMON.PAGINATION.SUMMARY' | translate"
-                [firstPageLabel]="'PAYROLL.COMMON.PAGINATION.FIRST' | translate"
-                [lastPageLabel]="'PAYROLL.COMMON.PAGINATION.LAST' | translate"
-                [config]="{ showFirstLast: true }"
-                (pageChange)="rolePager.go($event)"
-                (pageSizeChange)="onRolePageSize($event)" />
-            }
-          }
-        </section>
+        @if (view() === 'overtime' && overtime() && canEdit()) {
+          <daf-button class="admin-desktop-only"
+            [label]="'PAYROLL.LEAVE_SETTINGS.OT_EDIT_DAYS' | translate"
+            variant="teal" [options]="{ iconStart: 'percent', disabled: otSaving() }" (onClick)="openDays()" />
+          <daf-button class="admin-mobile-only"
+            [title]="'PAYROLL.LEAVE_SETTINGS.OT_EDIT_DAYS' | translate"
+            variant="teal" [options]="{ iconStart: 'percent', size: 'sm', disabled: otSaving() }" (onClick)="openDays()" />
         }
-        @case ('leaves') {
-        <!-- ── Onglet « Absences retenues » ───────────────────────────────── -->
-        <section class="ls-block">
-          <p class="ls-hint">{{ 'PAYROLL.LEAVE_SETTINGS.TYPES_HINT' | translate }}</p>
-          <p class="ls-hint ls-hint--strong">{{ deductedSummary() }}</p>
-
-          @if (!s.catalogueRead) {
-            <div class="admin-error-banner" role="alert">{{ 'PAYROLL.LEAVE_SETTINGS.CATALOGUE_UNREACHABLE' | translate }}</div>
+        <!-- Période et clôture : les deux « Modifier » dans l'en-tête, comme le bouton
+             d'action des autres sections (libellé sur écran large, icône seule sur mobile). -->
+        @if (view() === 'period' && settings()) {
+          @if (canEdit()) {
+            <daf-button class="admin-desktop-only"
+              [label]="'PAYROLL.LEAVE_SETTINGS.EDIT_PERIOD' | translate"
+              variant="teal" [options]="{ iconStart: 'date_range' }" (onClick)="openPeriod()" />
+            <daf-button class="admin-mobile-only"
+              [title]="'PAYROLL.LEAVE_SETTINGS.EDIT_PERIOD' | translate"
+              variant="teal" [options]="{ iconStart: 'date_range', size: 'sm' }" (onClick)="openPeriod()" />
           }
-
-          <div class="admin-toolbar">
+          @if (canEditClosing()) {
+            <daf-button class="admin-desktop-only"
+              [label]="'PAYROLL.LEAVE_SETTINGS.EDIT_CLOSING' | translate"
+              variant="teal" [options]="{ iconStart: 'event_available' }" (onClick)="openClosing()" />
+            <daf-button class="admin-mobile-only"
+              [title]="'PAYROLL.LEAVE_SETTINGS.EDIT_CLOSING' | translate"
+              variant="teal" [options]="{ iconStart: 'event_available', size: 'sm' }" (onClick)="openClosing()" />
+          }
+        }
+        @if (view() === 'leaves' && settings()?.leaveTypes?.length) {
+          <div class="admin-search">
             <daf-search-toolbar
               [card]="false"
               [placeholder]="'PAYROLL.LEAVE_SETTINGS.SEARCH' | translate"
@@ -311,6 +120,219 @@ const DEFAULT_PAGE_SIZE = 20;
               (filterApply)="onFilters($event)"
               [table]="table() ?? null" />
           </div>
+        }
+      </app-admin-section-header>
+
+      @if (!paysId()) {
+        <div class="admin-empty"><p>{{ 'PAYROLL.ADMIN_HOME.NO_PAYS' | translate }}</p></div>
+      } @else if (view() === 'overtime') {
+        <!-- ── Section « Heures supplémentaires » (V43) ───────────────────── -->
+        <!-- Même présentation que « Période et clôture » (démo daf360), SANS indicateurs KPI
+             ni bandeaux d'alerte (choix du 2026-12-29) : deux cartes à tuiles (majoration par
+             jour ; plafond + exemple de calcul), puis le tableau des rôles. « Modifier les
+             majorations » est dans l'en-tête. -->
+        <section class="ls-block">
+          <!-- Échec du chargement ; les erreurs d'enregistrement s'affichent dans la pop-up. -->
+          @if (otError() && !overtime()) {
+            <div class="admin-error-banner" role="alert">{{ otError() }}</div>
+          } @else if (!overtime()) {
+            <app-admin-spinner />
+          }
+          @if (overtime(); as ot) {
+            @if (!ot.hrRead) {
+              <div class="admin-error-banner" role="alert">{{ 'PAYROLL.LEAVE_SETTINGS.OT_HR_UNREACHABLE' | translate }}</div>
+            }
+
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <!-- Majoration de chaque jour de week-end du pays : verte quand elle est propre
+                   au pays, grise quand elle vient de Taux et barèmes (ou qu'il n'y en a pas). -->
+              <daf-section-card [options]="{ padding: 'lg', fullHeight: true }"
+                [title]="'PAYROLL.LEAVE_SETTINGS.OT_DAYS_TITLE' | translate"
+                [hint]="'PAYROLL.LEAVE_SETTINGS.OT_HINT' | translate">
+                <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  @for (d of otKpiDays(); track d.dayOfWeek) {
+                    <div class="rounded-lg px-3 py-2" [class]="d.own ? 'bg-tertiary/10' : 'bg-surface-container-low'">
+                      <dt class="text-label-caps font-bold uppercase" [class]="d.own ? 'text-teal' : 'text-on-surface-variant'">{{ d.label }}</dt>
+                      <dd class="mt-1 text-body-md font-bold text-on-surface">{{ d.value }}</dd>
+                      @if (d.source) {
+                        <dd class="text-label-sm text-on-surface-variant">{{ d.source }}</dd>
+                      }
+                    </div>
+                  }
+                </dl>
+              </daf-section-card>
+
+              <!-- Plafond : celui du pays, les rôles qui ont le leur, et un exemple de calcul avec
+                   les vrais pourcentages ; l'ordre de priorité est dans l'aide (i). -->
+              <daf-section-card [options]="{ padding: 'lg', fullHeight: true }"
+                [title]="'PAYROLL.LEAVE_SETTINGS.OT_CAPS_TITLE' | translate"
+                [hint]="'PAYROLL.LEAVE_SETTINGS.OT_CAPS_HINT_SHORT' | translate"
+                [helpTitle]="'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_LABEL' | translate"
+                [help]="'PAYROLL.LEAVE_SETTINGS.OT_PRIORITY_HELP' | translate">
+                <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div class="rounded-lg bg-tertiary/10 px-3 py-2">
+                    <dt class="text-label-caps font-bold uppercase text-teal">{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_COUNTRY' | translate }}</dt>
+                    <dd class="mt-1 text-body-md font-bold text-on-surface">{{ 'PAYROLL.LEAVE_SETTINGS.OT_KPI_CAP_VALUE' | translate: { hours: ot.countryCap } }}</dd>
+                    <dd class="text-label-sm text-on-surface-variant">{{ (ot.countryCapFromParams ? 'PAYROLL.LEAVE_SETTINGS.OT_SRC_PARAMS' : 'PAYROLL.LEAVE_SETTINGS.OT_SRC_DEFAULT') | translate }}</dd>
+                  </div>
+                  <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                    <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_ROLES' | translate }}</dt>
+                    <dd class="mt-1 text-body-md font-semibold text-on-surface">{{ 'PAYROLL.LEAVE_SETTINGS.OT_FACT_ROLES_VALUE' | translate: { count: ownCapRoles(), total: ot.roles.length } }}</dd>
+                  </div>
+                  <div class="rounded-lg bg-surface-container-low px-3 py-2 sm:col-span-2">
+                    <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.OT_EXAMPLE_TITLE' | translate }}</dt>
+                    @for (line of otExamples(); track line) {
+                      <dd class="mt-1 text-body-md text-on-surface">{{ line }}</dd>
+                    }
+                  </div>
+                </dl>
+              </daf-section-card>
+            </div>
+
+            <!-- Plafond par rôle (le plafond propre à un collaborateur se règle sur sa fiche
+                 paie) ; recherche et filtre dans l'en-tête de la section, comme ailleurs. -->
+            <div class="flex flex-col gap-1">
+              <daf-section-title [title]="'PAYROLL.LEAVE_SETTINGS.OT_ROLES_TITLE' | translate" />
+              <p class="text-label-sm text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.OT_ROLES_HINT' | translate }}</p>
+            </div>
+            @if (roleResetError()) {
+              <div class="admin-error-banner" role="alert">{{ roleResetError() }}</div>
+            }
+            @if (!roleRows().length) {
+              <div class="admin-empty"><p>{{ (ot.roles.length ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.LEAVE_SETTINGS.OT_NO_ROLES') | translate }}</p></div>
+            } @else {
+              <div class="admin-table-scroll">
+                <daf-data-table [columns]="roleColumns()" [rows]="rolePager.rows()" [config]="roleTableConfig()"
+                  (sortChange)="rolePager.onSort($event)" (resetClick)="rolePager.onSort(null)">
+                  <ng-template dafCell="_actions" let-row><app-row-actions [actions]="roleActions()" [row]="row" /></ng-template>
+                </daf-data-table>
+              </div>
+              <app-admin-table-footer
+                [total]="rolePager.total()" [page]="rolePager.current()" [totalPages]="rolePager.totalPages()"
+                [unit]="'PAYROLL.ADMIN_HOME.COUNT.ROLES' | translate"
+                (pageChange)="rolePager.go($event)" />
+            }
+          }
+        </section>
+      } @else if (loading()) {
+        <app-admin-spinner />
+      } @else if (loadError()) {
+        <div class="admin-error-banner" role="alert">{{ 'PAYROLL.ADMIN_HOME.LOAD_ERROR' | translate }}</div>
+      } @else if (settings(); as s) {
+
+        @switch (view()) {
+        @case ('period') {
+        <!-- ── Section « Période et clôture de paie » ─────────────────────── -->
+        <!-- Présentation de la démo daf360, SANS indicateurs KPI ni bandeaux d'alerte (choix
+             du 2026-12-29) : deux cartes de réglages (daf-section-card padding 'lg', tuiles
+             bg-surface-container-low). Les dates de ce mois-ci sont dans une tuile verte de
+             chaque carte. Les deux « Modifier » sont dans l'en-tête. -->
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <!-- Période : le mode et ses bornes en une tuile, puis la frise des mois. -->
+          <daf-section-card [options]="{ padding: 'lg', fullHeight: true }"
+            [title]="'PAYROLL.LEAVE_SETTINGS.PERIOD_CARD_TITLE' | translate"
+            [hint]="'PAYROLL.LEAVE_SETTINGS.PERIOD_HINT' | translate"
+            [help]="'PAYROLL.LEAVE_SETTINGS.PERIOD_HELP' | translate">
+            <div class="flex flex-col gap-5">
+              <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                <p class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.FACT_MODE' | translate }}</p>
+                <p class="mt-1 text-body-md font-semibold text-on-surface">{{ savedModeText() }}</p>
+                <p class="text-label-sm text-on-surface-variant">{{ savedStartText() }} → {{ savedEndText() }}</p>
+              </div>
+              @if (closingInfo(); as ci) {
+                <div class="rounded-lg bg-tertiary/10 px-3 py-2">
+                  <p class="text-label-caps font-bold uppercase text-teal">{{ 'PAYROLL.LEAVE_SETTINGS.KPI_PERIOD_NOW' | translate }}</p>
+                  <p class="mt-1 text-body-md font-bold text-on-surface">{{ ci.periodRange }}</p>
+                  <p class="text-label-sm text-on-surface-variant">{{ ci.month }}</p>
+                </div>
+              }
+              <daf-stepper
+                [steps]="savedTimeline()"
+                [currentStep]="1"
+                [config]="{ chrome: 'header-only', labelDensity: 'quiet',
+                            stepperLabel: ('PAYROLL.LEAVE_SETTINGS.TIMELINE_LABEL' | translate) }" />
+            </div>
+          </daf-section-card>
+
+          <!-- Clôture mensuelle : les 4 réglages ; les dates du mois sont dans les indicateurs. -->
+          <daf-section-card [options]="{ padding: 'lg', fullHeight: true }"
+            [title]="'PAYROLL.LEAVE_SETTINGS.CLOSING_CARD_TITLE' | translate"
+            [hint]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HINT' | translate"
+            [help]="'PAYROLL.LEAVE_SETTINGS.CLOSING_HELP' | translate">
+            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.CLOSING_DAY' | translate }}</dt>
+                <dd class="mt-1 text-body-md font-semibold text-on-surface">{{ s.closingDay ?? ('PAYROLL.LEAVE_SETTINGS.CLOSING_NONE' | translate) }}</dd>
+              </div>
+              <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DELAY' | translate }}</dt>
+                <dd class="mt-1 text-body-md font-semibold text-on-surface">{{ s.autoCloseDelayDays == null
+                      ? ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_OFF' | translate)
+                      : ('PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_DAYS' | translate: { days: s.autoCloseDelayDays }) }}</dd>
+              </div>
+              <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE' | translate }}</dt>
+                <dd class="mt-1 text-body-md font-semibold text-on-surface">{{ s.inputDeadlineDay == null
+                      ? ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_NONE' | translate)
+                      : ('PAYROLL.LEAVE_SETTINGS.INPUT_DEADLINE_VALUE' | translate: { day: s.inputDeadlineDay }) }}</dd>
+              </div>
+              <div class="rounded-lg bg-surface-container-low px-3 py-2">
+                <dt class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FACT' | translate }}</dt>
+                <dd class="mt-1 text-body-md font-semibold text-on-surface">{{ (s.plRequiresPayrollClosure !== false
+                      ? 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_AFTER_PAYROLL'
+                      : 'PAYROLL.LEAVE_SETTINGS.PL_CLOSE_FREE') | translate }}</dd>
+              </div>
+              <!-- Ce mois-ci : les dates réelles, avec « dans N jour(s) » (orange à 3 jours). -->
+              @if (closingInfo(); as ci) {
+                <div class="rounded-lg bg-tertiary/10 px-3 py-2 sm:col-span-2">
+                  <dt class="text-label-caps font-bold uppercase text-teal">{{ ci.month }}</dt>
+                  <dd class="mt-1 flex flex-col gap-1 text-body-md text-on-surface">
+                    <span>
+                      <span class="font-semibold">{{ 'PAYROLL.LEAVE_SETTINGS.KPI_INPUT_LOCK' | translate }} :</span>
+                      @if (ci.lock) {
+                        {{ ci.lock.date }} <span [class]="ci.lock.soon ? 'text-warning font-semibold' : 'text-on-surface-variant'">({{ ci.lock.rel }})</span>
+                      } @else { {{ 'PAYROLL.LEAVE_SETTINGS.KPI_NONE' | translate }} }
+                    </span>
+                    <span>
+                      <span class="font-semibold">{{ 'PAYROLL.LEAVE_SETTINGS.KPI_CLOSING_TARGET' | translate }} :</span>
+                      @if (ci.target) {
+                        {{ ci.target.date }} <span [class]="ci.target.soon ? 'text-warning font-semibold' : 'text-on-surface-variant'">({{ ci.target.rel }})</span>
+                      } @else { {{ 'PAYROLL.LEAVE_SETTINGS.CLOSING_NONE' | translate }} }
+                    </span>
+                    <span>
+                      <span class="font-semibold">{{ 'PAYROLL.LEAVE_SETTINGS.KPI_AUTO_CLOSE' | translate }} :</span>
+                      @if (ci.auto) {
+                        {{ ci.auto.date }} <span class="text-on-surface-variant">({{ ci.auto.rel }})</span>
+                      } @else { {{ 'PAYROLL.LEAVE_SETTINGS.AUTO_CLOSE_OFF' | translate }} }
+                    </span>
+                  </dd>
+                </div>
+              }
+            </dl>
+          </daf-section-card>
+        </div>
+        }
+        @case ('leaves') {
+        <!-- ── Section « Absences retenues sur salaire » ──────────────────── -->
+        <!-- Même présentation que les deux autres sections (démo daf360), SANS indicateurs KPI
+             ni tuiles de comptage ni bandeaux d'alerte (le résumé « N types retenus sur M » est
+             dans le sous-titre) : une carte qui explique la retenue avec un exemple chiffré,
+             puis le tableau ; recherche et filtres dans l'en-tête. -->
+        <section class="ls-block">
+          @if (!s.catalogueRead) {
+            <div class="admin-error-banner" role="alert">{{ 'PAYROLL.LEAVE_SETTINGS.CATALOGUE_UNREACHABLE' | translate }}</div>
+          }
+
+          <daf-section-card [options]="{ padding: 'lg' }"
+            [title]="'PAYROLL.LEAVE_SETTINGS.DED_CARD_TITLE' | translate"
+            [hint]="'PAYROLL.LEAVE_SETTINGS.DED_CARD_HINT' | translate"
+            [help]="'PAYROLL.LEAVE_SETTINGS.TYPES_HINT' | translate">
+            <div class="rounded-lg bg-surface-container-low px-3 py-2">
+              <p class="text-label-caps font-bold uppercase text-on-surface-variant">{{ 'PAYROLL.LEAVE_SETTINGS.OT_EXAMPLE_TITLE' | translate }}</p>
+              <p class="mt-1 text-body-md text-on-surface">{{ deductionExample() }}</p>
+            </div>
+          </daf-section-card>
 
           @if (!rows().length) {
             <div class="admin-empty"><p>{{ (s.leaveTypes.length ? 'PAYROLL.ADMIN_HOME.NO_RESULT' : 'PAYROLL.LEAVE_SETTINGS.EMPTY') | translate }}</p></div>
@@ -320,9 +342,9 @@ const DEFAULT_PAGE_SIZE = 20;
                 (sortChange)="pager.onSort($event)" (resetClick)="pager.onSort(null)">
                 <!-- Libellé en clair, code RH en petit dessous. -->
                 <ng-template [dafCell]="'type'" let-row>
-                  <span class="ls-type">
-                    <span class="ls-type__label">{{ row['type'] }}</span>
-                    <span class="ls-type__code">{{ row['code'] }}</span>
+                  <span class="flex flex-col gap-0.5">
+                    <span class="text-body-md font-semibold text-on-surface">{{ row['type'] }}</span>
+                    <span class="font-mono text-label-sm text-on-surface-variant">{{ row['code'] }}</span>
                   </span>
                 </ng-template>
                 <!-- L'interrupteur : enregistré au clic, pour ce pays seulement. -->
@@ -336,20 +358,10 @@ const DEFAULT_PAGE_SIZE = 20;
               </daf-data-table>
             </div>
 
-            <!-- Pagination standard de l'application : taille de page au choix. -->
-            <daf-pagination
-              [currentPage]="pager.current()"
-              [totalPages]="pager.totalPages()"
-              [totalElements]="pager.total()"
-              [pageSize]="pageSize()"
-              [pageSizeOptions]="pageSizeOptions"
-              [perPageLabel]="'PAYROLL.COMMON.PAGINATION.PER_PAGE' | translate"
-              [summaryLabel]="'PAYROLL.COMMON.PAGINATION.SUMMARY' | translate"
-              [firstPageLabel]="'PAYROLL.COMMON.PAGINATION.FIRST' | translate"
-              [lastPageLabel]="'PAYROLL.COMMON.PAGINATION.LAST' | translate"
-              [config]="{ showFirstLast: true }"
-              (pageChange)="pager.go($event)"
-              (pageSizeChange)="onPageSizeChange($event)" />
+            <app-admin-table-footer
+              [total]="pager.total()" [page]="pager.current()" [totalPages]="pager.totalPages()"
+              [unit]="'PAYROLL.ADMIN_HOME.COUNT.LEAVE_TYPES' | translate"
+              (pageChange)="pager.go($event)" />
           }
           @if (ruleError()) {
             <div class="admin-error-banner" role="alert">{{ ruleError() }}</div>
@@ -503,38 +515,15 @@ const DEFAULT_PAGE_SIZE = 20;
     </ng-template>
   `,
   styles: [ADMIN_SECTION_STYLES, `
-    .ls-tabs { border-bottom: 1px solid var(--color-outline-variant); }
-    .ls-tabs daf-tabs { display: block; margin-bottom: -1px; }
-    .ls-block { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-    .ls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 4px; }
-    .ls-grid daf-section-card { display: block; height: 100%; }
-    .ls-card { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 20px; height: 100%; }
-    .ls-facts { display: flex; flex-direction: column; margin: 0; }
-    .ls-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-               padding: 8px 0; border-bottom: 1px dashed var(--color-outline-variant); }
-    .ls-fact:last-child { border-bottom: 0; }
-    .ls-fact dt { font-size: 0.8125rem; font-weight: 600; color: var(--color-on-surface-variant); }
-    .ls-fact dd { margin: 0; font-size: 0.875rem; color: var(--color-on-surface); text-align: right; }
-    .ls-fact__strong { font-weight: 700; color: var(--color-on-surface); }
-    .ls-fact__muted { color: var(--color-on-surface-variant); font-style: italic; }
-    .ls-card__actions { display: flex; justify-content: flex-end; margin-top: auto; }
-    .ls-priority { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
-                   font-size: 0.8125rem; color: var(--color-on-surface); }
-    .ls-priority li { display: flex; align-items: center; gap: 8px; }
-    .ls-priority__n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
-                      border-radius: 999px; font-size: 0.6875rem; font-weight: 700; flex-shrink: 0;
-                      color: var(--color-teal); background: color-mix(in srgb, var(--color-teal) 12%, transparent); }
+    /* Les cartes des 3 sections suivent la démo daf360 (utilitaires de la bibliothèque) ;
+       ne restent ici que l'empilement des blocs et le contenu des pop-ups. */
+    .ls-block { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
     .ls-hint { margin: 0; font-size: 0.8125rem; color: var(--color-on-surface-variant); max-width: 900px; }
-    .ls-hint--muted { font-size: 0.75rem; opacity: 0.85; }
-    .ls-hint--strong { font-weight: 600; color: var(--color-on-surface); }
     .ls-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 280px)); gap: 16px; }
     .ls-example { margin: 0; color: var(--daf-text-muted, #5b6b73); }
     .ls-pl-switch { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
     .ls-pl-switch__hint { margin: 0; font-size: 12px; color: var(--daf-text-muted, #5b6b73); max-width: 46ch; }
     .ls-modal { display: flex; flex-direction: column; gap: 16px; }
-    .ls-type { display: flex; flex-direction: column; gap: 2px; }
-    .ls-type__label { font-weight: 600; color: var(--color-on-surface); }
-    .ls-type__code { font-size: 0.75rem; color: var(--color-on-surface-variant); font-family: var(--font-mono, monospace); }
   `],
 })
 export class LeaveSettingsAdminComponent {
@@ -551,6 +540,7 @@ export class LeaveSettingsAdminComponent {
   private readonly translate = inject(TranslateService);
   private readonly userStore = inject(UserStore);
   private readonly paysNames = inject(PaysNamesService);
+  private readonly notification = inject(NotificationService);
 
   /** Pays de paie (libellés et options du sélecteur). */
   private readonly payrollPays = signal<PaysDto[]>([]);
@@ -602,8 +592,6 @@ export class LeaveSettingsAdminComponent {
 
   readonly search  = signal('');
   readonly filters = signal<FilterResult>({});
-  readonly pageSize = signal(DEFAULT_PAGE_SIZE);
-  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   readonly canEdit = computed(() =>
     PAYROLL_LEAVE_SETTINGS_EDIT_PERMISSIONS.some(code => this.userStore.hasPermission(code)));
@@ -617,25 +605,27 @@ export class LeaveSettingsAdminComponent {
     return this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
   }
 
-  // ── Onglets ───────────────────────────────────────────────────────────────
+  // ── Section servie ────────────────────────────────────────────────────────
 
-  /** Active tab, kept in the address as `?sub=` (`?tab=` already picks the admin section). */
-  readonly activeSub = tabParam(['period', 'overtime', 'leaves'] as const, 'period', { param: 'sub' });
+  /** Section de l'administration affichée (une carte chacune dans parameter-sets). */
+  readonly view = input<LeaveSettingsView>('period');
 
-  readonly subTabs = computed<TabItem[]>(() => {
-    const leaves = this.settings()?.leaveTypes ?? [];
-    return [
-      { id: 'period',   label: this.t('PAYROLL.LEAVE_SETTINGS.TAB_PERIOD'),   icon: 'date_range' },
-      { id: 'overtime', label: this.t('PAYROLL.LEAVE_SETTINGS.TAB_OVERTIME'), icon: 'schedule' },
-      { id: 'leaves',   label: this.t('PAYROLL.LEAVE_SETTINGS.TAB_LEAVES'),   icon: 'event_busy',
-        count: leaves.filter(r => r.deductsSalary).length },
-    ];
-  });
+  /** Titre de la section : le libellé de sa carte. */
+  readonly title = computed(() => this.t({
+    period:   'PAYROLL.ADMIN_HOME.CARDS.PAY_PERIOD',
+    overtime: 'PAYROLL.ADMIN_HOME.CARDS.OVERTIME',
+    leaves:   'PAYROLL.ADMIN_HOME.CARDS.LEAVE_DEDUCTIONS',
+  }[this.view()]));
 
-  /** Reload whenever the page's entity changes (flags, `?pays=`). */
+  /** Reload whenever the page's entity (flags, `?pays=`) or the section changes — only what
+   *  the section shows (HS : leur propre lecture ; période et absences : les réglages du pays). */
   private readonly followPays = effect(() => {
     const id = this.paysId();
-    untracked(() => { this.load(id); this.loadOvertime(id); });
+    const view = this.view();
+    untracked(() => {
+      if (view === 'overtime') this.loadOvertime(id);
+      else this.load(id);
+    });
   });
 
   // ── Heures supplémentaires de week-end (V43) ─────────────────────────────
@@ -668,6 +658,18 @@ export class LeaveSettingsAdminComponent {
 
   /** Roles with their own cap (the others follow the country). */
   readonly ownCapRoles = computed(() => (this.overtime()?.roles ?? []).filter(r => r.capHours != null).length);
+
+  /** « 2 jours de « Congé sans solde » pour un salaire de 3 000 et 22 jours ouvrés → … ». */
+  readonly deductionExample = computed(() => {
+    const list = this.settings()?.leaveTypes ?? [];
+    const sample = list.find(r => r.deductsSalary) ?? list[0];
+    const salary = 3000, workDays = 22, days = 2;
+    const nf = new Intl.NumberFormat(this.locale(), { maximumFractionDigits: 2 });
+    return this.t('PAYROLL.LEAVE_SETTINGS.DED_EXAMPLE', {
+      type: sample ? this.label(sample) : '—', days,
+      salary: nf.format(salary), workDays, total: nf.format(salary / workDays * days),
+    });
+  });
 
   readonly overtime = signal<OvertimeSettingsDto | null>(null);
   readonly otError  = signal<string | null>(null);
@@ -764,7 +766,6 @@ export class LeaveSettingsAdminComponent {
 
   // Plafond par rôle
 
-  readonly rolePageSize = signal(DEFAULT_PAGE_SIZE);
   readonly roleSearch = signal('');
 
   onRoleSearch(value: string): void {
@@ -772,10 +773,42 @@ export class LeaveSettingsAdminComponent {
     this.rolePager.go(0);
   }
 
+  /** Filtre du tableau des rôles : « Plafond propre » / « Suit le pays ». */
+  readonly roleFilters = signal<FilterResult>({});
+
+  readonly roleFilterFields = computed<FilterField[]>(() => [
+    { name: 'source', label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_SOURCE'), type: 'select',
+      placeholder: this.t('PAYROLL.SALARY_ADVANCES.FILTER.ALL'),
+      options: [
+        { value: 'role',    label: this.t('PAYROLL.LEAVE_SETTINGS.OT_FILTER_OWN') },
+        { value: 'country', label: this.t('PAYROLL.LEAVE_SETTINGS.OT_FILTER_COUNTRY') },
+      ] },
+  ]);
+
+  readonly roleFilterConfig = computed<SearchToolbarFilterConfig>(() => {
+    const seed = pickValue(this.roleFilters(), 'source');
+    return {
+      title: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TITLE'),
+      triggerLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TRIGGER'),
+      applyLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.APPLY'),
+      cancelLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CANCEL'),
+      resetLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.RESET'),
+      align: 'right',
+      initialValues: { source: seed ? [seed] : [] },
+    };
+  });
+
+  onRoleFilters(value: FilterResult): void {
+    this.roleFilters.set(value);
+    this.rolePager.go(0);
+  }
+
+  /** Rôle, plafond appliqué (le sien, sinon celui du pays) et d'où il vient. */
   readonly roleColumns = computed<TableColumn[]>(() => [
-    { key: 'role', label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_ROLE'), sortable: true },
-    { key: 'cap',  label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_CAP'), type: 'badge', sortable: true,
-      sortAccessor: row => (row['capValue'] as number | null) ?? -1 },
+    { key: 'role',    label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_ROLE'), sortable: true },
+    { key: 'applied', label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_APPLIED'), sortable: true,
+      sortAccessor: row => row['appliedValue'] as number },
+    { key: 'source',  label: this.t('PAYROLL.LEAVE_SETTINGS.OT_COL_SOURCE'), type: 'badge', sortable: true },
     rowMenuColumn(),
   ]);
 
@@ -784,27 +817,74 @@ export class LeaveSettingsAdminComponent {
     if (!o) return [];
     const en = this.translate.currentLang() === 'en';
     const q = this.roleSearch().trim().toLowerCase();
+    const source = pickValue(this.roleFilters(), 'source');
     return o.roles
       .filter(r => !q || (r.labelFr ?? '').toLowerCase().includes(q) || (r.labelEn ?? '').toLowerCase().includes(q))
-      .map(r => ({
-      role: (en ? r.labelEn : r.labelFr) || r.labelFr,
-      cap: {
-        label: r.capHours != null
-          ? this.t('PAYROLL.LEAVE_SETTINGS.OT_HOURS', { hours: r.capHours })
-          : this.t('PAYROLL.LEAVE_SETTINGS.OT_COUNTRY_VALUE', { value: this.countryCapText() }),
-        options: { variant: r.capHours != null ? 'info' : 'neutral', size: 'sm' },
-      } satisfies BadgeCell,
-      capValue: r.capHours,
-      _source: r,
+      .filter(r => !source || (source === 'role') === (r.capHours != null))
+      .map(r => {
+        const own = r.capHours != null;
+        const applied = own ? r.capHours! : o.countryCap;
+        return {
+          role: (en ? r.labelEn : r.labelFr) || r.labelFr,
+          applied: this.t('PAYROLL.LEAVE_SETTINGS.OT_HOURS', { hours: applied }),
+          appliedValue: applied,
+          source: {
+            label: this.t(own ? 'PAYROLL.LEAVE_SETTINGS.OT_SOURCE_ROLE' : 'PAYROLL.LEAVE_SETTINGS.OT_SOURCE_COUNTRY'),
+            options: { variant: own ? 'teal' : 'neutral', size: 'sm', dot: true },
+          } satisfies BadgeCell,
+          _source: r,
+        };
+      });
+  });
+
+  // ── Indicateurs, alertes et exemple (section « Heures supplémentaires ») ─────
+
+  /** Une tuile par jour de week-end : la majoration appliquée et d'où elle vient. */
+  readonly otKpiDays = computed(() => {
+    const o = this.overtime();
+    if (!o) return [];
+    return o.days.map(d => ({
+      dayOfWeek: d.dayOfWeek,
+      label: this.dayLabel(d.dayOfWeek),
+      own: d.ownPct != null,
+      value: d.effectivePct != null ? `${d.effectivePct} %` : this.t('PAYROLL.LEAVE_SETTINGS.OT_INHERIT_NONE'),
+      source: d.ownPct != null ? this.t('PAYROLL.LEAVE_SETTINGS.OT_SRC_OWN')
+        : d.effectivePct != null ? this.t('PAYROLL.LEAVE_SETTINGS.OT_SRC_PARAMS') : null,
     }));
   });
 
-  readonly rolePager = new AdminPager(() => this.roleRows(), () => this.roleColumns(), () => this.rolePageSize());
+  /** « 4 h un samedi, taux horaire 10 → 4 × 10 × 1,75 = 70 » — un exemple par jour de week-end. */
+  readonly otExamples = computed<string[]>(() => {
+    const o = this.overtime();
+    if (!o) return [];
+    const hours = Math.min(4, o.countryCap);
+    const rate = 10;
+    const nf = new Intl.NumberFormat(this.locale(), { maximumFractionDigits: 2 });
+    return o.days.map(d => {
+      const factor = 1 + (d.effectivePct ?? 0) / 100;
+      return this.t('PAYROLL.LEAVE_SETTINGS.OT_EXAMPLE', {
+        hours, day: this.dayLabel(d.dayOfWeek).toLowerCase(), rate,
+        factor: nf.format(factor), total: nf.format(hours * rate * factor),
+      });
+    });
+  });
 
-  onRolePageSize(size: number): void {
-    this.rolePageSize.set(size);
-    this.rolePager.go(0);
+  /** Erreur de « Revenir au plafond du pays » (action directe, sans pop-up). */
+  readonly roleResetError = signal<string | null>(null);
+
+  /** Retire le plafond propre du rôle : il suit de nouveau celui du pays. */
+  resetRoleCap(r: { roleId: number }): void {
+    const id = this.paysId();
+    if (id == null || this.otSaving()) return;
+    this.otSaving.set(true);
+    this.roleResetError.set(null);
+    this.api.saveOvertimeRoleCap(id, r.roleId, null).subscribe({
+      next: view => { this.otSaving.set(false); this.applyOvertime(view); },
+      error: err => { this.otSaving.set(false); this.roleResetError.set(errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR')); },
+    });
   }
+
+  readonly rolePager = new AdminPager(() => this.roleRows(), () => this.roleColumns());
 
   readonly roleTableConfig = computed<TableConfig>(() => ({
     showHeader: false, hoverable: true,
@@ -818,6 +898,10 @@ export class LeaveSettingsAdminComponent {
   readonly roleActions = computed<TableAction[]>(() => this.canEdit() ? [
     { id: 'edit', icon: 'edit', tooltip: this.t('PAYROLL.LEAVE_SETTINGS.OT_EDIT_ROLE'),
       onClick: row => this.openRoleCap(row['_source'] as { roleId: number; labelFr: string; labelEn: string; capHours: number | null }) },
+    { id: 'reset', icon: 'undo', tooltip: this.t('PAYROLL.LEAVE_SETTINGS.OT_RESET_ROLE'),
+      hidden: row => (row['_source'] as { capHours: number | null }).capHours == null,
+      disabled: () => this.otSaving(),
+      onClick: row => this.resetRoleCap(row['_source'] as { roleId: number }) },
   ] : []);
 
   openRoleCap(r: { roleId: number; labelFr: string; labelEn: string; capHours: number | null }): void {
@@ -871,10 +955,18 @@ export class LeaveSettingsAdminComponent {
     this.startDay.set(s.periodStartDay > 1 ? s.periodStartDay : 1);
   }
 
+  /** « Tunisie — … » : le pays réglé, puis l'aide de la section (pour les absences, le résumé
+   *  « N type(s) retenu(s) sur M »). */
   readonly subtitle = computed(() => {
-    const hint = this.t('PAYROLL.LEAVE_SETTINGS.HINT');
-    const pays = this.paysLabel();
-    return pays ? this.t('PAYROLL.LEAVE_SETTINGS.SUBTITLE', { pays }) + ' ' + hint : hint;
+    const pays = this.paysLabel() || '—';
+    switch (this.view()) {
+      case 'overtime': return this.t('PAYROLL.LEAVE_SETTINGS.OVERTIME_SUBTITLE', { pays });
+      case 'leaves':
+        return this.settings()
+          ? this.t('PAYROLL.LEAVE_SETTINGS.LEAVES_SUBTITLE', { pays, summary: this.deductedSummary() })
+          : this.t('PAYROLL.LEAVE_SETTINGS.SUBTITLE', { pays });
+      default: return this.t('PAYROLL.LEAVE_SETTINGS.PERIOD_SUBTITLE', { pays });
+    }
   });
 
   // ── Période ───────────────────────────────────────────────────────────────
@@ -919,13 +1011,44 @@ export class LeaveSettingsAdminComponent {
       : this.t('PAYROLL.LEAVE_SETTINGS.FACT_END_CALENDAR');
   });
 
-  /** « Novembre 2026 : du 21/10 au 20/11 ». */
-  readonly currentPeriodText = computed(() => {
+  /**
+   * Indicateurs du mois en cours (section « Période et clôture ») — toujours le réglage
+   * ENREGISTRÉ : période en cours, date limite de saisie, objectif et clôture automatique,
+   * chacune avec sa date relative (« dans 3 jour(s) »), plus les alertes de cohérence. Mêmes
+   * règles de dates que la clôture (`autoCloseExample`, `inputDeadlineDate`).
+   */
+  readonly closingInfo = computed(() => {
+    const s = this.settings();
+    if (!s) return null;
+    this.translate.currentLang();
     const now = new Date();
-    const r = this.range(now.getFullYear(), now.getMonth(), this.savedStart());
-    return this.t('PAYROLL.LEAVE_SETTINGS.EXAMPLE', {
-      month: this.monthName(now.getFullYear(), now.getMonth()), from: this.dm(r.from), to: this.dm(r.to),
-    });
+    const y = now.getFullYear(), m = now.getMonth();
+    const today = new Date(y, m, now.getDate()).getTime();
+    const r = this.range(y, m, this.savedStart());
+    const ex = autoCloseExample(s.closingDay ?? null, s.autoCloseDelayDays ?? null, y, m + 1);
+    const lockIso = inputDeadlineDate(s.inputDeadlineDay ?? null, y, m + 1);
+
+    const at = (iso: string) => {
+      const d = new Date(iso + 'T00:00:00');
+      const days = Math.round((d.getTime() - today) / 86_400_000);
+      return {
+        date: d.toLocaleDateString(this.locale()),
+        rel: days === 0 ? this.t('PAYROLL.LEAVE_SETTINGS.REL_TODAY')
+          : days > 0 ? this.t('PAYROLL.LEAVE_SETTINGS.REL_IN_DAYS', { days })
+          : this.t('PAYROLL.LEAVE_SETTINGS.REL_DAYS_AGO', { days: -days }),
+        /** Aujourd'hui ou dans 3 jours au plus : le delta passe en orange. */
+        soon: days >= 0 && days <= 3,
+      };
+    };
+    const lock = lockIso ? at(lockIso) : null;
+    const target = ex ? at(ex.target) : null;
+    const auto = ex?.autoClose ? at(ex.autoClose) : null;
+
+    return {
+      periodRange: `${this.dm(r.from)} → ${this.dm(r.to)}`,
+      month: this.monthName(y, m),
+      lock, target, auto,
+    };
   });
 
   readonly savedTimeline = computed(() => this.timelineFor(this.savedStart()));
@@ -1091,11 +1214,33 @@ export class LeaveSettingsAdminComponent {
     const all = this.t('PAYROLL.SALARY_ADVANCES.FILTER.ALL');
     return [
       { name: 'deducts', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_DEDUCTS'), type: 'select', placeholder: all, options: this.yesNo() },
+      { name: 'balance', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_BALANCE'), type: 'select', placeholder: all, options: [
+        { value: 'CONGE',   label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_CONGE') },
+        { value: 'MALADIE', label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_MALADIE') },
+        { value: 'NONE',    label: this.t('PAYROLL.LEAVE_SETTINGS.BALANCE_NONE') },
+      ] },
+      { name: 'rh', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_RH'), type: 'select', placeholder: all, options: [
+        { value: 'active',   label: this.t('PAYROLL.LEAVE_SETTINGS.RH_ACTIVE') },
+        { value: 'inactive', label: this.t('PAYROLL.LEAVE_SETTINGS.RH_INACTIVE') },
+        { value: 'removed',  label: this.t('PAYROLL.LEAVE_SETTINGS.RH_REMOVED') },
+      ] },
     ];
   });
 
+  /** Solde utilisé par un type : CONGE / MALADIE, sinon NONE. */
+  private balanceKey(r: LeaveTypeRuleDto): string {
+    return r.tracksBalance && r.balanceField ? r.balanceField.toUpperCase() : 'NONE';
+  }
+
+  /** Statut du type dans le catalogue RH : active / inactive / removed. */
+  private rhKey(r: LeaveTypeRuleDto): string {
+    return !r.inCatalogue ? 'removed' : r.active ? 'active' : 'inactive';
+  }
+
   readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
     const seed = pickValue(this.filters(), 'deducts');
+    const balance = pickValue(this.filters(), 'balance');
+    const rh = pickValue(this.filters(), 'rh');
     return {
       title: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TITLE'),
       triggerLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.TRIGGER'),
@@ -1103,7 +1248,7 @@ export class LeaveSettingsAdminComponent {
       cancelLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.CANCEL'),
       resetLabel: this.t('PAYROLL.SALARY_ADVANCES.FILTER.RESET'),
       align: 'right',
-      initialValues: { deducts: seed ? [seed] : [] },
+      initialValues: { deducts: seed ? [seed] : [], balance: balance ? [balance] : [], rh: rh ? [rh] : [] },
     };
   });
 
@@ -1118,11 +1263,6 @@ export class LeaveSettingsAdminComponent {
     this.pager.go(0);
   }
 
-  onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.pager.go(0);
-  }
-
   readonly columns = computed<TableColumn[]>(() => [
     { key: 'type',    label: this.t('PAYROLL.LEAVE_SETTINGS.COL_TYPE'), type: 'custom', sortable: true,
       sortAccessor: row => String(row['type']) },
@@ -1130,16 +1270,24 @@ export class LeaveSettingsAdminComponent {
     { key: 'rh',      label: this.t('PAYROLL.LEAVE_SETTINGS.COL_RH'), type: 'badge', sortable: true },
     { key: 'deducts', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_DEDUCTS'), type: 'custom', sortable: true,
       sortAccessor: row => (row['deductsValue'] ? 1 : 0) },
+    { key: 'updatedAt', label: this.t('PAYROLL.LEAVE_SETTINGS.COL_UPDATED'), type: 'date', sortable: true,
+      format: { locale: this.locale(), dateStyle: 'short' } },
   ]);
 
   readonly rows = computed<TableRow[]>(() => {
     const list = this.settings()?.leaveTypes ?? [];
     const q = this.search().trim().toLowerCase();
     const deducts = pickValue(this.filters(), 'deducts');
+    const balance = pickValue(this.filters(), 'balance');
+    const rh = pickValue(this.filters(), 'rh');
     return list
       .filter(r => (!q || this.label(r).toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
-        && (!deducts || r.deductsSalary === (deducts === 'yes')))
+        && (!deducts || r.deductsSalary === (deducts === 'yes'))
+        && (!balance || this.balanceKey(r) === balance)
+        && (!rh || this.rhKey(r) === rh))
       .map(r => ({
+        /** Jamais modifié : vide (trié en dernier par la table). */
+        updatedAt: r.updatedAt ?? null,
         type: this.label(r),
         code: r.code,
         balance: {
@@ -1159,7 +1307,7 @@ export class LeaveSettingsAdminComponent {
   });
 
   /** Sorted over the whole list, then cut in pages of the chosen size. */
-  readonly pager = new AdminPager(() => this.rows(), () => this.columns(), () => this.pageSize());
+  readonly pager = new AdminPager(() => this.rows(), () => this.columns());
 
   private readonly memory = rememberAdminState('leave-settings', {
     search: this.search, filters: this.filters, page: this.pager.page, sort: this.pager.sort,
@@ -1179,7 +1327,13 @@ export class LeaveSettingsAdminComponent {
     this.saving.set(true);
     this.ruleError.set(null);
     this.api.saveLeaveRule(id, r.code, deducts).subscribe({
-      next: s => { this.saving.set(false); this.settings.set(s); },
+      next: s => {
+        this.saving.set(false);
+        this.settings.set(s);
+        // L'interrupteur enregistre au clic : on le confirme.
+        this.notification.success(this.t(deducts ? 'PAYROLL.LEAVE_SETTINGS.DED_SAVED_ON' : 'PAYROLL.LEAVE_SETTINGS.DED_SAVED_OFF',
+          { type: this.label(r) }));
+      },
       error: err => {
         this.saving.set(false);
         const message = errorText(err) ?? this.t('PAYROLL.ADMIN.ERROR');

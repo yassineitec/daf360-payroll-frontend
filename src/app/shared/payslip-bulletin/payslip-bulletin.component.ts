@@ -107,6 +107,14 @@ export class PayslipBulletinComponent {
   readonly toolbarAction  = output<string>();
   /** Recherche, commune aux deux blocs — insensible à la casse et aux accents, code compris. */
   readonly search = model('');
+  /** Faux : les quatre tuiles (Brut, CNSS, IRPP, Net) sont affichées ailleurs par la page
+   *  (fiche Rémunérations : au-dessus des onglets). */
+  readonly showKpis = input(true);
+  /** Partie affichée : tout (défaut), ou une seule partie quand le bulletin est en onglets
+   *  (pop-up de l'onglet « Paie calculée ») — `overview` : tuiles, coût employeur, « Où va le
+   *  brut ? » ; `rubriques` : recherche, gains, retenues, net ; `none` : rien. */
+  readonly part = input<'all' | 'overview' | 'rubriques' | 'none'>('all');
+  show(p: 'overview' | 'rubriques'): boolean { const v = this.part(); return v === 'all' || v === p; }
   /** Coût pour l'entreprise (sous le net à payer) — voir {@link employerCostOf}. `null` :
    *  section masquée. */
   readonly employerCost = input<EmployerCost | null>(null);

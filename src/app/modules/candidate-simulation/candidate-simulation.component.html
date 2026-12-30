@@ -1,8 +1,16 @@
 <daf-page>
   <daf-page-header data-guide="cand-list-header"
-    [title]="'PAYROLL.CANDIDATE_SIMULATION.TITLE' | translate"
+    [title]="'PAYROLL.SIM_HISTORY.TITLE' | translate"
     [subtitle]="'PAYROLL.CANDIDATE_SIMULATION.SUBTITLE' | translate">
+    @if (canCreate) {
+      <daf-button pageActions
+        [options]="{ variant: 'teal', label: ('PAYROLL.SIM_HISTORY.NEW_BTN' | translate), iconStart: 'add' }"
+        (onClick)="newSimulation()" />
+    }
   </daf-page-header>
+
+  <!-- Onglets de l'historique : Individuelle | Cohorte | Offres (ici). -->
+  <app-simulation-history-tabs active="offers" />
 
   <div class="page-body">
     <!-- ── Bandeau exécutif : directement sous le header, comme les pages finance
@@ -125,3 +133,6 @@
 
 <app-page-guide storageKey="candidate-simulation" [steps]="guideSteps" />
 
+
+<!-- Calculatrices « Nouvelle simulation » (pop-up). -->
+<app-new-simulation-host />
