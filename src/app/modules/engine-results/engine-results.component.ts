@@ -15,6 +15,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PayrollEngineService, RunPayrollResponse } from '../../core/payroll-engine.service';
 import { PayrollApiService, PaysDto, type PeriodClosureMonthDto } from '../../core/payroll-api.service';
 import { CurrencyService, monthKey } from '../../core/currency.service';
+import { PayrollFxDisplayService } from '../../core/payroll-fx-display.service';
 import { EmployeeProfileDetail, HrProfileService, contractTypeLabel } from '../../core/hr-profile.service';
 import { PeriodClosureLookupService } from '../../core/period-closure-lookup.service';
 import { closedText } from '../period-closure/closed-text';
@@ -283,10 +284,14 @@ export class EngineResultsComponent {
   // ── Devise de l'historique — celle du pays des résultats (repli : pays du collaborateur) ──
   private readonly paysList = signal<PaysDto[]>([]);
 
+  /** Devise RÉELLE des montants (Tunisie → TND, Égypte → EGP), comme les autres pages paie :
+   *  `pays_ref.devise` peut porter un libellé comptable (« IHE » pour la Tunisie). */
+  private readonly fxDisplay = inject(PayrollFxDisplayService);
   readonly currencyCode = computed<string | null>(() => {
     const paysId = this.results().find(r => r.paysId != null)?.paysId ?? this.employee()?.paysId ?? null;
     const devise = this.paysList().find(p => p.id === paysId)?.devise?.trim().toUpperCase();
-    return devise && /^[A-Z]{3}$/.test(devise) ? devise : null;
+    const real = this.fxDisplay.realCurrency(paysId, devise && /^[A-Z]{3}$/.test(devise) ? devise : null);
+    return real && /^[A-Z]{3}$/.test(real) ? real : null;
   });
 
   // ── Devise d'affichage : sélecteur rond du shell, comme la liste /payroll/engine-results ──
@@ -1125,7 +1130,8 @@ export class EngineResultsComponent {
   previewMoney(v: number | null | undefined): string {
     if (v == null) return '—';
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
-    const currency = this.calcPreview()?.variableInputs?.currency ?? null;
+    const raw = this.calcPreview()?.variableInputs?.currency ?? null;
+    const currency = this.fxDisplay.realCurrency(this.calcPreview()?.paysId ?? this.calcPaysId(), raw);
     return new Intl.NumberFormat(locale, {
       ...(currency ? { style: 'currency', currency } : {}),
       minimumFractionDigits: 2, maximumFractionDigits: 3,
